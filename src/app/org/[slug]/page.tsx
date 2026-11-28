@@ -1,4 +1,6 @@
 import { noUpdateText } from "@/lib/datetime/since";
+import { BANDS } from "@/lib/fit/contract";
+import { scoreToTag } from "@/lib/fit/bands";
 import { Greeting } from "@/components/Greeting";
 import { calendarDaysBetween, inDaysText, orgToday } from "@/lib/datetime/today";
 import { notFound, redirect } from "next/navigation";
@@ -103,7 +105,11 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
       .from("athlete_school_fits")
       .select("athlete_id, school_id, score, tag, partial, computed_at, athletes(name), schools(name)")
       .eq("org_id", org.id)
-      .in("tag", ["Safety", "Fit"]),
+      // Target or better by score (B1 bands), never a veto. Read by
+      // score, not the stored tag, so rows from before the B1 cutoffs
+      // land in the right band.
+      .gte("score", BANDS.target)
+      .neq("tag", "Conflict"),
     // Stage 3: the check-in log, for the reminders, and the staff list,
     // for the advisor's name on each one.
     supabase.from("athlete_checkins").select("athlete_id, occurred_on").eq("org_id", org.id).order("occurred_on", { ascending: false }),
@@ -256,7 +262,7 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   // headline never sits above another athlete's fully scored one.
   const strongMatches = rankFits(headlines, "best")
     .slice(0, 5)
-    .map((best) => ({ athleteId: best.athlete_id, athleteName: unwrap(best.athletes)?.name ?? "Unknown Athlete", schoolName: best.school.name || "Unknown School", score: best.score, tag: best.tag, more: best.more }));
+    .map((best) => ({ athleteId: best.athlete_id, athleteName: unwrap(best.athletes)?.name ?? "Unknown Athlete", schoolName: best.school.name || "Unknown School", score: best.score, tag: scoreToTag(best.score), more: best.more }));
 
   const firstName = (user.full_name || user.email).split(" ")[0] || user.email;
 

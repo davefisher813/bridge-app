@@ -1,4 +1,5 @@
 import { loadFamilyTargets, loadFamilyVisits } from "@/lib/data/familyReads";
+import { NOT_ENOUGH_DATA, partIsCounted } from "@/lib/fit/formula";
 import { notFound } from "next/navigation";
 import { longDate } from "@/lib/copy/dates";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -96,7 +97,8 @@ export default async function FamilyCollegePage({ params }: { params: Promise<{ 
           {DIM.map(({ key, label, kind }) => {
             const d = fit[key] as DimensionResult | undefined;
             if (!d) return null;
-            const role = d.veto ? "offer" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
+            const counted = partIsCounted(d);
+            const role = d.veto ? "offer" : !counted ? "target" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
             return (
               <Row
                 key={key}
@@ -106,7 +108,7 @@ export default async function FamilyCollegePage({ params }: { params: Promise<{ 
                 meta={d.reasons[0] ?? d.warnings[0] ?? "No signal"}
                 trailing={
                   <Body weight="bold" numeric>
-                    {d.score}
+                    {counted ? d.score : NOT_ENOUGH_DATA}
                   </Body>
                 }
                 wrap

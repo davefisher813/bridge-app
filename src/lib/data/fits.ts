@@ -10,10 +10,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { scoreFit } from "@/lib/fit/score";
+import { inMatchRegion } from "@/lib/fit/regions";
+import { bandForStored } from "@/lib/fit/bands";
 import { rankFits } from "@/lib/fit/rank";
 import { SCORED_STATUSES, isScoredStatus } from "@/lib/placement";
 import type { Athlete, FitResult, KnownAid, School, TransferWindow } from "@/lib/fit/types";
-import { DEFAULT_PRESET, type ScoringPreset } from "@/lib/fit/contract";
+import { DEFAULT_PRESET, type AthleteGoal, type ScoringPreset } from "@/lib/fit/contract";
+import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import {
   ATHLETE_FIT_COLUMNS,
   SCHOOL_FIT_COLUMNS,
@@ -31,7 +34,9 @@ import {
 
 // Bumped when the engine's meaning changes so old rows recompute.
 // 3: net_cost stored on the row (migration 0042), 2026-09-27.
-export const FIT_ENGINE_VERSION = 3;
+// 4: B1 bands, region scope, no flat 50 when nothing is scored, school
+// state read from location (2026-11-28).
+export const FIT_ENGINE_VERSION = 4;
 
 // Any client: the user's (RLS-scoped) for one org, the admin client for
 // a shared school across every org.
@@ -122,7 +127,12 @@ export function tidyFitRow<T extends FitRow>(row: T): T {
       dimensions[k] = { ...dim, reasons: tidyFitText(dim.reasons), warnings: tidyFitText(dim.warnings) };
     }
   }
-  return { ...row, dimensions, reasons: tidyFitText(row.reasons), warnings: tidyFitText(row.warnings) };
+  // The band is derived from the score on every read, so rows stored
+  // under the old cutoffs show the B1 bands without a recompute.
+  const vetoed = Object.values(d).some((v) => !!v && typeof v === "object" && !Array.isArray(v) && (v as { veto?: boolean }).veto === true);
+  const nothing = row.tag === "Unknown" || ["academic", "athletic", "financial"].every((k) => ((d[k] as { confidence?: string } | undefined)?.confidence ?? "unknown") === "unknown");
+  const tag = nothing && !vetoed ? "Unknown" : bandForStored(row.score, vetoed);
+  return { ...row, tag, dimensions, reasons: tidyFitText(row.reasons), warnings: tidyFitText(row.warnings) };
 }
 
 // A stored row back into the shape the screens already render.
@@ -204,7 +214,11 @@ async function loadSchools(client: Client, schoolId?: string): Promise<School[]>
 function computeRows(ctx: OrgContext, athletes: Athlete[], schools: School[], now: Date): FitRow[] {
   const out: FitRow[] = [];
   for (const athlete of athletes) {
+    const region = athlete.matchRegion ?? "national";
     for (const school of schools) {
+      // An athlete with a region set is scored only against schools in
+      // it (B1, 2026-11-28). National scores every school.
+      if (!inMatchRegion(region, school.state)) continue;
       const positionalNeed = ctx.needBySchool.get(school.id) ?? [];
       const status = ctx.targetStatusByPair.get(`${athlete.id}:${school.id}`);
       const aid = ctx.aidByPair.get(`${athlete.id}:${school.id}`);
@@ -248,8 +262,25 @@ export async function recomputeFitsForAthlete(client: Client, orgId: string, ath
   }
   const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId, athleteId), loadSchools(client)]);
   const rows = computeRows(ctx, athletes, schools, now);
+  const cleared = await clearOutsideRegion(client, orgId, athletes, rows);
+  if (cleared.error) return { error: cleared.error, count: 0 };
   const { error } = await store(client, rows);
   return { error, count: rows.length };
+}
+
+// A region change leaves stored rows for schools now outside it; they
+// go, so no screen lists a school the athlete is no longer scored
+// against. Only athletes with a region other than National can have any.
+async function clearOutsideRegion(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[]): Promise<{ error: string | null }> {
+  for (const a of athletes) {
+    if ((a.matchRegion ?? "national") === "national") continue;
+    const keep = rows.filter((r) => r.athlete_id === a.id).map((r) => r.school_id);
+    let q = client.from("athlete_school_fits").delete().eq("org_id", orgId).eq("athlete_id", a.id);
+    if (keep.length > 0) q = q.not("school_id", "in", `(${keep.join(",")})`);
+    const { error } = await q;
+    if (error) return { error: error.message };
+  }
+  return { error: null };
 }
 
 // Every athlete in one org against every school. After the org's preset
@@ -266,6 +297,8 @@ export async function recomputeFitsForOrg(client: Client, orgId: string, now = n
   }
   const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client)]);
   const rows = computeRows(ctx, athletes, schools, now);
+  const cleared = await clearOutsideRegion(client, orgId, athletes, rows);
+  if (cleared.error) return { error: cleared.error, count: 0 };
   const { error } = await store(client, rows);
   return { error, count: rows.length };
 }
@@ -383,4 +416,22 @@ export async function loadFitForPair(client: Client, orgId: string, athleteId: s
     signals,
   });
   return fit;
+}
+
+// The overall written out for one athlete's fit (B1, 2026-11-28): the
+// preset the org runs and the athlete's own goal, which together set
+// the weights the combiner used. Every "How the Score Is Built" screen
+// reads its sentence here so the three of them cannot disagree.
+export async function loadScoreFormula(client: Client, orgId: string, athleteId: string, fit: FitResult): Promise<string> {
+  const [{ data: org }, { data: athlete }] = await Promise.all([
+    client.from("orgs").select("scoring_preset").eq("id", orgId).maybeSingle(),
+    client.from("athletes").select("goal, recruit_type").eq("id", athleteId).eq("org_id", orgId).maybeSingle(),
+  ]);
+  const preset = ((org as { scoring_preset?: string } | null)?.scoring_preset ?? DEFAULT_PRESET) as ScoringPreset;
+  const a = (athlete ?? {}) as { goal?: string | null; recruit_type?: string | null };
+  const formula = explainOverall(
+    { academic: fit.academic, athletic: fit.athletic, financial: fit.financial, eligibility: fit.eligibility },
+    { preset, goal: (a.goal ?? "balanced") as AthleteGoal, isTransfer: !!a.recruit_type && a.recruit_type !== "hs", needBoosted: reasonsShowNeedBoost(fit.reasons) },
+  );
+  return formula.leftOut ? `${formula.sentence}. ${formula.leftOut}.` : `${formula.sentence}.`;
 }

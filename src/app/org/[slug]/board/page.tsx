@@ -45,7 +45,8 @@ const STATUS_ORDER = ["Target", "In Contact", "Visit", "Offer", "Committed", "No
 // deliberately absent: it belongs to actions now, not to a rating.
 const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
   Safety: "committed",
-  Fit: "ink",
+  Target: "ink",
+  "Not a Match": "muted",
   Reach: "muted",
   Conflict: "danger",
   Unknown: "muted",

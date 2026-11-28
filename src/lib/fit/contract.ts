@@ -152,7 +152,15 @@ export const STRIKE_PCT_TARGET = 63;
 export const POP_TIME_FLOOR_GRACE = 0.1;
 
 // ── Bands ────────────────────────────────────────────────────────────
-export const BANDS = { safety: 80, fit: 55, reach: 35 } as const;
+// Cut from the overall score, 0 to 100. Dave's ruling, 2026-11-22 (B0
+// pick 2, "Create the score bands logic"), built in B1: Safety 75 to
+// 100, Target 55 to 74, Reach 40 to 54, and under 40 is not a match and
+// does not appear in the athlete's matches. These three numbers are the
+// only place the cutoffs live; every screen and the laws read them here.
+export const BAND_SAFETY_MIN = 75;
+export const BAND_TARGET_MIN = 55;
+export const BAND_REACH_MIN = 40;
+export const BANDS = { safety: BAND_SAFETY_MIN, target: BAND_TARGET_MIN, reach: BAND_REACH_MIN } as const;
 
 // ── Blends ───────────────────────────────────────────────────────────
 export type ScoringPreset = "money_first" | "academics_first" | "balanced" | "baseball_first";

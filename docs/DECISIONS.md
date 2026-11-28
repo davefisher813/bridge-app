@@ -4479,3 +4479,11 @@ Refused: an address that belongs to another account (accounts are not
 merged here), one that is not valid, and a person who has already signed in.
 Consequences: the law against minting credentials allows `updateUserById`
 in `members.ts` only, for an email on an unconfirmed account.
+
+
+## 2026-11-28: B1, matching can be trusted
+
+Decision: overall follows the active preset with the formula shown; bands Safety 75, Target 55, Reach 40, under 40 not a match; national matching with a per-athlete region; one standard 4.0 scale for every school.
+Reason: Dave's B0 picks of 2026-11-22, carried by Alfred's B1 order and Dave's Nov 28 finish order. The Nov 21 audit found the overall read as academic alone with placeholder 50s, and matching looked Northeast-only.
+Found while building: the region limit was data, not code. 516 schools hold their state only in `location`, so the region and state filters never saw them; the engine already scored every school. Fixed by reading the state from location, not by rewriting school rows (B2 owns school records).
+Consequences: the "Fit" tag is now "Target"; vetoed and under-40 schools are counted, not listed; stored rows keep their score and get their band on read, so no recompute is needed for the bands. The order's example "about 63" is exactly 62 (61.7).

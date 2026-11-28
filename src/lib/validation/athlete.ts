@@ -5,6 +5,7 @@
 // full form payload, including the plain columns detail doesn't cover,
 // and reuses athleteDetailSchema's pieces rather than duplicating them.
 
+import { MATCH_REGIONS } from "@/lib/fit/regions";
 import { z } from "zod";
 import { athleteDetailSchema } from "@/lib/fit/schema";
 import type { AthleteDetail, RecruitType } from "@/lib/fit/types";
@@ -86,6 +87,8 @@ export const athleteBaseSchema = z.object({
   goal: z.enum(["education", "balanced", "development"]).default("balanced"),
   familyBudget: z.number().min(0, "A budget cannot be negative").max(1000000, "That budget is more than a year of any school").optional(),
   homeState: z.string().trim().toUpperCase().length(2, "Two letters, like CT").optional(),
+  // B1, 2026-11-28: which schools matching scores for this athlete.
+  matchRegion: z.enum(MATCH_REGIONS).default("national"),
   frame: gradeSchema,
   athleticism: gradeSchema,
   skill: gradeSchema,
@@ -134,6 +137,7 @@ export function parseAthleteForm(formData: FormData): AthleteFormResult {
     goal: String(formData.get("goal") ?? "balanced"),
     familyBudget: numOrUndef(formData.get("familyBudget")),
     homeState: strOrUndef(formData.get("homeState")),
+    matchRegion: String(formData.get("matchRegion") ?? "national") || "national",
     frame: numOrUndef(formData.get("frame")),
     athleticism: numOrUndef(formData.get("athleticism")),
     skill: numOrUndef(formData.get("skill")),
@@ -196,7 +200,7 @@ export function parseAthleteForm(formData: FormData): AthleteFormResult {
 }
 
 // The columns migration 0021 added, from parsed form values.
-export function matchingColumnsFrom(values: AthleteFormValues): { goal: string; family_budget_cents: number | null; home_state: string | null; grades: Record<string, number> } {
+export function matchingColumnsFrom(values: AthleteFormValues): { goal: string; family_budget_cents: number | null; home_state: string | null; grades: Record<string, number>; match_region: string | null } {
   const grades: Record<string, number> = {};
   for (const k of GRADE_KEYS) {
     const v = values[k];
@@ -207,6 +211,8 @@ export function matchingColumnsFrom(values: AthleteFormValues): { goal: string; 
     family_budget_cents: values.familyBudget === undefined ? null : Math.round(values.familyBudget * 100),
     home_state: values.homeState ?? null,
     grades,
+    // Null is National, the default (migration 0078).
+    match_region: values.matchRegion && values.matchRegion !== "national" ? values.matchRegion : null,
   };
 }
 

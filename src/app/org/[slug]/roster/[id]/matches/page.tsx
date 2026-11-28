@@ -19,13 +19,17 @@ import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { addMatchToBoard } from "@/lib/actions/matching";
 import { loadFitsForAthlete, type LoadedFit } from "@/lib/data/fits";
-import { parseFitSort, partialLabelFor, rankFits, FIT_SORTS, type FitSort } from "@/lib/fit/rank";
+import { parseFitSort, rankFits, FIT_SORTS, type FitSort } from "@/lib/fit/rank";
 import { MatchFilters, type MatchFilterValues } from "@/components/MatchFilters";
 import { MatchSort } from "@/components/MatchSort";
 import { SearchField } from "@/components/SearchField";
 import { StatusPill } from "@/components/StatusPill";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
-import { regionOf } from "@/lib/fit/regions";
+import { MATCH_REGION_LABEL, parseMatchRegion, regionOf, schoolState } from "@/lib/fit/regions";
+import { isMatchTag } from "@/lib/fit/bands";
+import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
+import { standardScaleProblem } from "@/lib/fit/ncaa/gradingScale";
+import type { AthleteGoal, ScoringPreset } from "@/lib/fit/contract";
 import { Body, Button, EmptyState, Form, Inline, Label, LinkButton, Notice, Row, Screen, Section, TextLink } from "@/components/kit";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +42,7 @@ interface SchoolFacts {
   division: string;
   conference: string | null;
   state: string | null;
+  location: string | null;
   majors: string[] | null;
   sports_sponsored: string[] | null;
   financials: { athleticScholarship?: string; instateTotal?: number; outstateTotal?: number } | null;
@@ -80,9 +85,9 @@ export default async function MatchesPage({
 
   const supabase = await createClient();
   const [{ data: athlete }, fits, { data: schoolRows }, { data: targetRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, sport, position, home_state, status").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
+    supabase.from("athletes").select("id, name, sport, position, home_state, status, goal, recruit_type, match_region").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
     loadFitsForAthlete(supabase, org.id, id),
-    supabase.from("schools").select("id, division, conference, state, majors, sports_sponsored, financials, athletics"),
+    supabase.from("schools").select("id, division, conference, state, location, majors, sports_sponsored, financials, athletics"),
     supabase.from("recruiting_targets").select("id, school_id, status").eq("athlete_id", id).eq("org_id", org.id),
   ]);
   if (!athlete) notFound();
@@ -100,7 +105,14 @@ export default async function MatchesPage({
     );
   }
 
-  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, s]));
+  // The state is read from location where the row has none (B1).
+  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, { ...s, state: schoolState(s.state, s.location) }]));
+  const region = parseMatchRegion((athlete as { match_region?: string | null }).match_region);
+  const preset = org.scoringPreset as ScoringPreset;
+  const goal = ((athlete as { goal?: string | null }).goal ?? "balanced") as AthleteGoal;
+  const isTransfer = (athlete as { recruit_type?: string }).recruit_type !== undefined && (athlete as { recruit_type?: string }).recruit_type !== "hs";
+  const formulaOf = (f: LoadedFit) => explainOverall(f.dimensions as Parameters<typeof explainOverall>[0], { preset, goal, isTransfer, needBoosted: reasonsShowNeedBoost(f.reasons) });
+  const scaleProblem = standardScaleProblem();
   const targetBySchool = new Map(((targetRows ?? []) as { id: string; school_id: string; status: string }[]).map((t) => [t.school_id, t]));
 
   const filters: MatchFilterValues = {
@@ -135,7 +147,12 @@ export default async function MatchesPage({
     return inState ? (f.instateTotal ?? f.outstateTotal) : (f.outstateTotal ?? f.instateTotal);
   };
 
-  const all = fits.filter((f) => sponsors(facts.get(f.school_id)));
+  const scored = fits.filter((f) => sponsors(facts.get(f.school_id)));
+  // A match is Reach or better with no veto (B1 bands). Under 40, a
+  // veto, or nothing to score on: not a match, not listed, counted.
+  const all = scored.filter((f) => isMatchTag(f.tag));
+  const underCutoff = scored.filter((f) => f.tag === "Not a Match" || f.tag === "Conflict").length;
+  const unscored = scored.filter((f) => f.tag === "Unknown").length;
   // The search runs over every school, by name, before the filters.
   const term = q?.toLowerCase();
   const shown = all.filter((f) => {
@@ -156,14 +173,7 @@ export default async function MatchesPage({
   });
 
   // One ranking rule, whatever order the rows arrived in.
-  const ranked = rankFits(
-    shown.filter((f) => f.tag !== "Conflict"),
-    sort,
-  );
-  const conflicts = rankFits(
-    shown.filter((f) => f.tag === "Conflict"),
-    sort,
-  );
+  const ranked = rankFits(shown, sort);
   const visible = ranked.slice(0, cap);
   const more = ranked.length - visible.length;
 
@@ -202,14 +212,24 @@ export default async function MatchesPage({
   // with what it is, in plain words ("Partial · 1 of 3 scored"). The
   // target action sits at the right end of the row, outside its link.
   const matchRow = (f: LoadedFit, dim: boolean, prev?: LoadedFit) => {
-    // The score and tag print where they change from the row above, so a
-    // run of identical "50 Reach" rows says it once.
-    const sameAsAbove = !!prev && prev.score === f.score && prev.tag === f.tag && prev.partial === f.partial;
+    void prev;
+    const formula = formulaOf(f);
     const target = targetBySchool.get(f.school_id);
     const extra = sortFact(f, sort);
     const meta = dim
       ? [f.school.division, f.warnings[0] ?? f.reasons[0] ?? "Blocked"].filter(Boolean).join(" · ")
-      : [f.school.division, f.partial ? partialLabelFor(f) : undefined, sameAsAbove ? undefined : String(f.score), sameAsAbove ? undefined : f.tag, extra].filter(Boolean).join(" · ");
+      : [
+          `${f.tag} ${f.score}`,
+          f.school.division,
+          extra,
+          formula.sentence,
+          formula.leftOut ? `${formula.leftOut}.` : undefined,
+          // A row stored before the preset or the athlete's goal last
+          // changed was blended with other weights. Said, never hidden.
+          !formula.empty && formula.overall !== f.score ? `Stored score ${f.score} was computed before the last preset or goal change: Recalculate Every Match on More refreshes it.` : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ");
     return (
       <Row
         key={f.school_id}
@@ -218,7 +238,7 @@ export default async function MatchesPage({
         role={dim ? "danger" : f.tag === "Safety" ? "committed" : "place"}
         title={dim ? <Body tone="muted" weight="semibold">{f.school.name}</Body> : f.school.name}
         meta={meta}
-        wrap={dim}
+        wrap
         trailingAction={
           target ? (
             <TextLink href={`/org/${slug}/board/${target.id}`}>
@@ -238,15 +258,32 @@ export default async function MatchesPage({
     );
   };
 
+  const regionLine =
+    region === "national" ? "Region: National, every school on file is scored." : `Region: ${MATCH_REGION_LABEL[region]}, only schools in the ${MATCH_REGION_LABEL[region]} are scored.`;
+  const leftOutLine = [
+    underCutoff > 0 ? `${underCutoff} ${underCutoff === 1 ? "school scores" : "schools score"} under 40 or ${underCutoff === 1 ? "has" : "have"} a hard conflict and ${underCutoff === 1 ? "is" : "are"} not a match` : null,
+    unscored > 0 ? `${unscored} ${unscored === 1 ? "school has" : "schools have"} not enough data to score` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <Screen
       title="Matches"
       back={{ href: `/org/${slug}/roster/${id}`, label: athlete.name }}
-      lede={`${all.length} ${all.length === 1 ? "school" : "schools"} scored for ${athlete.name}${narrowed ? ` · ${shown.length} ${shown.length === 1 ? "matches" : "match"} ${narrowedBy}` : ""}`}
+      lede={`${all.length} ${all.length === 1 ? "match" : "matches"} for ${athlete.name} of ${scored.length} ${scored.length === 1 ? "school" : "schools"} scored${narrowed ? ` · ${shown.length} shown by ${narrowedBy}` : ""}`}
     >
+      <Notice tone="info" title="How Matches Are Scored">
+        {`${regionLine} Overall = each part score times weight, from the active preset. A part with not enough data is left out and the rest are divided by the weight left. Safety 75 to 100, Target 55 to 74, Reach 40 to 54, under 40 is not a match.`}
+      </Notice>
+      {scaleProblem && (
+        <Notice tone="warning" title="No Grading Scale on File">
+          {`The standard 4.0 grading scale is not usable: ${scaleProblem} Grades cannot be scaled until it is fixed.`}
+        </Notice>
+      )}
       {all.length === 0 ? (
         <EmptyState kind="target" title="No Matches Yet">
-          {canEdit ? "Save the athlete once and every school on file is scored against them." : "Every school on file is scored once the record is saved."}
+          {scored.length > 0 ? `No school scores 40 or better for ${athlete.name} yet.` : canEdit ? "Save the athlete once and every school on file is scored against them." : "Every school on file is scored once the record is saved."}
         </EmptyState>
       ) : (
         <>
@@ -256,9 +293,7 @@ export default async function MatchesPage({
 
           <Section label="Ranked" count={ranked.length} role="place" kind="target">
             {ranked.length === 0 ? (
-              // Nothing narrowed and still nothing ranked means every
-              // scored school is a Conflict, listed below.
-              <EmptyState kind="target" title={q ? "No School Matches" : filtering ? "Nothing Matches These Filters" : "Every School Is a Conflict"} />
+              <EmptyState kind="target" title={q ? "No School Matches" : "Nothing Matches These Filters"} />
             ) : (
               visible.map((f, i) => matchRow(f, false, visible[i - 1]))
             )}
@@ -269,20 +304,9 @@ export default async function MatchesPage({
               </Inline>
             )}
           </Section>
-
-          {ranked.some((f) => f.partial) && (
-            <Notice tone="info" title="Some Scores Are Partial">
-              A dimension with no data on file is left out and the rest are reweighted. Add the missing numbers and the score fills in.
-            </Notice>
-          )}
-
-          {conflicts.length > 0 && (
-            <Section label="Conflicts" count={conflicts.length} role="danger" kind="blocked">
-              {conflicts.map((f) => matchRow(f, true))}
-            </Section>
-          )}
         </>
       )}
+      {leftOutLine && <Body tone="muted">{`${leftOutLine}.`}</Body>}
     </Screen>
   );
 }

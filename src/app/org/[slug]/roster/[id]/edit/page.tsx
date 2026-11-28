@@ -28,6 +28,7 @@ interface AthleteEditRow {
   family_budget_cents: number | null;
   home_state: string | null;
   grades: Record<string, number> | null;
+  match_region?: string | null;
   first_full_time_enrollment: string | null;
   graduated_on: string | null;
 }
@@ -45,7 +46,7 @@ export default async function EditAthletePage({ params }: { params: Promise<{ sl
     supabase
       .from("athletes")
       .select(
-        "id, name, sport, position, recruit_type, gpa, gpa_verified, status, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status, detail, goal, family_budget_cents, home_state, grades, first_full_time_enrollment, graduated_on"
+        "id, name, sport, position, recruit_type, gpa, gpa_verified, status, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status, detail, goal, family_budget_cents, home_state, grades, match_region, first_full_time_enrollment, graduated_on"
       )
       .eq("id", id)
       .eq("org_id", org.id)
@@ -76,6 +77,7 @@ export default async function EditAthletePage({ params }: { params: Promise<{ sl
     goal: athlete.goal ?? undefined,
     familyBudget: athlete.family_budget_cents != null ? Math.round(athlete.family_budget_cents / 100) : undefined,
     homeState: athlete.home_state ?? undefined,
+    matchRegion: athlete.match_region ?? "national",
     frame: athlete.grades?.frame,
     athleticism: athlete.grades?.athleticism,
     skill: athlete.grades?.skill,

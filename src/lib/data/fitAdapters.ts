@@ -4,6 +4,7 @@
 // CLAUDE.md's "no import of Next.js/Supabase specifics" rule), so this
 // is the one seam that knows about column names.
 
+import { parseMatchRegion, schoolState } from "@/lib/fit/regions";
 import { z } from "zod";
 import type { Athlete, PositionalNeed, RecruitType, RecruitingSignals, School, TransferWindow, KnownAid } from "@/lib/fit/types";
 import { parseSchoolAcademics, parseSchoolAthletics, parseSchoolConflicts, parseSchoolFinancials, safeParseAthleteDetail } from "@/lib/fit/schema";
@@ -31,14 +32,16 @@ export interface AthleteRow {
   family_budget_cents?: number | null;
   home_state?: string | null;
   grades?: unknown;
+  // Added by migration 0078 (B1). Null is National.
+  match_region?: string | null;
 }
 
 // Every column the fit engine reads off an athlete row, for a select.
 export const ATHLETE_FIT_COLUMNS =
-  "id, org_id, recruit_type, name, sport, position, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status, goal, family_budget_cents, home_state, grades";
+  "id, org_id, recruit_type, name, sport, position, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status, goal, family_budget_cents, home_state, grades, match_region";
 
 // Every column the fit engine reads off a school row, for a select.
-export const SCHOOL_FIT_COLUMNS = "id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date, program_tier, state, majors";
+export const SCHOOL_FIT_COLUMNS = "id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date, program_tier, state, location, majors";
 
 const measurablesSchema = z.record(z.string(), z.number()).catch({});
 const gradesSchema = z.record(z.string(), z.number().min(GRADE_MIN).max(GRADE_MAX)).catch({});
@@ -85,6 +88,7 @@ export function athleteRowToFitAthlete(row: AthleteRow, metrics: MetricRow[] = [
     goal: goalSchema.parse(row.goal ?? "balanced"),
     familyBudgetCents: row.family_budget_cents ?? undefined,
     homeState: row.home_state ?? undefined,
+    matchRegion: parseMatchRegion(row.match_region),
     detail: detail.success ? detail.data : undefined,
   };
 }
@@ -102,6 +106,7 @@ export interface SchoolRow {
   profile_date: string | null;
   program_tier?: string | null;
   state?: string | null;
+  location?: string | null;
   majors?: string[] | null;
 }
 
@@ -112,7 +117,8 @@ export function schoolRowToFitSchool(row: SchoolRow): School {
     division: row.division,
     conference: row.conference ?? undefined,
     programTier: row.program_tier ?? undefined,
-    state: row.state ?? undefined,
+    // Most rows hold the state only in location (B1, 2026-11-28).
+    state: schoolState(row.state, row.location) ?? undefined,
     majors: row.majors ?? undefined,
     sportsSponsored: row.sports_sponsored ?? [],
     academics: parseSchoolAcademics(row.academics ?? {}),

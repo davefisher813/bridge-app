@@ -1,5 +1,6 @@
 "use client";
 
+import { MATCH_REGIONS, MATCH_REGION_LABEL } from "@/lib/fit/regions";
 import { orgToday } from "@/lib/datetime/today";
 import { useActionState, useState } from "react";
 import { RECRUIT_TYPES, ATHLETE_STATUSES, ATHLETE_GOALS } from "@/lib/validation/athlete";
@@ -60,6 +61,7 @@ export interface AthleteFormInitialValues {
   goal?: string;
   familyBudget?: number;
   homeState?: string;
+  matchRegion?: string;
   frame?: number;
   athleticism?: number;
   skill?: number;
@@ -362,6 +364,13 @@ export function AthleteForm({
             ))}
           </SelectField>
         </Grid2>
+        <SelectField name="matchRegion" label="Matching Region" hint="Which schools are scored for this athlete. National scores every school." defaultValue={f("matchRegion") || "national"} error={err("matchRegion")}>
+          {MATCH_REGIONS.map((r) => (
+            <option key={r} value={r}>
+              {MATCH_REGION_LABEL[r]}
+            </option>
+          ))}
+        </SelectField>
       </Stack>
 
       {/* Five grades on the 20 to 80 scouting scale. They blend into the
