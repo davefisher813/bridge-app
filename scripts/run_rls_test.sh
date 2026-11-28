@@ -147,15 +147,15 @@ su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select count(*) from pg_
 echo "==> 0076 is reversible"
 echo "==> 0077: athlete files readable only by the athlete, advisor and master"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0077_athlete_files_narrow_read.sql"
-# 0078 (B1): the per-athlete matching region. Apply, check the column and
+# 0079 (B1): the per-athlete matching region. Apply, check the column and
 # its check constraint, then down and up again.
-echo "==> 0078: athlete match_region"
-su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0078_athlete_match_region.sql"
+echo "==> 0079: athlete match_region"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0079_athlete_match_region.sql"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select count(*) from information_schema.columns where table_name = 'athletes' and column_name = 'match_region'\"" | grep -qx 1
-su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0078_athlete_match_region_down.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0079_athlete_match_region_down.sql"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select count(*) from information_schema.columns where table_name = 'athletes' and column_name = 'match_region'\"" | grep -qx 0
-su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0078_athlete_match_region.sql"
-echo "==> 0078 is reversible"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0079_athlete_match_region.sql"
+echo "==> 0079 is reversible"
 
 echo "==> Seeding data and running RLS assertions"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/rls_test.sql"

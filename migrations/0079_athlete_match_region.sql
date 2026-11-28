@@ -7,7 +7,7 @@
 --
 -- athletes is already org-scoped with RLS keyed off org_members; a new
 -- column inherits those policies, so nothing else changes. Reversible:
--- scripts/down/0078_athlete_match_region_down.sql drops the column.
+-- scripts/down/0079_athlete_match_region_down.sql drops the column.
 
 alter table athletes add column if not exists match_region text
   check (match_region is null or match_region in ('northeast', 'mid_atlantic', 'south', 'midwest', 'west'));

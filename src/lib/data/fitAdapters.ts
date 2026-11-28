@@ -32,7 +32,7 @@ export interface AthleteRow {
   family_budget_cents?: number | null;
   home_state?: string | null;
   grades?: unknown;
-  // Added by migration 0078 (B1). Null is National.
+  // Added by migration 0079 (B1). Null is National.
   match_region?: string | null;
 }
 

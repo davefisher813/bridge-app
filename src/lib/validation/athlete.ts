@@ -211,7 +211,7 @@ export function matchingColumnsFrom(values: AthleteFormValues): { goal: string; 
     family_budget_cents: values.familyBudget === undefined ? null : Math.round(values.familyBudget * 100),
     home_state: values.homeState ?? null,
     grades,
-    // Null is National, the default (migration 0078).
+    // Null is National, the default (migration 0079).
     match_region: values.matchRegion && values.matchRegion !== "national" ? values.matchRegion : null,
   };
 }
