@@ -8,6 +8,8 @@
 // src/lib/governance/giveGet.ts for the rules, all of which are about
 // not misleading a board chair.
 
+import { committedFromPledges } from "@/lib/fundraising/rollup";
+import { toPledges, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { notFound } from "next/navigation";
 import { YearSwitch } from "@/components/YearSwitch";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -60,6 +62,10 @@ export default async function BoardGovernancePage({
     <Row href={`/org/${slug}/board-governance/meetings`} kind="board" role="place" title="Meetings" meta={next ? `Next: ${next.title}, ${longDate(next.meets_on)}` : undefined} trailing={<Chevron />} wrap />
   );
 
+  // Committed is the pledges on file, the same figure Fundraising shows
+  // (B4, 2026-11-28): one source, no second copy to drift.
+  const { data: pledgeRows } = await supabase.from("pledges").select("id, amount, promised_on, due_on, status, donor_id, campaign_id").eq("org_id", org.id);
+  const committedCents = committedFromPledges(toPledges(pledgeRows as PledgeRow[] | null));
   const totals = view.boards.reduce(
     (acc, b) => {
       const s = view.summaryByBoard.get(b.id);
@@ -73,6 +79,7 @@ export default async function BoardGovernancePage({
     },
     { committed: 0, raised: 0, seats: 0, meeting: 0 },
   );
+  totals.committed = committedCents;
   const overallPercent = totals.committed > 0 ? Math.round((totals.raised / totals.committed) * 100) : null;
 
   return (
@@ -91,7 +98,7 @@ export default async function BoardGovernancePage({
       ) : (
         <>
           <StatRow>
-            <Stat value={formatMoneyShort(totals.committed)} label="Committed" role="contact" kind="money" href={`/org/${slug}/board-governance/members${yq}`} />
+            <Stat value={formatMoneyShort(totals.committed)} label="Committed" role="contact" kind="money" href={`/org/${slug}/fundraising/pledges`} />
             <Stat value={formatMoneyShort(totals.raised)} label="Delivered" role={roleFor(overallPercent)} kind="check" href={`/org/${slug}/board-governance/members${yq}`} />
           </StatRow>
 

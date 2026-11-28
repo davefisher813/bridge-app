@@ -765,6 +765,9 @@ export function buildFixture(): Dataset {
       { id: "pl1", org_id: BRIDGE, donor_id: IDS.donor, campaign_id: null, amount: 10000, promised_on: "2026-01-15", due_on: "2026-06-30", status: "open", solicited_by: null },
     ],
     fundraising_budget: [{ id: "fb1", org_id: BRIDGE, fiscal_year: 2026, category: "board", amount: 40000 }],
+    // The year's budget as one figure (B4, migration 0081). None on file in
+    // the fixture, so the category budget above stands.
+    fundraising_year_budget: [],
     grants: [
       { id: "gr1", org_id: BRIDGE, funder_name: "Fixture Trust", status: "pending", amount_requested: 15000, amount_awarded: null, submitted_on: "2026-02-01", decision_on: null, notes: null },
     ],

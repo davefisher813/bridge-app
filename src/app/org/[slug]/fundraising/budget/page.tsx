@@ -42,6 +42,12 @@ export default async function BudgetPage({
     if (Number.isFinite(n) && n > 0) current[row.category] = n.toFixed(2);
   }
 
+  const { data: yearRow } = await supabase.from("fundraising_year_budget").select("amount, source_note").eq("org_id", org.id).eq("fiscal_year", fiscalYear).maybeSingle();
+  const yb = yearRow as { amount: number | string; source_note: string | null } | null;
+  if (yb) {
+    current.year_total = Number(yb.amount).toFixed(2);
+    if (yb.source_note) current.year_source = yb.source_note;
+  }
   const action = setBudget.bind(null, slug, fiscalYear);
 
   return (

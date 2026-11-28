@@ -1,5 +1,5 @@
 import { Body, Card, Label, Meter, Stack } from "@/components/kit";
-import { campaignProgress, formatMoneyShort, type Gift, type Pledge } from "@/lib/fundraising/rollup";
+import { campaignProgress, campaignYearsLine, formatMoneyShort, type Gift, type Pledge } from "@/lib/fundraising/rollup";
 
 // One card per campaign: what it has raised against its goal, what is
 // pledged beside it, and the meter. Shared by the Fundraising overview and
@@ -27,6 +27,7 @@ export function CampaignCards({ slug, campaigns, gifts, pledges }: { slug: strin
         const goalCents = c.goal_amount === null ? 0 : Math.round(Number(c.goal_amount) * 100);
         const p = campaignProgress(c.id, goalCents, gifts, pledges);
         const role = campaignRole(p.percentOfGoal);
+        const years = campaignYearsLine(c.id, gifts);
         return (
           <Card key={c.id} href={`/org/${slug}/fundraising/campaigns/${c.id}`}>
             <Stack gap={2}>
@@ -46,6 +47,7 @@ export function CampaignCards({ slug, campaigns, gifts, pledges }: { slug: strin
                 </Body>
               </div>
               <Meter parts={[{ role, fraction: (p.percentOfGoal ?? 0) / 100 }]} />
+              {years && <Label>{years}</Label>}
             </Stack>
           </Card>
         );
