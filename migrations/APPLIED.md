@@ -99,3 +99,4 @@ to be applied).
 | 0077_athlete_files_narrow_read.sql | applied | 20261031194210 0077_athlete_files_narrow_read |
 | 0079_athlete_match_region.sql | applied | 20261128143640 0078_athlete_match_region (applied 2026-11-28 under the number 0078 before the clash with the unmerged branch claude/stoic-hypatia-xhpoxf, whose 0078_files_follow_the_real_user is also on production; same statement) |
 | 0080_ready_by_master_or_advisor.sql | applied | 20261128213808 0080_ready_by_master_or_advisor |
+| 0081_fundraising_year_budget.sql | pending | written 2026-11-28 for B4 |
