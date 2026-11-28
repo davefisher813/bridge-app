@@ -27,6 +27,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { MATCH_REGION_LABEL, parseMatchRegion, regionOf, schoolState } from "@/lib/fit/regions";
 import { isMatchTag } from "@/lib/fit/bands";
+import { canonicalConference } from "@/lib/schools/conference";
 import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import { standardScaleProblem } from "@/lib/fit/ncaa/gradingScale";
 import type { AthleteGoal, ScoringPreset } from "@/lib/fit/contract";
@@ -106,7 +107,7 @@ export default async function MatchesPage({
   }
 
   // The state is read from location where the row has none (B1).
-  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, { ...s, state: schoolState(s.state, s.location) }]));
+  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, { ...s, state: schoolState(s.state, s.location), conference: canonicalConference(s.conference) }]));
   const region = parseMatchRegion((athlete as { match_region?: string | null }).match_region);
   const preset = org.scoringPreset as ScoringPreset;
   const goal = ((athlete as { goal?: string | null }).goal ?? "balanced") as AthleteGoal;

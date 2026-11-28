@@ -281,7 +281,7 @@ describe("LAW: recruiting closes for an Enrolled athlete, on the staff side and 
     expect(html).toMatch(/Enrolled[\s\S]*Fixture State University/);
     expect(html).not.toMatch(/>Profile</);
     expect(html).not.toMatch(/Mark Enrolled/);
-    expect(html).not.toMatch(/Schools? Evaluated/);
+    expect(html).not.toMatch(/Schools? (Evaluated|Scored for This Athlete)/);
     // Stage 1, 2026-09-26: the closed target left the forefront. The
     // profile shows what is live; the record is Recruiting History.
     // Proven to bite by putting the Not Interested row back in the
@@ -319,7 +319,7 @@ describe("LAW: recruiting closes for an Enrolled athlete, on the staff side and 
     expect(html).toMatch(/Fixture State University/);
     // The school replaces the stepper; ranking more schools is over.
     expect(html).not.toMatch(/Furthest stage/);
-    expect(html).not.toMatch(/Schools? Evaluated/);
+    expect(html).not.toMatch(/Schools? (Evaluated|Scored for This Athlete)/);
   });
 
   it("the roster names where every Committed and Enrolled athlete is going", async () => {
@@ -352,7 +352,7 @@ describe("LAW: recruiting closes for an Enrolled athlete, on the staff side and 
     expect(enrolled).not.toMatch(/Mark Enrolled/);
     const drafted = await render(page, { params: p({ slug: ORG_WITH_MODULES, id: IDS.athleteDrafted }) });
     expect(drafted).not.toMatch(/Mark (Enrolled|Graduated|Drafted)/);
-    expect(drafted).not.toMatch(/Schools? Evaluated/);
+    expect(drafted).not.toMatch(/Schools? (Evaluated|Scored for This Athlete)/);
   });
 
   it("the board shows a placed athlete's commitment and none of their other targets", async () => {
@@ -382,7 +382,7 @@ describe("LAW: recruiting closes for an Enrolled athlete, on the staff side and 
     const html = await render("@/app/org/[slug]/family/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.athleteEnrolled }) });
     expect(html).toMatch(/Enrolled[\s\S]*Fixture State University/);
     expect(html).not.toMatch(/>Profile</);
-    expect(html).not.toMatch(/Schools? Evaluated/);
+    expect(html).not.toMatch(/Schools? (Evaluated|Scored for This Athlete)/);
   });
 
   it("the enroll screen previews what will close, and asks for the school only when nothing on file names it", async () => {
@@ -504,7 +504,7 @@ describe("LAW: a placed athlete has no score anywhere", () => {
     expect(profile).toMatch(/Schools Evaluated/);
     expect(profile).toMatch(/No Matches Yet/);
     expect(profile).toMatch(/Matches stopped scoring while Fixture Athlete is inactive\./);
-    expect(profile).not.toMatch(/\d+ Schools? Evaluated/);
+    expect(profile).not.toMatch(/\d+ Schools? (Evaluated|Scored for This Athlete)/);
     expect(profile).toMatch(/>Targets</);
     currentUser = FAMILY_ID;
     const family = await render("@/app/org/[slug]/family/[id]/matches/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) });
@@ -515,7 +515,7 @@ describe("LAW: a placed athlete has no score anywhere", () => {
     const html = await render("@/app/org/[slug]/roster/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.athleteTransferring }) });
     // The section is named for its count ("1 School Evaluated"),
     // amended 2026-09-27.
-    expect(html).toMatch(/1 School Evaluated/);
+    expect(html).toMatch(/1 School Scored for This Athlete/);
     expect(html).toMatch(/>Targets</);
     expect(html).toMatch(/>64</);
     expect(html).toMatch(/Reopen Recruiting|Mark Enrolled/);
@@ -1343,7 +1343,7 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
   // The Matches section of a profile: from its label to its closing
   // See All link, so a row count counts its rows and not the Targets'.
   const matchesSection = (html: string) => {
-    const at = html.search(/\d+ Schools? Evaluated/);
+    const at = html.search(/\d+ Schools? Scored for This Athlete/);
     expect(at).toBeGreaterThan(-1);
     const rest = html.slice(at);
     const end = rest.search(/See All \d+ Matches</);
@@ -1394,7 +1394,7 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
 
   it("the profile ranks the full 41 above the partial 48, counts the schools evaluated and labels the partial row", async () => {
     const html = matchesSection(await render("@/app/org/[slug]/roster/[id]/page", NO_GPA));
-    expect(html).toMatch(/2 Schools Evaluated/);
+    expect(html).toMatch(/2 Schools Scored for This Athlete/);
     before(html, "Fixture State University", "Fixture College");
     expect(html).toMatch(/Partial · 1 of 3 scored/);
     expect(html).not.toMatch(/Scored on financial only/);
@@ -1402,14 +1402,14 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
 
   it("the profile shows ten rows, the count in the label, and See All only past ten", async () => {
     const two = await render("@/app/org/[slug]/roster/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) });
-    expect(two).toMatch(/2 Schools Evaluated/);
+    expect(two).toMatch(/2 Schools Scored for This Athlete/);
     // Scoped to Matches: the Activity section has its own See All once
     // the athlete has more than five entries (Stage 5 Phase 6).
     expect(matchesSection(two)).not.toMatch(/>See All</);
     expect(two).toMatch(/See All 2 Matches/);
     addSchools(IDS.athlete, 12);
     const html = matchesSection(await render("@/app/org/[slug]/roster/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) }));
-    expect(html).toMatch(/14 Schools Evaluated/);
+    expect(html).toMatch(/14 Schools Scored for This Athlete/);
     expect(html).toMatch(/>See All</);
     expect(html).toMatch(/See All 14 Matches/);
     expect((html.match(/data-kit="row"/g) ?? []).length).toBe(10);
@@ -1423,7 +1423,7 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
     currentUser = FAMILY_ID;
     const page = await render("@/app/org/[slug]/family/[id]/page", NO_GPA);
     const html = matchesSection(page);
-    expect(html).toMatch(/2 Schools Evaluated/);
+    expect(html).toMatch(/2 Schools Scored for This Athlete/);
     before(html, "Fixture State University", "Fixture College");
     expect(html).toMatch(/Partial · 1 of 3 scored/);
     expect(hrefs(page).filter((l) => l.startsWith("/org/") && !/\/family(\/|$)/.test(l))).toEqual([]);
