@@ -17,6 +17,8 @@
 // grows past a few thousand the query needs a DB-side filter and the
 // fake needs the operator.
 
+import { schoolState } from "@/lib/fit/regions";
+import { canonicalConference } from "@/lib/schools/conference";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { SCHOOL_FIT_COLUMNS, schoolRowToFitSchool, type SchoolRow } from "@/lib/data/fitAdapters";
@@ -79,7 +81,12 @@ function uniqSorted(xs: (string | null | undefined)[]): string[] {
 
 export async function loadDirectory(supabase: Client, raw: DirectoryFilters = {}): Promise<Directory> {
   const { data } = await supabase.from("schools").select(DIRECTORY_COLUMNS);
-  const all = ((data ?? []) as DirectorySchool[]).slice().sort((a, b) => a.name.localeCompare(b.name));
+  // The state is read from location where the row has none, and each
+  // conference has one spelling (B2, 2026-11-28), so the filters offer
+  // every state on file and no conference twice.
+  const all = ((data ?? []) as DirectorySchool[])
+    .map((s) => ({ ...s, state: schoolState(s.state, s.location), conference: canonicalConference(s.conference) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   // Only the values the data carries are offered, so no filter yields an
   // empty list by itself. Divisions keep the NCAA order, the rest sort.

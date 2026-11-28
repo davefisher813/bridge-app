@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canonicalConference } from "@/lib/schools/conference";
 import { PROGRAM_TIERS } from "@/lib/fit/contract";
 
 // Mirrors the division comment on migrations/0001_core_schema.sql's schools table.
@@ -135,7 +136,7 @@ export function schoolColumnsFrom(v: SchoolFormValues, existing?: SchoolJsonbCol
     name: v.name,
     division: v.division,
     program_tier: v.programTier ?? null,
-    conference: v.conference ?? null,
+    conference: canonicalConference(v.conference),
     state: v.state ?? null,
     location: v.location ?? null,
     sports_sponsored: parseSportsSponsored(v.sportsSponsored),

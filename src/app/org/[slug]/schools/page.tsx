@@ -35,7 +35,12 @@ export default async function SchoolsPage({ params, searchParams }: { params: Pr
   const base = `/org/${slug}/schools`;
 
   const supabase = await createClient();
-  const [directory, { data: targetRows }] = await Promise.all([loadDirectory(supabase, { q, division, state, conference, major }), supabase.from("recruiting_targets").select("school_id, status, athletes(deleted_at)").eq("org_id", org.id)]);
+  const [directory, { data: targetRows }, { count: coachCount }] = await Promise.all([
+    loadDirectory(supabase, { q, division, state, conference, major }),
+    supabase.from("recruiting_targets").select("school_id, status, athletes(deleted_at)").eq("org_id", org.id),
+    // The coaches total, counted from the directory's coach rows (B2).
+    supabase.from("college_coaches").select("id", { count: "exact", head: true }),
+  ]);
   // A removed athlete's targets stay on file but count for nothing here,
   // the same as on the school page and the board.
   type TargetCount = { school_id: string; status: string; athletes: { deleted_at: string | null } | { deleted_at: string | null }[] | null };
@@ -58,7 +63,14 @@ export default async function SchoolsPage({ params, searchParams }: { params: Pr
   const rest = directory.groups.map((g) => ({ ...g, rows: g.rows.filter((s) => !countBySchool.has(s.id)) })).filter((g) => g.rows.length > 0);
 
   return (
-    <Screen title="Schools" action={canEditDirectory ? <AddButton href={`${base}/new`} label="Add" /> : undefined}>
+    <Screen
+      title="Schools"
+      // One school total and one coach total, counted from the records
+      // (B2, 2026-11-28). Every other school count in the app is labeled
+      // as what it is (schools scored for one athlete, schools recruited at).
+      lede={`${directory.total.toLocaleString("en-US")} ${directory.total === 1 ? "school" : "schools"} on file · ${(coachCount ?? 0).toLocaleString("en-US")} ${coachCount === 1 ? "coach" : "coaches"} on file`}
+      action={canEditDirectory ? <AddButton href={`${base}/new`} label="Add" /> : undefined}
+    >
       {notice && (
         // Remove School lands here (audit crud F3).
         <Notice tone="success" title="Done">

@@ -63,14 +63,19 @@ export function SchoolFilters({ values, options }: { values: DirectoryFilters; o
             </option>
           ))}
         </SelectField>
-        <SelectField name="major" label="Major" value={values.major ?? ""} onChange={(e) => set("major", e.target.value)}>
-          <option value="">Any Major</option>
-          {options.majors.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </SelectField>
+        {/* B2, 2026-11-28: no school on file lists its majors, so a Major
+            filter could only ever offer "Any Major". It shows only when
+            the data carries majors to pick from. */}
+        {options.majors.length > 0 && (
+          <SelectField name="major" label="Major" value={values.major ?? ""} onChange={(e) => set("major", e.target.value)}>
+            <option value="">Any Major</option>
+            {options.majors.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </Grid2>
       {active && <TextLink href={clearHref}>Clear Filters</TextLink>}
     </Stack>

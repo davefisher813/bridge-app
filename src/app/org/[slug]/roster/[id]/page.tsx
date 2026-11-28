@@ -212,7 +212,8 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   });
   // Matches only: Reach or better, no veto (B1 bands).
   const topFits = rankFits(evaluated.filter((f) => isMatchTag(f.tag)), "best").slice(0, 10);
-  const evaluatedLabel = `${evaluated.length} ${evaluated.length === 1 ? "School" : "Schools"} Evaluated`;
+  // Schools scored for this one athlete, not the school total (B2).
+  const evaluatedLabel = `${evaluated.length} ${evaluated.length === 1 ? "School" : "Schools"} Scored for This Athlete`;
   const goal = GOAL_LABEL[(athlete.goal ?? "balanced") as AthleteGoal] ?? GOAL_LABEL.balanced;
   const budgetCents = athlete.family_budget_cents as number | null;
 

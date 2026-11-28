@@ -9,6 +9,7 @@
 // semicolon separated inside one cell so a Google Sheets export never
 // needs quoting for them.
 
+import { canonicalConference } from "./conference";
 import { SCHOOL_DIVISIONS } from "../validation/school";
 
 export type SchoolDivision = (typeof SCHOOL_DIVISIONS)[number];
@@ -414,7 +415,7 @@ export function parseSchoolsCsv(text: string): SchoolsCsvParseResult {
         name,
         division: division as SchoolDivision,
         program_tier: programTier,
-        conference,
+        conference: canonicalConference(conference) ?? conference,
         state,
         sports_sponsored: sportsSponsored,
         academics: {

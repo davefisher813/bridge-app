@@ -105,14 +105,17 @@ export function MatchFilters({ values, options }: { values: MatchFilterValues; o
             </option>
           ))}
         </SelectField>
-        <SelectField name="major" label="Major" value={values.major ?? ""} onChange={(e) => set("major", e.target.value)}>
-          <option value="">Any Major</option>
-          {options.majors.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </SelectField>
+        {/* Only when the schools on file list majors (B2, 2026-11-28). */}
+        {options.majors.length > 0 && (
+          <SelectField name="major" label="Major" value={values.major ?? ""} onChange={(e) => set("major", e.target.value)}>
+            <option value="">Any Major</option>
+            {options.majors.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </Grid2>
       <Grid2>
         <SelectField name="cost" label="Cost Ceiling" hint="Cost of attendance before aid." value={values.cost ?? ""} onChange={(e) => set("cost", e.target.value)}>

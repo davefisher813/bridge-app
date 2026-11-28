@@ -63,11 +63,15 @@ export function SchoolAcademics({ school, viewer, editHref }: { school: School; 
         </Notice>
       )}
 
-      <StatRow>
-        <Stat value={ac.gpaAvg != null ? ac.gpaAvg.toFixed(2) : "None"} label="Avg GPA" href={edit} />
-        <Stat value={ac.gpaMin != null ? ac.gpaMin.toFixed(2) : "None"} label="Min GPA" href={edit} />
-        <Stat value={fin.rosterSpotsOpen != null ? String(fin.rosterSpotsOpen) : "None"} label="Spots" href={edit} />
-      </StatRow>
+      {/* A real value or nothing (B2, 2026-11-28, audit Finding 44): a
+          stat with no number on file is left off, never shown as "None". */}
+      {(ac.gpaAvg != null || ac.gpaMin != null || fin.rosterSpotsOpen != null) && (
+        <StatRow>
+          {ac.gpaAvg != null && <Stat value={ac.gpaAvg.toFixed(2)} label="Avg GPA" href={edit} />}
+          {ac.gpaMin != null && <Stat value={ac.gpaMin.toFixed(2)} label="Min GPA" href={edit} />}
+          {fin.rosterSpotsOpen != null && <Stat value={String(fin.rosterSpotsOpen)} label="Spots" href={edit} />}
+        </StatRow>
+      )}
 
       {(ac.satRange || ac.actRange) && (
         <Note title={[ac.satRange ? `SAT ${ac.satRange}` : null, ac.actRange ? `ACT ${ac.actRange}` : null].filter(Boolean).join(" · ")}>
