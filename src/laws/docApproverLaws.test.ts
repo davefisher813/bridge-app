@@ -106,7 +106,9 @@ describe("LAW: with nobody named, Ready stays a single Admin tap", () => {
     expect(transcript().lifecycle).toBe("needs_review");
     const html = await documentPage();
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Mark Ready<\/button>/);
-    expect(text(html)).not.toMatch(/Waiting on/);
+    // B3: the document says who it is waiting on, in plain words.
+    expect(text(html)).toMatch(/Waiting on .+ to approve\./);
+    expect(text(html)).not.toMatch(/Nobody Yet/);
   });
 
   it("any Admin's tap moves it, and who did it is kept", async () => {
@@ -118,50 +120,66 @@ describe("LAW: with nobody named, Ready stays a single Admin tap", () => {
   });
 });
 
-// ── Named: theirs alone ──────────────────────────────────────────────
-// Verified this law bites: dropped the gate check from moveDocument,
-// watched "refuses everyone else" fail; rendered Mark Ready whatever the
-// gate said, watched "shows who it waits on" fail. Reverted both.
-describe("LAW: a named approver alone marks their area's documents Ready", () => {
-  it("everyone else sees who it is waiting on instead of the button", async () => {
+// ── B3, 2026-11-28: the Master Account and the advisor ───────────────
+// Dave's ruling (B0 pick 7, "Allow me to completely control"): the
+// Master Account and the athlete's advisor mark Ready; the Master
+// Account approves anything and takes back any approval; an area
+// approver named in Settings may approve that area too; nobody else.
+// Verified this law bites: made readyRefusal return null for everyone,
+// watched "another Admin is refused" fail; let anyone take back, watched
+// "only the Master Account or the approver takes it back" fail. Reverted.
+describe("LAW: the Master Account and the athlete's advisor mark Ready (B3)", () => {
+  const athleteOf = () => data.athletes.find((a) => a.id === IDS.athlete)!;
+
+  it("the Master Account approves even with an area approver named", async () => {
     nameAcademic();
-    const html = await documentPage();
-    expect(text(html)).toMatch(/Waiting on Pat Approver to Approve/);
-    expect(html).not.toMatch(/>Mark Ready</);
-    currentUser = APPROVER;
-    const theirs = await documentPage();
-    expect(theirs).toMatch(/>Mark Ready</);
+    const { moveDocument } = await import("@/lib/actions/documents");
+    expect((await moveDocument(ORG_WITH_MODULES, IDS.document, "ready")).ok).toBe(true);
+    expect(transcript().approved_by).toBe(OWNER_ID);
   });
 
-  it("the server refuses everyone else and writes nothing", async () => {
-    nameAcademic();
+  it("another Admin, not the advisor and not an area approver, is refused and sees why", async () => {
+    athleteOf().advisor_id = null;
+    currentUser = APPROVER;
     const { moveDocument } = await import("@/lib/actions/documents");
     const r = await moveDocument(ORG_WITH_MODULES, IDS.document, "ready");
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/Waiting on Pat Approver/);
+    expect(r.error).toMatch(/Only the Master Account or this athlete's advisor marks a document Ready\./);
     expect(docWrites()).toEqual([]);
-    expect(transcript().lifecycle).toBe("needs_review");
+    const html = await documentPage();
+    expect(text(html)).toMatch(/Not Yours to Approve/);
+    expect(html).not.toMatch(/>Mark Ready</);
   });
 
-  it("the approver's tap moves it and the screen says who approved", async () => {
-    nameAcademic();
+  it("the athlete's advisor approves, and the screen says who approved", async () => {
+    athleteOf().advisor_id = APPROVER;
     currentUser = APPROVER;
+    expect(await documentPage()).toMatch(/>Mark Ready</);
     const { moveDocument } = await import("@/lib/actions/documents");
     expect((await moveDocument(ORG_WITH_MODULES, IDS.document, "ready")).ok).toBe(true);
     expect(transcript().approved_by).toBe(APPROVER);
     expect(text(await documentPage())).toMatch(/Approved by Pat Approver/);
   });
 
-  it("another area stays open, and a demoted approver's leftover row blocks nothing", async () => {
-    data.doc_approvers.push({ org_id: bridge(), area: "financial", user_id: APPROVER });
+  it("a named area approver approves their area", async () => {
+    athleteOf().advisor_id = null;
+    nameAcademic();
+    currentUser = APPROVER;
     const { moveDocument } = await import("@/lib/actions/documents");
     expect((await moveDocument(ORG_WITH_MODULES, IDS.document, "ready")).ok).toBe(true);
+  });
 
-    data = buildFixture();
-    data.users.push({ id: APPROVER, email: "approver@example.test", full_name: "Pat Approver" });
-    data.org_members.push({ id: "m-approver", user_id: APPROVER, org_id: bridge(), role: "member" });
-    nameAcademic();
+  it("only the Master Account or the approver takes it back", async () => {
+    athleteOf().advisor_id = null;
+    const { moveDocument } = await import("@/lib/actions/documents");
     expect((await moveDocument(ORG_WITH_MODULES, IDS.document, "ready")).ok).toBe(true);
+    currentUser = APPROVER;
+    const r = await moveDocument(ORG_WITH_MODULES, IDS.document, "needs_review");
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/Only the Master Account, or the person who approved it, takes an approval back\./);
+    currentUser = OWNER_ID;
+    expect((await moveDocument(ORG_WITH_MODULES, IDS.document, "needs_review")).ok).toBe(true);
+    expect(transcript().lifecycle).toBe("needs_review");
   });
 });
 
@@ -173,12 +191,14 @@ describe("LAW: a named approver alone marks their area's documents Ready", () =>
 // removed the isEligibleAdvisor check, watched "refuses a Viewer" fail.
 // Reverted each.
 describe("LAW: naming an approver asks first, is logged and offers Undo", () => {
-  it("Organization Settings lists each area with Nobody Yet, and no tap changes one", async () => {
+  it("Organization Settings states the rule and lists each area, never Nobody Yet, and no tap changes one", async () => {
     const html = await render("@/app/org/[slug]/settings/page", { params: P({ slug: ORG_WITH_MODULES }), searchParams: P({}) });
     const t = text(html);
     expect(t).toMatch(/Document Approvers/);
     for (const label of ["Academic Approver", "Eligibility Approver", "Financial Approver"]) expect(t).toContain(label);
-    expect(t.match(/Nobody Yet/g)?.length).toBe(3);
+    expect(t).not.toMatch(/Nobody Yet/);
+    expect(t.match(/Master Account and Advisors/g)?.length).toBe(3);
+    expect(t).toMatch(/The Master Account and each athlete.{1,6}s advisor mark documents Ready\./);
     // The sheet posts only from its confirm step: nothing on the screen
     // submits an approver.
     expect(html).not.toMatch(/name="approverId"/);

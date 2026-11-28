@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { documentDisplayName } from "@/lib/documents/title";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
@@ -82,12 +83,12 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
                 href={`/org/${slug}/documents/${d.id}`}
                 kind="document"
                 role="place"
-                title={d.title ?? d.file_name}
+                title={documentDisplayName(d)}
                 meta={formatLabelOf(d.format, d.media_type)}
                 trailing={<LifecycleChip lifecycle={(isLifecycle(d.lifecycle) ? d.lifecycle : "needs_review") as Lifecycle} />}
                 wrap
               />
-              {files.length > 0 && <DownloadLink href={`/org/${slug}/documents/${d.id}/download?n=1`}>Download {d.title ?? d.file_name}</DownloadLink>}
+              {files.length > 0 && <DownloadLink href={`/org/${slug}/documents/${d.id}/download?n=1`}>Download {documentDisplayName(d)}</DownloadLink>}
               <Form action={detachMeetingDocument.bind(null, slug, meetingId, d.id)}>
                 <ConfirmButton title="Remove This From the Meeting?" body="The document stays in Documents. Only this meeting's list changes." confirmLabel="Remove">
                   Remove From Meeting
@@ -107,7 +108,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
               </option>
               {addable.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.title ?? d.file_name}
+                  {documentDisplayName(d)}
                 </option>
               ))}
             </SelectField>

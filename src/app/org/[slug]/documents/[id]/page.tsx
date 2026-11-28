@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { documentDisplayName } from "@/lib/documents/title";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
@@ -10,8 +11,8 @@ import { ageOf, isStaleProcessing } from "@/lib/data/documentState";
 import { applyRefusal, isStubReading } from "@/lib/data/readBy";
 import { editableFields } from "@/lib/data/extractedEdit";
 import type { DocCategoryId } from "@/lib/docai/types";
-import { loadReadyControl } from "@/lib/data/docApprovers";
-import { AREA_COVERS, AREA_LABEL, waitingTitle } from "@/lib/documents/approvers";
+import { loadReadyAuthority, loadReadyControl } from "@/lib/data/docApprovers";
+import { AREA_COVERS, AREA_LABEL, mayMarkReady, OPEN_AUTHORITY, readyRefusal, waitingOnLine, waitingTitle } from "@/lib/documents/approvers";
 import { Avatar, Body, Button, Card, Chip, ConfirmButton, DownloadLink, Field, Form, Hidden, Label, LinkButton, Meter, Notice, OpenFileLink, Photo, Row, Screen, Section, SelectField, Stack, TextLink, TextPreview } from "@/components/kit";
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { longDate } from "@/lib/copy/dates";
@@ -614,16 +615,32 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
   // Who may mark it Ready (Doc AI piece 7, migration 0067), and who did.
   const { gate, approvedBy } = await loadReadyControl(supabase, org.id, doc.id, readerType, viewer.id);
+  // B3, 2026-11-28: the Master Account and the athlete's advisor mark
+  // Ready; the Master Account, or whoever approved, takes it back. The
+  // document says in plain words who it is waiting on.
+  const { data: whoRow } = await supabase.from("documents").select("id, athlete_id, linked_athlete_id, subject_athlete_id, approved_by").eq("id", doc.id).eq("org_id", org.id).maybeSingle();
+  const readyAuth = whoRow ? await loadReadyAuthority(supabase, org.id, [whoRow as { id: string }]) : null;
+  const auth = readyAuth?.byDoc.get(doc.id) ?? OPEN_AUTHORITY;
+  const mayApprove = auth.masterId ? mayMarkReady(gate, viewer.id, auth) : gate.kind !== "waiting";
+  const mayTakeBack = !auth.masterId || readyRefusal("needs_review", "ready", gate, viewer.id, auth) === null;
+  const waitingLine = waitingOnLine(auth, auth.masterId ? (readyAuth?.advisorName.get(auth.masterId) ?? null) : null, auth.advisorIds.filter((a) => a !== auth.masterId).map((a) => readyAuth?.advisorName.get(a) ?? "the advisor"));
 
   // The moves a person makes. Mark Ready is only ever this tap, by the
   // area's named approver when there is one.
   const vaultButtons = (
     <>
+      {lifecycle === "needs_review" && <Label>{waitingLine}</Label>}
       {lifecycle === "needs_review" &&
-        (gate.kind === "waiting" ? (
-          <Notice tone="info" title={waitingTitle(gate.approver)}>
-            {`Only the ${AREA_LABEL[gate.area]} marks ${AREA_COVERS[gate.area].toLowerCase()} Ready.`}
-          </Notice>
+        (!mayApprove ? (
+          auth.masterId ? (
+            <Notice tone="info" title="Not Yours to Approve">
+              Only the Master Account or this athlete&apos;s advisor marks a document Ready.
+            </Notice>
+          ) : gate.kind === "waiting" ? (
+            <Notice tone="info" title={waitingTitle(gate.approver)}>
+              {`Only the ${AREA_LABEL[gate.area]} marks ${AREA_COVERS[gate.area].toLowerCase()} Ready.`}
+            </Notice>
+          ) : null
         ) : (
           <Form action={moveTo("ready")}>
             <Button type="submit">Mark Ready</Button>
@@ -643,7 +660,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </Form>
       )}
       {/* The undo for Mark Ready (migration 0055). */}
-      {lifecycle === "ready" && (
+      {lifecycle === "ready" && mayTakeBack && (
         <Form action={moveTo("needs_review")}>
           <Button type="submit" variant="secondary">
             Move Back to Needs Review
@@ -675,11 +692,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       {!isProcessing && (
         <Form action={deleteAction}>
           <ConfirmButton
-            title={`Delete ${doc.file_name}?`}
+            title={`Delete ${documentDisplayName(doc)}?`}
             body={
               isApplied
                 ? "This reading is on an athlete. Undo it first, so the athlete goes back to how they were, then delete."
-                : `This permanently removes ${doc.file_name}, its stored file and its readings. It cannot be undone.${meetingCount ? ` It also comes off ${meetingCount === 1 ? "the meeting" : `${meetingCount} meetings`} it is attached to.` : ""} Nothing else changes. To keep it out of the way instead, use Archive.`
+                : `This permanently removes ${documentDisplayName(doc)}, its stored file and its readings. It cannot be undone.${meetingCount ? ` It also comes off ${meetingCount === 1 ? "the meeting" : `${meetingCount} meetings`} it is attached to.` : ""} Nothing else changes. To keep it out of the way instead, use Archive.`
             }
             confirmLabel="Delete"
             disabled={isApplied}

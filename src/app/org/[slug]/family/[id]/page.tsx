@@ -1,4 +1,5 @@
 import { loadFamilyDocuments, loadFamilyTargets } from "@/lib/data/familyReads";
+import { documentDisplayName } from "@/lib/documents/title";
 import { isMatchTag } from "@/lib/fit/bands";
 import { notFound } from "next/navigation";
 import { longDate } from "@/lib/copy/dates";
@@ -338,7 +339,7 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
               kind="document"
               role={d.status === "applied" ? "committed" : d.status === "failed" ? "danger" : "contact"}
               title={d.category ? (CATEGORY_LABEL[d.category] ?? d.category) : "Document"}
-              meta={`${d.file_name} · ${DOC_STATUS[d.status] ?? d.status} · ${longDate(d.created_at)}`}
+              meta={`${documentDisplayName(d)} · ${DOC_STATUS[d.status] ?? d.status} · ${longDate(d.created_at)}`}
               wrap
             />
           ))

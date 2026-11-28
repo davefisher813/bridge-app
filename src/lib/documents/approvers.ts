@@ -81,3 +81,47 @@ export function canMarkReady(gate: ReadyGate): boolean {
 export function waitingTitle(approver: NamedApprover): string {
   return `Waiting on ${approver.name} to Approve`;
 }
+
+// ── Who marks Ready (B3, 2026-11-28) ────────────────────────────────
+// Dave's ruling (B0 pick 7, "Allow me to completely control"): the
+// org's Master Account and the athlete's advisor mark a document Ready,
+// and the Master Account keeps complete control: it approves any
+// document and takes back any approval. An area approver named in
+// Organization Settings may also approve that area. Nobody else marks
+// Ready. An org with no Master Account named keeps the old rule: any
+// Admin. The database holds the same rule (migration 0080).
+export interface ReadyAuthority {
+  masterId: string | null;
+  // The advisors of every athlete the document is filed to or about.
+  advisorIds: string[];
+  // Who marked it Ready, when it is Ready.
+  approvedBy: string | null;
+}
+
+export const OPEN_AUTHORITY: ReadyAuthority = { masterId: null, advisorIds: [], approvedBy: null };
+
+export function readyRefusal(to: string, from: string, gate: ReadyGate, userId: string, auth: ReadyAuthority): string | null {
+  if (!auth.masterId || userId === auth.masterId) return null;
+  if (to === "ready") {
+    if (auth.advisorIds.includes(userId) || gate.kind === "mine") return null;
+    return "Only the Master Account or this athlete's advisor marks a document Ready.";
+  }
+  if (from === "ready" && to === "needs_review") {
+    if (auth.approvedBy && auth.approvedBy === userId) return null;
+    return "Only the Master Account, or the person who approved it, takes an approval back.";
+  }
+  return null;
+}
+
+// Whether a person may mark Ready at all, for the screen's button.
+export function mayMarkReady(gate: ReadyGate, userId: string, auth: ReadyAuthority): boolean {
+  return readyRefusal("ready", "needs_review", gate, userId, auth) === null;
+}
+
+// Who the document is waiting on, in plain words, for a document that is
+// not Ready yet. Never "Nobody Yet".
+export function waitingOnLine(auth: ReadyAuthority, masterName: string | null, advisorNames: string[]): string {
+  const people = [masterName ?? (auth.masterId ? "the Master Account" : null), ...advisorNames].filter((x): x is string => !!x);
+  if (people.length === 0) return "Waiting on an Admin to approve.";
+  return `Waiting on ${people.length === 1 ? people[0] : `${people.slice(0, -1).join(", ")} or ${people[people.length - 1]}`} to approve.`;
+}

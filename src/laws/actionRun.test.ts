@@ -1462,7 +1462,7 @@ describe("LAW: the same file is read once, a stuck reading can be cleared, and a
     extracted, candidates: [], failure_reason: null, applied_at: null, applied_changes: null, undo_note: null, read_by: "claude-opus-5", created_at: "2026-09-21", ...over,
   });
 
-  it("the second upload of the same bytes is stored, not read, and says it is the same file as the first", async () => {
+  it("the second upload of the same bytes is caught before a second copy is kept, naming the first (B3)", async () => {
     const { processDocument } = await import("@/lib/actions/documents");
     const first = await processDocument(ORG_WITH_MODULES, { records: [stored(bridgePath())], sourceRole: "coordinator", requestedCategory: "transcript" });
     expect(first.ok).toBe(true);
@@ -1470,15 +1470,13 @@ describe("LAW: the same file is read once, a stuck reading can be cleared, and a
     expect(String(insert.rows[0]!.content_hash)).toMatch(/^[0-9a-f]{64}$/);
     writes.length = 0;
     const second = await processDocument(ORG_WITH_MODULES, { records: [stored(bridgePath())], sourceRole: "coordinator", requestedCategory: "transcript" });
-    // Nothing is thrown away: it is its own document, in Needs Review.
-    expect(second.ok).toBe(true);
-    expect(second.documentId).not.toBe(first.documentId);
-    const row = data.documents!.find((d) => d.id === second.documentId)!;
-    expect(row.lifecycle).toBe("needs_review");
-    expect(row.review_reason).toMatch(/^Same file as transcript\.pdf uploaded [A-Z][a-z]{2} \d{1,2}$/);
-    // The paid reader was not run a second time.
-    expect(row.read_by).toBeNull();
-    expect(row.status).toBe("pending");
+    // Refused, in plain words naming the document already on file.
+    expect(second.ok).toBe(false);
+    expect(second.error).toMatch(/^This file is already stored as Transcript, uploaded [A-Z][a-z]{2} \d{1,2}, \d{4}\. Nothing new was stored\./);
+    expect(second.duplicateOf).toBe(first.documentId);
+    // No second row, and the paid reader was not run.
+    expect(writes.find((w) => w.table === "documents" && w.op === "insert")).toBeUndefined();
+    // The first copy's file is still referred to, so it stays in the bucket.
     expect(writes.find((w) => w.table === "storage:documents" && w.op === "delete")).toBeUndefined();
   });
 

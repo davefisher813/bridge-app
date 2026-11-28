@@ -156,6 +156,8 @@ su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0079_athlete_matc
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select count(*) from information_schema.columns where table_name = 'athletes' and column_name = 'match_region'\"" | grep -qx 0
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0079_athlete_match_region.sql"
 echo "==> 0079 is reversible"
+echo "==> 0080: Ready by the Master Account or the advisor"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0080_ready_by_master_or_advisor.sql"
 
 echo "==> Seeding data and running RLS assertions"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/rls_test.sql"
@@ -192,6 +194,13 @@ echo "==> 0055: down, then up again"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0055_document_moves_back_down.sql"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0055_document_moves_back.sql"
 echo "==> 0055 is reversible"
+echo "==> 0080: behaviour, then down and up again"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/check_0080.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0080_ready_by_master_or_advisor_down.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select position('master_user_id' in pg_get_functiondef('private.documents_ready_by_approver'::regproc)) > 0\"" | grep -qx f
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0080_ready_by_master_or_advisor.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/check_0080.sql"
+echo "==> 0080 is reversible"
 echo "==> 0063 and 0065: down, then up again"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0065_family_reads_policies_down.sql"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0063_family_reads_columns_not_rows_down.sql"

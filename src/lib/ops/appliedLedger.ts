@@ -90,4 +90,5 @@ export const APPLIED_LEDGER: LedgerRow[] = [
   { file: "0076_close_open_documents_read", recorded: "applied", versions: ["20261031193512"] },
   { file: "0077_athlete_files_narrow_read", recorded: "applied", versions: ["20261031194210"] },
   { file: "0079_athlete_match_region", recorded: "applied", versions: ["20261128143640"] },
+  { file: "0080_ready_by_master_or_advisor", recorded: "applied", versions: ["20261128213808"] },
 ];

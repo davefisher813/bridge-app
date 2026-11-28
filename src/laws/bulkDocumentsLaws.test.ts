@@ -194,15 +194,13 @@ describe("LAW: bulk Approve moves Needs Review to Ready and honours the approver
     expect(noticeOf(url)).toBe("Approved 3 documents. Skipped 2: 1 not in Needs Review, 1 still being read.");
   });
 
-  it("a document whose area has another named approver is skipped, not forced, and the notice says why", async () => {
-    data.doc_approvers.push({ org_id: bridge(), area: "academic", user_id: APPROVER, set_by: OWNER_ID });
+  it("another Admin's bulk Approve skips what is not theirs to approve, and the notice says why (B3)", async () => {
+    for (const a of data.athletes) a.advisor_id = null;
+    currentUser = APPROVER;
     const mod = await import("@/lib/actions/documentsBulk");
     const url = await run(() => mod.bulkApproveDocuments(ORG_WITH_MODULES, form({}, [D(1), D(2), D(4)])));
-    expect(rowOf(2).lifecycle).toBe("needs_review");
-    expect(rowOf(2).approved_by).toBe(null);
-    expect([1, 4].map((n) => rowOf(n).lifecycle)).toEqual(["ready", "ready"]);
-    expect(logs("document_ready").map((l) => l.subject_id).sort()).toEqual([D(1), D(4)]);
-    expect(noticeOf(url)).toBe("Approved 2 documents. Skipped 1: 1 waiting on their approver.");
+    expect([1, 2, 4].map((n) => rowOf(n).lifecycle)).toEqual(["needs_review", "needs_review", "needs_review"]);
+    expect(noticeOf(url)).toBe("Nothing was changed. Skipped 3: 3 waiting on the Master Account or their advisor.");
   });
 
   it("the named approver's own bulk Approve moves their area's documents", async () => {
@@ -216,11 +214,12 @@ describe("LAW: bulk Approve moves Needs Review to Ready and honours the approver
   });
 
   it("when everything is skipped the notice is an error and nothing is written", async () => {
-    data.doc_approvers.push({ org_id: bridge(), area: "academic", user_id: APPROVER, set_by: OWNER_ID });
+    for (const a of data.athletes) a.advisor_id = null;
+    currentUser = APPROVER;
     const mod = await import("@/lib/actions/documentsBulk");
     const url = await run(() => mod.bulkApproveDocuments(ORG_WITH_MODULES, form({}, [D(2)])));
     expect(url).toContain("error=");
-    expect(noticeOf(url)).toBe("Nothing was changed. Skipped 1: 1 waiting on their approver.");
+    expect(noticeOf(url)).toBe("Nothing was changed. Skipped 1: 1 waiting on the Master Account or their advisor.");
     expect(docWrites()).toHaveLength(0);
     expect(logs()).toHaveLength(0);
   });
@@ -361,10 +360,10 @@ describe("LAW: the Documents page carries the bulk kit; the actions touch nothin
 
   it("the shared rules live in one place the single actions also use", () => {
     const single = read("src/lib/actions/documents.ts");
-    expect(single).toContain("moveBlock(doc, to, approvers, user.id)");
+    expect(single).toContain("moveBlock(doc, to, approvers, user.id, authority)");
     expect(single).toContain("typeBlock(doc)");
     expect(single).toContain("typePatch(raw, doc)");
-    expect(actions).toContain("moveBlock(doc, to, approvers, user.id)");
+    expect(actions).toContain("moveBlock(doc, to, approvers, user.id, authority.get(doc.id))");
     expect(actions).toContain("typeBlock(doc)");
     expect(actions).toContain("typePatch(raw, doc)");
   });

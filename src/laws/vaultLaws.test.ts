@@ -432,15 +432,17 @@ describe("LAW: a file that does not look like its type, or that the reader canno
     }
   });
 
-  it("the same bytes again are stored and say so, and the reader does not run a second time", async () => {
+  it("the same bytes again are refused before a second copy is kept, and the new copy leaves the bucket (B3)", async () => {
     const bytes = makeFile("pdf");
     const a = put("first.pdf", bytes);
     const first = await upload([{ path: a, name: "first.pdf" }]);
     const b = put("second.pdf", bytes);
     const second = await upload([{ path: b, name: "second.pdf" }], "transcript", {});
-    expect(first.documentId).not.toBe(second.documentId);
-    expect(rowOf(second.documentId).review_reason).toMatch(/^Same file as first\.pdf uploaded /);
-    expect(inBucket(a) && inBucket(b)).toBe(true);
+    expect(second.ok).toBe(false);
+    expect(second.error).toMatch(/^This file is already stored as First, uploaded /);
+    expect(second.duplicateOf).toBe(first.documentId);
+    expect(inBucket(a)).toBe(true);
+    expect(inBucket(b)).toBe(false);
   });
 });
 

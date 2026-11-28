@@ -36,7 +36,7 @@ import { GOAL_LABEL, type AthleteGoal } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
 import { athleteInfoRows } from "@/lib/athleteInfo";
 import { documentTypeLabel, READER_TYPES } from "@/lib/documents/fileTypes";
-import { isLifecycle, LIFECYCLE_LABEL } from "@/lib/vault/lifecycle";
+import { documentState, isLifecycle, LIFECYCLE_LABEL } from "@/lib/vault/lifecycle";
 
 // The score above the tag already says how good the fit is, so the tag
 // is low-weight text. Same map as the board.
@@ -176,7 +176,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   const athleteDocs = ((docRows ?? []) as { id: string; file_name: string; title: string | null; category: string | null; requested_category: string | null; filed_as: string | null; lifecycle: string; created_at: string }[]).map((d) => ({
     ...d,
     label: documentTypeLabel(d, readerLabels),
-    state: isLifecycle(d.lifecycle) ? LIFECYCLE_LABEL[d.lifecycle] : d.lifecycle,
+    state: LIFECYCLE_LABEL[documentState(d.lifecycle)],
   }));
 
   // The family logins linked to this athlete (migration 0023), with
