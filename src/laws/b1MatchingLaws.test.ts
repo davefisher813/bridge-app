@@ -181,7 +181,7 @@ describe("LAW: one standard 4.0 grading scale is on file for every school (B1)",
     expect(STANDARD_SCALE_NAME).toBe("Standard 4.0 Scale");
   });
   it("Grading Scales lists it, and Matches warns if it ever stops being usable", () => {
-    expect(src("src/app/org/[slug]/grading-scales/page.tsx")).toContain("title={STANDARD_SCALE_NAME}");
+    expect(src("src/app/org/[slug]/grading-scales/page.tsx")).toContain("{STANDARD_SCALE_NAME}");
     expect(src("src/app/org/[slug]/roster/[id]/matches/page.tsx")).toMatch(/No Grading Scale on File/);
   });
 });

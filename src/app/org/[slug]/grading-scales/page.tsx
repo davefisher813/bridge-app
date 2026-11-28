@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
-import { EmptyState, Label, LinkButton, Notice, Prose, Row, Screen, Section } from "@/components/kit";
+import { Body, Label, LinkButton, Notice, Prose, Row, Screen, Section } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
 import { parseBands } from "@/lib/data/ncaaAdapters";
 import { STANDARD_SCALE_NAME, TEN_POINT_STARTING_POINT, type GradingBand } from "@/lib/fit/ncaa/gradingScale";
@@ -127,12 +127,8 @@ export default async function GradingScalesPage({ params, searchParams }: { para
         {/* B1, 2026-11-28: one standard 4.0 scale on file for every school
             (Dave's B0 pick 4, delegated, ruled as a standard 4.0 scale). A
             school with its own table below uses that one instead. */}
-        <Row
-          kind="scale"
-          role="committed"
-          title={STANDARD_SCALE_NAME}
-          meta={`${summarize(TEN_POINT_STARTING_POINT)} · A 4, B 3, C 2, D 1, F 0 · every school without its own table`}
-        />
+        <Body weight="semibold">{STANDARD_SCALE_NAME}</Body>
+        <Label>{`${summarize(TEN_POINT_STARTING_POINT)} · A 4, B 3, C 2, D 1, F 0 · used for every school without its own table`}</Label>
         {own.length === 0 ? null : (
           own.map((s) => {
             const bands = parseBands(s.bands);
