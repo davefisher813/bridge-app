@@ -69,7 +69,7 @@ function needMatches(athlete: Athlete, need: PositionalNeed[] | undefined): Posi
 export function scoreFit(athlete: Athlete, school: School, opts: ScoreFitOptions = {}): FitResult {
   if (opts.isPlaced) {
     return {
-      tag: "Fit",
+      tag: "Target",
       score: 60,
       academic: { score: 60, confidence: "unknown", veto: false, reasons: [], warnings: [] },
       athletic: { score: 60, confidence: "unknown", veto: false, reasons: [], warnings: [] },
@@ -108,10 +108,18 @@ export function scoreFit(athlete: Athlete, school: School, opts: ScoreFitOptions
     // can still show *how* conflicted, not just that it is.
     score = Math.min(...vetoingDims.map((d) => d.score));
   } else if (counted.length === 0) {
-    score = 50;
+    // No part has real inputs: there is no overall. It used to be a flat
+    // 50, which read as a measured middle-of-the-road school. B1,
+    // 2026-11-28: no silent flat default anywhere in matching.
+    score = 0;
   } else {
-    const total = counted.reduce((sum, d) => sum + d.weight, 0);
-    score = counted.reduce((sum, d) => sum + d.result.score * (d.weight / total), 0);
+    // Weights as whole tenths of a percent, so the blend is the same
+    // arithmetic a person does by hand from the percents the screen
+    // shows (src/lib/fit/formula.ts), with no floating-point drift
+    // turning an 82.5 into 82.
+    const permille = (w: number) => Math.round(w * 1000);
+    const total = counted.reduce((sum, d) => sum + permille(d.weight), 0);
+    score = counted.reduce((sum, d) => sum + d.result.score * permille(d.weight), 0) / total;
   }
 
   const reasons: string[] = [...academic.reasons, ...athletic.reasons, ...financial.reasons, ...(eligibility?.reasons ?? [])];
@@ -124,7 +132,7 @@ export function scoreFit(athlete: Athlete, school: School, opts: ScoreFitOptions
 
   // An org's positions of need at this school: a matching athlete gets
   // the boost and a reason. Never past a veto.
-  if (vetoingDims.length === 0) {
+  if (vetoingDims.length === 0 && counted.length > 0) {
     const need = needMatches(athlete, opts.positionalNeed);
     if (need) {
       score = Math.min(100, score + POSITIONAL_NEED_BOOST);
@@ -152,7 +160,7 @@ export function scoreFit(athlete: Athlete, school: School, opts: ScoreFitOptions
   }
 
   return {
-    tag: scoreToTag(clampScore(score)),
+    tag: vetoingDims.length > 0 ? "Conflict" : counted.length === 0 ? "Unknown" : scoreToTag(clampScore(score)),
     score: clampScore(score),
     academic,
     athletic,

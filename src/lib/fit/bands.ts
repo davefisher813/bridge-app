@@ -7,11 +7,29 @@
 import type { FitTag } from "./types";
 import { BANDS } from "./contract";
 
+// Under the Reach cutoff is "Not a Match": the school is left out of the
+// athlete's matches. "Conflict" is reserved for a veto (a hard conflict
+// such as a sport the school does not sponsor), which the combiner sets
+// itself; a low score alone is never called a conflict.
 export function scoreToTag(score: number): FitTag {
   if (score >= BANDS.safety) return "Safety";
-  if (score >= BANDS.fit) return "Fit";
+  if (score >= BANDS.target) return "Target";
   if (score >= BANDS.reach) return "Reach";
-  return "Conflict";
+  return "Not a Match";
+}
+
+// The tag a stored row should show. Rows written before the B1 bands
+// (2026-11-28) carry the old tag ("Fit", and the old cutoffs); the score
+// is unchanged, so the tag is derived again from it on every read. A
+// row whose dimensions carry a veto stays a Conflict.
+export function bandForStored(score: number, vetoed: boolean): FitTag {
+  return vetoed ? "Conflict" : scoreToTag(score);
+}
+
+// A match is a school at Reach or better with no veto. Anything else is
+// left out of the matches list.
+export function isMatchTag(tag: string): boolean {
+  return tag === "Safety" || tag === "Target" || tag === "Reach";
 }
 
 export function clampScore(n: number): number {

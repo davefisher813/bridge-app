@@ -315,8 +315,10 @@ describe("LAW: the recruiting screens' small truths", () => {
     expect(src).toMatch(/courses\.length === 1 \? "course" : "courses"/);
   });
 
-  it("Matches with nothing narrowed says every school is a Conflict, not that filters matched nothing", () => {
-    expect(source("app/org/[slug]/roster/[id]/matches/page.tsx")).toMatch(/filtering \? "Nothing Matches These Filters" : "Every School Is a Conflict"/);
+  it("Matches counts the schools that are not a match instead of listing them (B1)", () => {
+    const src = source("app/org/[slug]/roster/[id]/matches/page.tsx");
+    expect(src).toMatch(/under 40 or/);
+    expect(src).toMatch(/not enough data to score/);
   });
 
   it("editing a contact log entry with the date left blank keeps the date on file", async () => {

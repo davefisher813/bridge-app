@@ -1,4 +1,5 @@
 import { loadFamilyTargets } from "@/lib/data/familyReads";
+import { isMatchTag } from "@/lib/fit/bands";
 import { closedSentence, isScoredStatus } from "@/lib/placement";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -23,7 +24,8 @@ export const dynamic = "force-dynamic";
 
 const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
   Safety: "committed",
-  Fit: "ink",
+  Target: "ink",
+  "Not a Match": "muted",
   Reach: "muted",
   Conflict: "danger",
   Unknown: "muted",
@@ -76,7 +78,8 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
     const list = (s?.sports_sponsored ?? []).map((x) => x.toLowerCase());
     return list.length === 0 || list.includes(sport);
   };
-  const all = fits.filter((f) => sponsors(facts.get(f.school_id)));
+  // Matches only: Reach or better, no veto (B1 bands, 2026-11-28).
+  const all = fits.filter((f) => sponsors(facts.get(f.school_id)) && isMatchTag(f.tag));
 
   // Search by school name and the sort both live in the address. The
   // rows are ranked here, after the search, so the order is the helper's
@@ -85,14 +88,7 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
   const sort = parseFitSort(sp.sort);
   const term = q?.toLowerCase();
   const found = term ? all.filter((f) => f.school.name.toLowerCase().includes(term)) : all;
-  const ranked = rankFits(
-    found.filter((f) => f.tag !== "Conflict"),
-    sort,
-  );
-  const conflicts = rankFits(
-    found.filter((f) => f.tag === "Conflict"),
-    sort,
-  );
+  const ranked = rankFits(found, sort);
   const tierLabel = (key: string | null | undefined) => PROGRAM_TIERS.find((t) => t.key === key)?.label;
 
   const matchRow = (f: (typeof fits)[number], dim: boolean) => {
@@ -131,7 +127,7 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
   };
 
   return (
-    <Screen title="Matches" back={{ href: here, label: athlete.name }} lede={`${all.length} ${all.length === 1 ? "school" : "schools"} scored for ${athlete.name}${term ? ` · ${found.length} ${found.length === 1 ? "matches" : "match"} the search` : ""}`}>
+    <Screen title="Matches" back={{ href: here, label: athlete.name }} lede={`${all.length} ${all.length === 1 ? "match" : "matches"} for ${athlete.name}${term ? ` · ${found.length} ${found.length === 1 ? "matches" : "match"} the search` : ""}`}>
       {all.length === 0 ? (
         <EmptyState kind="target" title="No Matches Yet" />
       ) : (
@@ -157,11 +153,6 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
             </Notice>
           )}
 
-          {conflicts.length > 0 && (
-            <Section label="Conflicts" count={conflicts.length} role="danger" kind="blocked">
-              {conflicts.map((f) => matchRow(f, true))}
-            </Section>
-          )}
         </>
       )}
     </Screen>

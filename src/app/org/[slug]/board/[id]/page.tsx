@@ -16,6 +16,7 @@
 // for. Their status sits where the score would, and the breakdown is
 // not built. Dave, 2026-09-26.
 
+import { NOT_ENOUGH_DATA, partIsCounted } from "@/lib/fit/formula";
 import { lastCommunication } from "@/lib/data/lastCommunication";
 import { notFound } from "next/navigation";
 import { longDate } from "@/lib/copy/dates";
@@ -31,7 +32,7 @@ import {
   type AthleteRow,
   type SchoolRow,
 } from "@/lib/data/fitAdapters";
-import { loadFitForPair } from "@/lib/data/fits";
+import { loadFitForPair, loadScoreFormula } from "@/lib/data/fits";
 import type { DimensionResult, FitResult } from "@/lib/fit/types";
 import { closedSentence, isPlacedStatus, isScoredStatus, placedSentence, placementAthlete, placementOf } from "@/lib/placement";
 import { Body, Figure, Label, LinkButton, Row, Screen, Section, Stack } from "@/components/kit";
@@ -127,6 +128,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
         offer: targetOfferToSignal(target as { offer_type: string | null; offer_scholarship_percent: number | null }),
       });
 
+  const formulaLine = fit ? await loadScoreFormula(supabase, org.id, athlete.id, fit) : null;
   const status = (target as { status: string }).status;
   const coachName = (target as { coach_name: string | null }).coach_name;
 
@@ -153,10 +155,12 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
 
       {fit && (
         <Section label="How the Score Is Built" role="contact" kind="target">
+          {formulaLine && <Note>{formulaLine}</Note>}
           {DIM.map(({ key, label, kind }) => {
             const d = fit[key] as DimensionResult | undefined;
             if (!d) return null;
-            const role = d.veto ? "offer" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
+            const counted = partIsCounted(d);
+            const role = d.veto ? "offer" : !counted ? "target" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
             const notes = d.reasons.length + d.warnings.length;
             // One reason shown and the rest behind a tap. The reasons ARE
             // the argument: a financial 42 is a number, and "average aid
@@ -172,7 +176,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
                 meta={`${d.reasons[0] ?? d.warnings[0] ?? "No signal"}${notes > 1 ? ` · ${notes} notes` : ""}`}
                 trailing={
                   <Body weight="bold" numeric>
-                    {d.score}
+                    {counted ? d.score : NOT_ENOUGH_DATA}
                   </Body>
                 }
                 wrap

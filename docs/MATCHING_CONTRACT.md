@@ -107,10 +107,10 @@ grades on file the athletic score is metrics alone.
 | To the board | "Add Target" inside every row, creating a target at the Target stage. The row then shows the stage pill, which opens the target on the Board. |
 | Order | Fully scored first, then partial, each by score, A to Z on a tie. Today's Strong Matches follow the same rule, both for which row headlines an athlete and for the order of the athletes. |
 | Transfers | When the portal window is on file and the entry date misses it, the school goes to Conflicts. |
-| Today | A Strong Matches section: athletes with a new Safety or Fit, one row each, only when there is one. |
+| Today | A Strong Matches section: athletes with a new Safety or Target, one row each, only when there is one. |
 
 "New" on Today means the stored fit was computed in the last seven days,
-is Safety or Fit, and the school is not on the board (interpretation).
+is Safety or Target, and the school is not on the board (interpretation).
 
 ### Amended 2026-09-26: who gets scored
 
@@ -174,7 +174,7 @@ and merge it"); its Phase 1 recommendations are these decisions.
 |---|---|
 | High school blend | Per-org preset. |
 | Transfer blend | 30 academic, 30 athletic, 15 financial, 25 eligibility, scaled by the preset the same way. |
-| Bands | 80 Safety, 55 Fit, 35 Reach, below is Conflict. |
+| Bands | Safety 75 to 100, Target 55 to 74, Reach 40 to 54; under 40 is not a match and is not listed; a veto is a Conflict and is not listed. Dave, 2026-11-22 (B0 pick 2), built in B1 2026-11-28. Cutoffs live only in `BAND_SAFETY_MIN`, `BAND_TARGET_MIN`, `BAND_REACH_MIN` in `src/lib/fit/contract.ts`. |
 | A school's tier | A Program Tier field on the school: Elite D1, Mid-Major D1, Low D1, D2 D3 NAIA, JUCO. Defaults from the division. Set by an owner. |
 | Near | Within 8% of the target scores half. |
 | Numbers as a conflict | When the primary number is under the floor. |
@@ -300,3 +300,11 @@ for merit aid, net-cost bands, the positional-need boost, the
 strong-match window. The laws in `src/laws/matchingLaws.test.ts` read
 the same file, so a changed number changes the app and its tests
 together.
+
+
+## Amendment, 2026-11-28 (B1, Dave's B0 picks 1 to 4)
+
+- The overall follows the active preset (shifted by the athlete's goal), and every match row and the target page write the formula out: "Overall 62 = Academic 89 × 30% + Athletic 50 × 30% + Financial 50 × 40% (Money First preset)". A part with no real inputs shows "Not enough data", is left out, and the rest are divided by the weight left: "(Financial 48 × 40%) ÷ 40%". The blend runs in whole tenths of a percent so the hand math and the app agree to the point. `src/lib/fit/formula.ts`.
+- No part with data, no overall: the score is 0 and the tag Unknown (it was a flat 50), and the school is counted as "not enough data to score" instead of listed.
+- Matching is national. Each athlete has a Matching Region (National, Northeast, Mid-Atlantic, South, Midwest, West; `athletes.match_region`, migration 0079, null is National); a region other than National scores only schools in it and clears stored rows outside it. The regions group the one state table in `src/lib/fit/regions.ts`. A school's state is read from `location` when `state` is blank (516 of 638 rows on 2026-11-28), which is what made matching look Northeast-only.
+- One Standard 4.0 Scale (the ten-point table, A 4 to F 0) is on file for every school without its own table; Grading Scales lists it and Matches warns if it is ever unusable.

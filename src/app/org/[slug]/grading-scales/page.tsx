@@ -11,10 +11,10 @@ import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
-import { EmptyState, Label, LinkButton, Notice, Prose, Row, Screen, Section } from "@/components/kit";
+import { Body, Label, LinkButton, Notice, Prose, Row, Screen, Section } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
 import { parseBands } from "@/lib/data/ncaaAdapters";
-import type { GradingBand } from "@/lib/fit/ncaa/gradingScale";
+import { STANDARD_SCALE_NAME, TEN_POINT_STARTING_POINT, type GradingBand } from "@/lib/fit/ncaa/gradingScale";
 
 export const dynamic = "force-dynamic";
 
@@ -106,8 +106,8 @@ export default async function GradingScalesPage({ params, searchParams }: { para
       {blockedList.length > 0 && (
         <Section label="Needed Now" count={blockedList.length} role="offer" kind="warning">
           <Label>
-            Transcripts here print numbers and no table is on file, so these core GPAs are running on the assumed ten-point scale until
-            the real table is entered.
+            Transcripts here print numbers and the school has no table of its own, so these core GPAs run on the Standard 4.0 Scale until
+            the school's real table is entered.
           </Label>
           {blockedList.map((b) => (
             <Row
@@ -123,10 +123,13 @@ export default async function GradingScalesPage({ params, searchParams }: { para
         </Section>
       )}
 
-      <Section label="On File" count={own.length} role="committed" kind="scale">
-        {own.length === 0 ? (
-          <EmptyState kind="scale" title="No Grading Scales Yet" />
-        ) : (
+      <Section label="On File" count={own.length + 1} role="committed" kind="scale">
+        {/* B1, 2026-11-28: one standard 4.0 scale on file for every school
+            (Dave's B0 pick 4, delegated, ruled as a standard 4.0 scale). A
+            school with its own table below uses that one instead. */}
+        <Body weight="semibold">{STANDARD_SCALE_NAME}</Body>
+        <Label>{`${summarize(TEN_POINT_STARTING_POINT)} · A 4, B 3, C 2, D 1, F 0 · used for every school without its own table`}</Label>
+        {own.length === 0 ? null : (
           own.map((s) => {
             const bands = parseBands(s.bands);
             const bonus = Number(s.weight_bonus);

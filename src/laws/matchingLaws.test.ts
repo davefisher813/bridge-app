@@ -225,11 +225,14 @@ describe("LAW: a school's tier is its Program Tier when set, and positional need
 describe("LAW: one band everywhere", () => {
   it("80 Safety, 55 Fit, 35 Reach", () => {
     expect(scoreToTag(BANDS.safety)).toBe("Safety");
-    expect(scoreToTag(BANDS.safety - 1)).toBe("Fit");
-    expect(scoreToTag(BANDS.fit)).toBe("Fit");
-    expect(scoreToTag(BANDS.fit - 1)).toBe("Reach");
+    expect(scoreToTag(BANDS.safety - 1)).toBe("Target");
+    expect(scoreToTag(BANDS.target)).toBe("Target");
+    expect(scoreToTag(BANDS.target - 1)).toBe("Reach");
     expect(scoreToTag(BANDS.reach)).toBe("Reach");
-    expect(scoreToTag(BANDS.reach - 1)).toBe("Conflict");
+    expect(scoreToTag(BANDS.reach - 1)).toBe("Not a Match");
+    // Dave's numbers, 2026-11-22, B1: Safety 75 to 100, Target 55 to 74,
+    // Reach 40 to 54, under 40 not a match.
+    expect(BANDS).toEqual({ safety: 75, target: 55, reach: 40 });
   });
 });
 

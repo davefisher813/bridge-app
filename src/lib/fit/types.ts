@@ -4,7 +4,7 @@
 
 export type RecruitType = "hs" | "transfer_4to4" | "transfer_juco" | "transfer_grad";
 
-export type FitTag = "Conflict" | "Reach" | "Fit" | "Safety" | "Unknown";
+export type FitTag = "Conflict" | "Not a Match" | "Reach" | "Target" | "Safety" | "Unknown";
 
 export interface DimensionResult {
   score: number; // 0-100. Unknown dimensions still return a score (50, neutral) so the
@@ -39,6 +39,9 @@ export interface Athlete {
   goal?: "education" | "balanced" | "development";
   familyBudgetCents?: number;
   homeState?: string;
+  // The athlete's matching region (src/lib/fit/regions.ts). National,
+  // the default, scores every school.
+  matchRegion?: import("./regions").MatchRegion;
   detail?: AthleteDetail;
 }
 

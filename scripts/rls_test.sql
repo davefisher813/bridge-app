@@ -4005,7 +4005,15 @@ begin
 end $$;
 
 -- After it, as the Athlete login: the filed document is its athlete's to
--- see and not to change, the log is closed, the bucket is closed.
+-- see and not to change, the log is closed, and the bucket shows only its
+-- own athlete's files (0077). The athlete's own objects are listed first,
+-- as the superuser, because the login cannot read documents rows.
+drop table if exists rls_own_objects;
+create table rls_own_objects as
+  select o.name from storage.objects o
+  where o.bucket_id = 'documents'
+    and exists (select 1 from documents d where o.name = any (d.storage_paths) and coalesce(d.athlete_id, d.linked_athlete_id, d.subject_athlete_id) = '00000000-0000-0000-0000-000000000120');
+grant select on rls_own_objects to app_user;
 set role app_user;
 do $$
 declare n int;
@@ -4027,8 +4035,12 @@ begin
   end;
   select count(*) into n from activity_log;
   if n <> 0 then raise exception 'FAIL: an Athlete login read % log rows after submitting', n; end if;
-  select count(*) into n from storage.objects where bucket_id = 'documents';
-  if n <> 0 then raise exception 'FAIL: an Athlete login read % bucket objects after submitting', n; end if;
+  -- Since 0077 (Punch 85, Dave: an athlete's data is visible only to the
+  -- athlete, the advisor and Dave) the login reads its own athlete's
+  -- files in the bucket, and nothing else.
+  select count(*) into n from storage.objects o where o.bucket_id = 'documents'
+    and o.name not in (select name from rls_own_objects);
+  if n <> 0 then raise exception 'FAIL: an Athlete login read % bucket objects that are not its own athlete''s', n; end if;
 
   -- The other Elite athlete's filed document is not this login's.
   select count(*) into n from family_documents('00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000121');
@@ -4055,6 +4067,9 @@ begin
   perform set_test_user(null);
   raise notice 'PASS: the filed document is read by the athlete''s login and its Admins only; the log and the bucket stay closed to the family';
 end $$;
+reset role;
+drop table if exists rls_own_objects;
+set role app_user;
 
 -- Everyone else is refused the function: another org's Admin, a Viewer, a
 -- user in no org, and a signed-out caller. Nothing changes.

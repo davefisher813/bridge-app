@@ -1,4 +1,5 @@
 import { loadFamilyTargets } from "@/lib/data/familyReads";
+import { NOT_ENOUGH_DATA, partIsCounted } from "@/lib/fit/formula";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -72,7 +73,8 @@ export default async function FamilyMatchPage({ params }: { params: Promise<{ sl
         {DIM.map(({ key, label, kind, asks }) => {
           const d = fit[key] as DimensionResult | undefined;
           if (!d) return null;
-          const role = d.veto ? "offer" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
+          const counted = partIsCounted(d);
+            const role = d.veto ? "offer" : !counted ? "target" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
           return (
             <Stack key={key} gap={2}>
               <Row
@@ -82,7 +84,7 @@ export default async function FamilyMatchPage({ params }: { params: Promise<{ sl
                 meta={asks}
                 trailing={
                   <Body weight="bold" numeric>
-                    {d.score}
+                    {counted ? d.score : NOT_ENOUGH_DATA}
                   </Body>
                 }
                 wrap

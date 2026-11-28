@@ -349,8 +349,8 @@ function runSuite(): Check[] {
     return null;
   });
 
-  check("Matching", "the bands are 80 Safety, 55 Fit, 35 Reach", () => {
-    if (BANDS.safety !== 80 || BANDS.fit !== 55 || BANDS.reach !== 35) return `bands ${JSON.stringify(BANDS)}`;
+  check("Matching", "the bands are 75 Safety, 55 Target, 40 Reach", () => {
+    if (BANDS.safety !== 75 || BANDS.target !== 55 || BANDS.reach !== 40) return `bands ${JSON.stringify(BANDS)}`;
     return null;
   });
 

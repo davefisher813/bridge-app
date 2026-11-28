@@ -1,4 +1,5 @@
 import { lastCommunication } from "@/lib/data/lastCommunication";
+import { isMatchTag } from "@/lib/fit/bands";
 import { notFound } from "next/navigation";
 import { longDate } from "@/lib/copy/dates";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -41,7 +42,8 @@ import { isLifecycle, LIFECYCLE_LABEL } from "@/lib/vault/lifecycle";
 // is low-weight text. Same map as the board.
 const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
   Safety: "committed",
-  Fit: "ink",
+  Target: "ink",
+  "Not a Match": "muted",
   Reach: "muted",
   Conflict: "danger",
   Unknown: "muted",
@@ -208,7 +210,8 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
     const list = sponsorsSport.get(f.school_id) ?? [];
     return list.length === 0 || list.includes(sport);
   });
-  const topFits = rankFits(evaluated, "best").slice(0, 10);
+  // Matches only: Reach or better, no veto (B1 bands).
+  const topFits = rankFits(evaluated.filter((f) => isMatchTag(f.tag)), "best").slice(0, 10);
   const evaluatedLabel = `${evaluated.length} ${evaluated.length === 1 ? "School" : "Schools"} Evaluated`;
   const goal = GOAL_LABEL[(athlete.goal ?? "balanced") as AthleteGoal] ?? GOAL_LABEL.balanced;
   const budgetCents = athlete.family_budget_cents as number | null;

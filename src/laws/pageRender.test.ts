@@ -454,9 +454,11 @@ describe("LAW: a placed athlete has no score anywhere", () => {
     expect(sections).toBe(all);
   });
 
-  it("the matches list prints a score and tag only where they change", async () => {
+  it("every match row prints its own band, score and formula (B1)", async () => {
     const { readFileSync } = await import("node:fs");
-    expect(readFileSync("src/app/org/[slug]/roster/[id]/matches/page.tsx", "utf8")).toContain("sameAsAbove ? undefined : String(f.score)");
+    const src = readFileSync("src/app/org/[slug]/roster/[id]/matches/page.tsx", "utf8");
+    expect(src).toContain("`${f.tag} ${f.score}`");
+    expect(src).toContain("formula.sentence");
   });
 
   it("the target page says recruiting ended instead of building a score", async () => {
@@ -1430,15 +1432,16 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
   it("Matches ranks the full row first, wears the partial label, and the engine sentence stays out of the row", async () => {
     const html = await matches(IDS.athleteNoGpa);
     before(html, "Fixture State University", "Fixture College");
-    expect(html).toMatch(/D3<\/span> · Partial · 1 of 3 scored · 48 · Reach/);
+    // B1: the part with no data says so, and the overall is divided by
+    // the weight that is left, written out for hand math.
+    expect(html).toMatch(/Reach 48<\/span> · D3 · Overall 48 = \(Financial 48 × 40%\) ÷ 40% \(Money First preset\) · Academic and Athletic have not enough data and are left out\./);
     expect(html).not.toMatch(/Scored on financial only/);
-    expect(html).toMatch(/Some Scores Are Partial/);
   });
 
   it("Matches searches by school name and says how many matched", async () => {
     const html = await matches(IDS.athlete, { q: "state" });
     expect(html).toMatch(/name="q"/);
-    expect(html).toMatch(/2 schools scored for Fixture Athlete · 1 matches the search/);
+    expect(html).toMatch(/2 matches for Fixture Athlete of 2 schools scored · 1 shown by the search/);
     expect(html).toMatch(/Fixture State University/);
     expect(html).not.toMatch(/Fixture College/);
     const none = await matches(IDS.athlete, { q: "zzzz" });
@@ -1490,7 +1493,7 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
     // No "Make a Target" second line and no Score mark: the row is compact.
     expect(html).not.toMatch(/Make a Target|Open on Board/);
     expect(html).not.toMatch(SCORE);
-    expect(html).toMatch(/D2<\/span> · 93 · Safety/);
+    expect(html).toMatch(/Safety 93<\/span> · D2 · Overall /);
   });
 
   it("family Matches has the search and the sort, ranks the same way, and no target action", async () => {

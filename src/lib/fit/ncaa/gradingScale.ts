@@ -161,3 +161,16 @@ export const ASSUMED_SCALE_WARNING =
 export function assumedScaleWarning(school: string): string {
   return `${school ? `${school} grades were` : "Numeric grades were"} ${ASSUMED_SCALE_WARNING}`;
 }
+
+// The standard 4.0 scale (B1, 2026-11-28, Dave's B0 pick 4, "Whatever
+// is best", ruled as one standard 4.0 scale for every school). It is the
+// ten-point table above, A 4 / B 3 / C 2 / D 1 / F 0 quality points, and
+// it is on file for every school: a school with its own verified or
+// org-entered table uses that, every other school uses this one. Null
+// when the standard scale is usable, else the sentence naming the
+// problem, which the Matches page shows as a warning so a missing scale
+// can never again fail silently.
+export const STANDARD_SCALE_NAME = "Standard 4.0 Scale";
+export function standardScaleProblem(): string | null {
+  return gradingScaleProblem(TEN_POINT_STARTING_POINT as unknown[]);
+}

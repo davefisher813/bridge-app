@@ -103,6 +103,6 @@ describe("scoreFit smoke tests", () => {
     const athlete: Athlete = { id: "a6", orgId: "o1", recruitType: "hs", name: "Test", sport: "baseball", gpa: 1.0 };
     const school: School = { id: "s6", name: "Test University", division: "D1", sportsSponsored: ["baseball"] };
     const result = scoreFit(athlete, school, { isPlaced: true });
-    expect(result.tag).toBe("Fit");
+    expect(result.tag).toBe("Target");
   });
 });
