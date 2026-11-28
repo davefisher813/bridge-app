@@ -1,5 +1,6 @@
 "use server";
 
+import { documentDisplayName } from "@/lib/documents/title";
 import { FILE_TYPE_LABEL, isFileType, isReaderType, READER_TYPES, readerTypeOf, type FileTypeId } from "@/lib/documents/fileTypes";
 import { loadSuggestionRoster, suggestionFor } from "@/lib/data/documentSuggestions";
 import { revalidatePath } from "next/cache";
@@ -31,7 +32,7 @@ import { isRealDate } from "@/lib/docai/lenient";
 import { isStaleProcessing } from "@/lib/data/documentState";
 import { isFamilyStoragePathFor } from "@/lib/data/assignments";
 import { moveLifecycle } from "@/lib/data/vault";
-import { loadDocApprovers } from "@/lib/data/docApprovers";
+import { loadDocApprovers, loadReadyAuthority } from "@/lib/data/docApprovers";
 import { NOBODY_NAMED } from "@/lib/documents/approvers";
 import { documentKind, isSettableType, moveBlock, orgAthleteName, typeBlock, typePatch } from "@/lib/data/documentMoves";
 import { checkVaultFile, isTextReadable, readerCanRead, readerPageOf, readerTextBlocker, type VaultFormat } from "@/lib/vault/format";
@@ -137,6 +138,9 @@ export interface ProcessResult {
   // Every document this upload made, in order.
   documentIds?: string[];
   error?: string;
+  // The document already on file when an upload was refused as a
+  // duplicate (B3).
+  duplicateOf?: string;
 }
 
 // One file the browser put in the bucket, bytes untouched. `reader` is the
@@ -510,6 +514,47 @@ export async function processDocument(
   // The roster is read with the uploader's own client, so a candidate is
   // only ever somebody they may already see.
   const suggestionRoster = await loadSuggestionRoster(supabase, org.id);
+  // A file already stored is caught before a second copy is kept (B3,
+  // 2026-11-28, audit Finding 15). The same bytes anywhere in the org, or
+  // the same file name and size for the same athlete, is the same file:
+  // the upload is refused, the copy just put in the bucket is removed,
+  // and the sentence names the document already on file. A discarded
+  // copy does not count (discarding is how somebody says "read it
+  // again"), and neither does a family's own filed copy.
+  for (const spec of specs) {
+    const hash = spec.files.length === 1 ? spec.files[0]!.hex : createHash("sha256").update(Buffer.concat(spec.files.map((f) => f.sha))).digest("hex");
+    const { data: sameBytes } = await supabase
+      .from("documents")
+      .select("id, file_name, title, created_at")
+      .eq("org_id", org.id)
+      .eq("content_hash", hash)
+      .neq("status", "discarded")
+      .neq("status", "filed")
+      .order("created_at", { ascending: true })
+      .limit(1);
+    let twin = ((sameBytes ?? []) as { id: string; file_name: string; title: string | null; created_at: string }[])[0];
+    const who = linked ?? pinned;
+    if (!twin && who) {
+      const size = spec.files.reduce((n, f) => n + f.size, 0);
+      const { data: sameName } = await supabase
+        .from("documents")
+        .select("id, file_name, title, created_at")
+        .eq("org_id", org.id)
+        .eq("file_name", spec.files[0]!.upload.name)
+        .eq("file_size", size)
+        .or(`athlete_id.eq.${who.id},linked_athlete_id.eq.${who.id}`)
+        .neq("status", "discarded")
+        .neq("status", "filed")
+        .order("created_at", { ascending: true })
+        .limit(1);
+      twin = ((sameName ?? []) as typeof twin[])[0];
+    }
+    if (twin) {
+      const on = new Date(twin.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      return refuse(`This file is already stored as ${documentDisplayName(twin)}, uploaded ${on}. Nothing new was stored. Open it from Documents.`, { duplicateOf: twin.id });
+    }
+  }
+
   const documentIds: string[] = [];
   let readerDocumentId: string | null = null;
 
@@ -519,26 +564,9 @@ export async function processDocument(
     // of several pages, the hash of the pages' bytes in order.
     const hash = spec.files.length === 1 ? first.hex : createHash("sha256").update(Buffer.concat(spec.files.map((f) => f.sha))).digest("hex");
 
-    // The same bytes twice is the same document twice. It is stored all
-    // the same (nothing is thrown away), but it is not read again or
-    // charged again, and the row points at the first copy. A discarded
-    // copy does not count: discarding is how somebody says "read it
-    // again".
-    const { data: twin } = await supabase
-      .from("documents")
-      .select("id, file_name, created_at")
-      .eq("org_id", org.id)
-      .eq("content_hash", hash)
-      .neq("status", "discarded")
-      // A family's own copy, filed with an assignment and never read, is
-      // not a twin: an Admin who wants the file read uploads it.
-      .neq("status", "filed")
-      .order("created_at", { ascending: true })
-      .limit(1);
-    const earlier = ((twin ?? []) as { id: string; file_name: string; created_at: string }[])[0];
-    const duplicateReason = earlier ? `Same file as ${earlier.file_name} uploaded ${new Date(earlier.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : null;
-
-    const skipReason = duplicateReason ?? (spec.reads ? readerProblem : null) ?? (!spec.reads ? readerTextBlocker(first.upload.name) ?? (!readerCanRead(first.format) ? "The reader cannot read this format. Stored as is." : null) : null);
+    // A second copy of the same bytes was refused above, before any row
+    // (B3), so every document here is new.
+    const skipReason = (spec.reads ? readerProblem : null) ?? (!spec.reads ? readerTextBlocker(first.upload.name) ?? (!readerCanRead(first.format) ? "The reader cannot read this format. Stored as is." : null) : null);
     const reads = spec.reads && !skipReason;
 
     // The row exists before the reader runs, so a crash mid-extraction
@@ -574,7 +602,11 @@ export async function processDocument(
           bytes: first.bytes,
           pickedType: category,
           roster: suggestionRoster,
-          pinned,
+          // The athlete a person picked at upload, from their page or from
+          // the Documents picker, is who it is about: no extra Confirm step
+          // afterwards (B3, 2026-11-28, audit Finding 16). A file that names
+          // somebody else still shows both and waits for a person.
+          pinned: linked ?? pinned,
           actorId: user.id,
         }),
       })
@@ -1664,15 +1696,18 @@ export async function moveDocument(slug: string, documentId: string, to: "ready"
   const user = await requireRole(org.id, STAFF_ROLES);
 
   const supabase = await createClient();
-  const { data } = await supabase.from("documents").select("id, lifecycle, lifecycle_changed_at, category, requested_category, filed_as, athlete_id").eq("id", documentId).eq("org_id", org.id).maybeSingle();
-  const doc = data as { id: string; lifecycle: string; lifecycle_changed_at: string | null; category: DocCategoryId | null; requested_category: DocCategoryId | null; filed_as: string | null; athlete_id: string | null } | null;
+  const { data } = await supabase.from("documents").select("id, lifecycle, lifecycle_changed_at, category, requested_category, filed_as, athlete_id, linked_athlete_id, subject_athlete_id, approved_by").eq("id", documentId).eq("org_id", org.id).maybeSingle();
+  const doc = data as { id: string; lifecycle: string; lifecycle_changed_at: string | null; category: DocCategoryId | null; requested_category: DocCategoryId | null; filed_as: string | null; athlete_id: string | null; linked_athlete_id: string | null; subject_athlete_id: string | null; approved_by: string | null } | null;
   if (!doc || !isLifecycle(doc.lifecycle)) return { ok: false, error: "That document is already gone.", gone: true };
 
   // The approver gate (migration 0067) and the still-being-read check are
   // shared with the bulk actions (documentMoves.ts). The database refuses
   // the same; this says why in a sentence.
   const approvers = to === "ready" ? await loadDocApprovers(supabase, org.id) : NOBODY_NAMED;
-  const block = moveBlock(doc, to, approvers, user.id);
+  // Who may approve and take back (B3): the Master Account and the
+  // athlete's advisor.
+  const authority = (await loadReadyAuthority(supabase, org.id, [doc])).byDoc.get(doc.id);
+  const block = moveBlock(doc, to, approvers, user.id, authority);
   if (block) return { ok: false, error: block.message };
 
   const athlete = await orgAthleteName(supabase, org.id, doc.athlete_id);

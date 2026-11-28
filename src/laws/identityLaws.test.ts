@@ -264,8 +264,8 @@ describe("LAW: Suggest Who and What in bulk", () => {
   }
 
   it("refreshes the suggestions of every selected document and says how many", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
-    const b = await upload("Fixture_Athlete_report.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x1");
+    const b = await upload("Fixture_Athlete_report.txt", "x2");
     rowOf(a.documentId!).identity_status = null;
     rowOf(a.documentId!).suggested_type = null;
     const ia = uuid(a.documentId!, 901);
@@ -276,7 +276,7 @@ describe("LAW: Suggest Who and What in bulk", () => {
   });
 
   it("never overwrites a confirmed athlete or a decision of none", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x3");
     await setIdentity(a.documentId!, IDS.athlete);
     const ia = uuid(a.documentId!, 903);
     await suggestMany([ia]);
@@ -289,7 +289,7 @@ describe("LAW: Suggest Who and What in bulk", () => {
   });
 
   it("a Viewer is refused before anything is read or written", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x4");
     const ia = uuid(a.documentId!, 904);
     const before = JSON.stringify(data.documents!.find((d) => d.id === ia));
     currentUser = MEMBER_ID;
@@ -335,8 +335,8 @@ describe("LAW: a bulk Suggest can be undone", () => {
   };
 
   it("the notice carries an Undo for exactly the documents that run refreshed", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
-    const b = await upload("Fixture_Athlete_report.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x5");
+    const b = await upload("Fixture_Athlete_report.txt", "x6");
     const ia = uuid(a.documentId!, 911);
     const ib = uuid(b.documentId!, 912);
     const out = await suggestMany([ia, ib]);
@@ -346,9 +346,9 @@ describe("LAW: a bulk Suggest can be undone", () => {
   });
 
   it("Undo returns every document to its prior suggestion, a mixed set included", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x"); // unconfirmed, custom prior
-    const b = await upload("Fixture_Athlete_report.txt", "x"); // confirmed by a person
-    const c = await upload("Plain_notes.txt", "x"); // never suggested before
+    const a = await upload("Fixture_Athlete_transcript.txt", "x7"); // unconfirmed, custom prior
+    const b = await upload("Fixture_Athlete_report.txt", "x8"); // confirmed by a person
+    const c = await upload("Plain_notes.txt", "x9"); // never suggested before
     await setIdentity(b.documentId!, IDS.athlete);
     const ra = rowOf(a.documentId!);
     ra.suggested_type = "course_plan";
@@ -388,7 +388,7 @@ describe("LAW: a bulk Suggest can be undone", () => {
 
   it("Undo works when the database writes the same instant in its own format", async () => {
     // Production hands "...123+00:00" back where the app wrote "...123Z".
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x10");
     const ia = uuid(a.documentId!, 930);
     const prior = pick(ia);
     const out = await suggestMany([ia]);
@@ -401,7 +401,7 @@ describe("LAW: a bulk Suggest can be undone", () => {
   });
 
   it("a bulk run links and confirms nothing, so Undo unlinks nothing", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x11");
     const ia = uuid(a.documentId!, 916);
     const row = data.documents!.find((d) => d.id === ia)!;
     const linkBefore = row.linked_athlete_id ?? null;
@@ -413,8 +413,8 @@ describe("LAW: a bulk Suggest can be undone", () => {
   });
 
   it("a document a person confirmed after the run keeps their word", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
-    const b = await upload("Fixture_Athlete_report.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x12");
+    const b = await upload("Fixture_Athlete_report.txt", "x13");
     const ia = uuid(a.documentId!, 917);
     const ib = uuid(b.documentId!, 918);
     const out = await suggestMany([ia, ib]);
@@ -426,7 +426,7 @@ describe("LAW: a bulk Suggest can be undone", () => {
   });
 
   it("a document suggested again by a later run is not rolled back by the earlier Undo", async () => {
-    const a = await upload("Fixture_Athlete_transcript.txt", "x");
+    const a = await upload("Fixture_Athlete_transcript.txt", "x14");
     const ia = uuid(a.documentId!, 919);
     const first = await suggestMany([ia]);
     await new Promise((r) => setTimeout(r, 5));
@@ -482,27 +482,29 @@ describe("LAW: a bulk Suggest can be undone", () => {
   });
 });
 
-// Needs Review is what waits on a person (Alfred, 2026-10-15): a Ready
-// document whose suggested athlete nobody confirmed appears there, keeping
-// its Ready state, until somebody decides.
-describe("LAW: an unconfirmed suggestion is in Needs Review", () => {
+// One status per document (B3, 2026-11-28, Dave's order): a Ready
+// document whose suggested athlete nobody confirmed stays Ready and is
+// listed under Ready only, with the question on its row. It is never
+// also listed under Needs Review (audit Finding 14). Replaces the
+// 2026-10-15 rule that listed it under Needs Review.
+describe("LAW: an unconfirmed suggestion keeps its one status", () => {
   async function list(view: string): Promise<string> {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const mod = await import("@/app/org/[slug]/documents/page");
     return renderToStaticMarkup(await mod.default({ params: Promise.resolve({ slug: ORG_WITH_MODULES }), searchParams: Promise.resolve({ view }) }));
   }
 
-  it("a Ready document with a proposed athlete shows in Needs Review and keeps its state", async () => {
+  it("a Ready document with a proposed athlete is listed under Ready only, with its question", async () => {
     const r = await upload("Fixture_Athlete_transcript.txt", "x");
     const row = rowOf(r.documentId!);
     row.lifecycle = "ready";
     expect(row.identity_status).toBe("proposed");
-    const inReview = await list("needs_review");
-    expect(inReview).toContain("Fixture_Athlete_transcript.txt");
-    expect(inReview).toContain("Maybe Fixture Athlete?");
+    const inReady = await list("ready");
+    expect(inReady).toContain("Fixture_Athlete_transcript.txt");
+    expect(inReady).toContain("Maybe Fixture Athlete?");
     expect(row.lifecycle).toBe("ready");
-    // Counted once: waiting on a person, it is under Needs Review and not also under Ready (audit D1/D2).
-    expect(await list("ready")).not.toContain("Fixture_Athlete_transcript.txt");
+    // Counted once, under its one status: never also under Needs Review.
+    expect(await list("needs_review")).not.toContain("Fixture_Athlete_transcript.txt");
   });
 
   it("a Ready file waiting on a person is counted once, so the tiles still add up to All (audit D1/D2)", async () => {

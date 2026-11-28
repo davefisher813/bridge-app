@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCategory } from "@/lib/docai/categories";
 import type { DocCategoryId } from "@/lib/docai/types";
-import { AREA_COVERS, AREA_LABEL, readyGate, type ApproverMap } from "@/lib/documents/approvers";
+import { AREA_COVERS, AREA_LABEL, OPEN_AUTHORITY, readyGate, readyRefusal, type ApproverMap, type ReadyAuthority } from "@/lib/documents/approvers";
 import { isFileType, isReaderType, readerTypeOf } from "@/lib/documents/fileTypes";
 import { isStaleProcessing } from "@/lib/vault/lifecycle";
 import type { Lifecycle } from "@/lib/vault/lifecycle";
@@ -48,10 +48,18 @@ export type MoveBlock = { kind: "approver" | "reading"; message: string };
 // marked Ready by that person only; nobody named, any Admin. Then a
 // document still being read stays put. The lifecycle table itself
 // (src/lib/vault/lifecycle.ts) is checked by moveLifecycle.
-export function moveBlock(doc: MovableDoc, to: Lifecycle, approvers: ApproverMap, userId: string): MoveBlock | null {
-  if (to === "ready") {
+// B3, 2026-11-28: with a Master Account named, the Master Account and the
+// athlete's advisor mark Ready (an area approver too, for its area), and
+// the Master Account or whoever approved takes it back
+// (src/lib/documents/approvers.ts readyRefusal). With none named, the
+// 0067 rule stands: a named area approver only, else any Admin.
+export function moveBlock(doc: MovableDoc, to: Lifecycle, approvers: ApproverMap, userId: string, auth: ReadyAuthority = OPEN_AUTHORITY): MoveBlock | null {
+  if (to === "ready" || (doc.lifecycle === "ready" && to === "needs_review")) {
     const gate = readyGate(readerTypeOf(doc), approvers, userId);
-    if (gate.kind === "waiting") {
+    if (auth.masterId) {
+      const refusal = readyRefusal(to, doc.lifecycle, gate, userId, auth);
+      if (refusal) return { kind: "approver", message: refusal };
+    } else if (to === "ready" && gate.kind === "waiting") {
       return { kind: "approver", message: `Waiting on ${gate.approver.name} to approve. Only the ${AREA_LABEL[gate.area]} marks ${AREA_COVERS[gate.area].toLowerCase()} Ready.` };
     }
   }

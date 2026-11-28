@@ -103,6 +103,11 @@ export default async function OrgSettingsPage({ params, searchParams }: { params
         )}
       </Section>
       <Section label="Document Approvers" role="people" kind="people">
+        {/* B3, 2026-11-28, Dave's ruling: the Master Account and each
+            athlete's advisor mark documents Ready, and the Master Account
+            approves anything and takes back any approval. An area
+            approver named here may approve that area as well. */}
+        <Label>The Master Account and each athlete&apos;s advisor mark documents Ready. The Master Account can approve any document and take back any approval. Naming an area approver below adds one more person for that area.</Label>
         {APPROVER_AREAS.map((area) => {
           const held = approvers[area];
           return (
@@ -111,7 +116,7 @@ export default async function OrgSettingsPage({ params, searchParams }: { params
               kind="check"
               role={held ? "committed" : "neutral"}
               title={AREA_LABEL[area]}
-              meta={`${held ? held.name : "Nobody Yet"} · ${AREA_COVERS[area]}`}
+              meta={`${held ? `${held.name}, with the Master Account and advisors` : "Master Account and Advisors"} · ${AREA_COVERS[area]}`}
               trailingAction={
                 <AdvisorSheet
                   action={setDocApprover.bind(null, slug, area)}

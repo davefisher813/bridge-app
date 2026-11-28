@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AddButton, Body, BulkAction, BulkCheck, BulkSelect, ConfirmButton, EmptyState, Form, Hidden, LinkButton, Notice, Row, Screen, Section, SelectField, Stat, StatRow } from "@/components/kit";
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { formatBytes, formatLabelOf } from "@/lib/vault/format";
-import { isLifecycle, isStaleProcessing, LIFECYCLE_LABEL, type Lifecycle } from "@/lib/vault/lifecycle";
+import { documentState, isLifecycle, isStaleProcessing, LIFECYCLE_LABEL, type Lifecycle } from "@/lib/vault/lifecycle";
 import type { Role } from "@/components/statusHue";
 import { isStubbedModel } from "@/lib/actions/documents";
 import { SearchField } from "@/components/SearchField";
@@ -284,7 +284,12 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   // Review only, never also under Ready, so the tiles add up to All and
   // the sections add up to the tile above them (audit D1/D2, 2026-10-24:
   // those files were in both, so the tiles summed to 152 against 137).
-  const stateOf = (r: DocRow): Lifecycle => (awaitsWho(r) ? "needs_review" : ((isLifecycle(r.lifecycle) ? r.lifecycle : "needs_review") as Lifecycle));
+  // One status per document, from one place in the data: its lifecycle
+  // (B3, 2026-11-28). A Ready file still waiting on a person to confirm
+  // who it is about stays Ready and is listed under Ready only, with the
+  // question on its row; it is never also listed under Needs Review.
+  void awaitsWho;
+  const stateOf = (r: DocRow): Lifecycle => documentState(r.lifecycle);
   const inView = (v: View) => (v === "all" ? matched : matched.filter((r) => stateOf(r) === v));
   const rows = inView(view);
   // Every file of a state, counted. What is drawn is fewer rows when files
@@ -355,7 +360,7 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
                   noun="document"
                   question="Approve {n}"
                   confirmLabel="Approve"
-                  hint="Moves them to Ready. A document whose type has a named approver, who is someone else, is skipped and counted."
+                  hint="Moves them to Ready. Only the Master Account or the athlete's advisor approves; any other document is skipped and counted."
                   fields={<BulkHere view={view} q={q} />}
                 />
               )}

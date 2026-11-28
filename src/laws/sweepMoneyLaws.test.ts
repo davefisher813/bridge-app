@@ -359,7 +359,7 @@ describe("13. a meeting shows every attached document, however old", () => {
     const base = data.documents!.find((d) => d.id === "doc-word")!;
     for (let i = 0; i < 205; i++) data.documents!.push({ ...base, id: `bulk-${i}`, file_name: `bulk-${i}.pdf`, created_at: "2099-01-01T00:00:00Z" });
     const html = await render("@/app/org/[slug]/board-governance/meetings/[meetingId]/page", { params: P({ slug: S, meetingId: IDS.meetingUpcoming }), searchParams: P({}) });
-    expect(html).toMatch(/Materials[\s\S]*team-letter\.docx[\s\S]*roster-export\.csv/);
+    expect(html).toMatch(/Materials[\s\S]*Team Letter[\s\S]*Roster Export/);
   });
 });
 

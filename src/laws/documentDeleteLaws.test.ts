@@ -114,8 +114,8 @@ describe("LAW: Delete is an Admin's, asks first naming the file, and never loses
     const { readFileSync } = await import("node:fs");
     const page = readFileSync("src/app/org/[slug]/documents/[id]/page.tsx", "utf8");
     const block = page.slice(page.indexOf("<Form action={deleteAction}>"), page.indexOf("</Form>", page.indexOf("<Form action={deleteAction}>")));
-    expect(block).toContain("title={`Delete ${doc.file_name}?`}");
-    expect(block).toContain("This permanently removes ${doc.file_name}, its stored file and its readings. It cannot be undone.");
+    expect(block).toContain("title={`Delete ${documentDisplayName(doc)}?`}");
+    expect(block).toContain("This permanently removes ${documentDisplayName(doc)}, its stored file and its readings. It cannot be undone.");
     expect(block).toContain('confirmLabel="Delete"');
   });
 

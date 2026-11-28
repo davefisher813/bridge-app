@@ -30,7 +30,7 @@ import { decodeSuggestUndo, encodeSuggestUndo, planSuggestUndo, type UndoRow } f
 import { bulkNotice, SkipTally } from "@/lib/bulk/notice";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { moveLifecycle } from "@/lib/data/vault";
-import { loadDocApprovers } from "@/lib/data/docApprovers";
+import { loadDocApprovers, loadReadyAuthority } from "@/lib/data/docApprovers";
 import { loadSuggestionRoster, refreshSuggestion } from "@/lib/data/documentSuggestions";
 import { documentKind, isSettableType, moveBlock, orgAthleteName, typeBlock, typePatch } from "@/lib/data/documentMoves";
 import { NOBODY_NAMED, type ApproverMap } from "@/lib/documents/approvers";
@@ -81,7 +81,7 @@ interface DocRow {
   suggested_at: string | null;
 }
 
-const COLUMNS = "id, lifecycle, lifecycle_changed_at, category, requested_category, filed_as, athlete_id, linked_athlete_id, status, extracted, review_reason, file_name, format, original_paths, identity_status, suggested_type, suggested_type_confidence, suggested_type_reasons, identity_candidates, suggested_at";
+const COLUMNS = "id, lifecycle, lifecycle_changed_at, category, requested_category, filed_as, athlete_id, linked_athlete_id, subject_athlete_id, approved_by, status, extracted, review_reason, file_name, format, original_paths, identity_status, suggested_type, suggested_type_confidence, suggested_type_reasons, identity_candidates, suggested_at";
 
 // Who the caller is, which documents of this org the ids name, and where
 // to land. Admins only, checked before anything is read or written.
@@ -128,6 +128,7 @@ async function moveMany(slug: string, formData: FormData, to: "ready" | "archive
   // Read once; only the Ready move has a gate.
   const approvers: ApproverMap = to === "ready" ? await loadDocApprovers(supabase, org.id) : NOBODY_NAMED;
   const names = await athleteNames(supabase, org.id, docs.map((d) => d.athlete_id));
+  const authority = (await loadReadyAuthority(supabase, org.id, docs)).byDoc;
   let applied = 0;
   for (const doc of docs) {
     // The state first (a Ready document is not "waiting" on anyone), then
@@ -136,9 +137,9 @@ async function moveMany(slug: string, formData: FormData, to: "ready" | "archive
       tally.add(doc.lifecycle === "processing" && moveBlock(doc, to, approvers, user.id) ? "still being read" : FROM_FOR[to].reason);
       continue;
     }
-    const block = moveBlock(doc, to, approvers, user.id);
+    const block = moveBlock(doc, to, approvers, user.id, authority.get(doc.id));
     if (block) {
-      tally.add(block.kind === "approver" ? "waiting on their approver" : "still being read");
+      tally.add(block.kind === "approver" ? "waiting on the Master Account or their advisor" : "still being read");
       continue;
     }
     const moved = await moveLifecycle(supabase, {

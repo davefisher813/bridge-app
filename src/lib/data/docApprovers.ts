@@ -10,7 +10,7 @@
 // Not a "use server" file: it takes the caller's client.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { APPROVER_AREAS, approverAreaOf, isApproverArea, NOBODY_NAMED, readyGate, type ApproverMap, type ReadyGate } from "@/lib/documents/approvers";
+import { APPROVER_AREAS, approverAreaOf, isApproverArea, NOBODY_NAMED, readyGate, type ApproverMap, type ReadyAuthority, type ReadyGate } from "@/lib/documents/approvers";
 import { longDate } from "@/lib/copy/dates";
 import { canAdvise } from "@/lib/org/advisors";
 
@@ -64,4 +64,41 @@ export async function areasHeldBy(client: Client, orgId: string, userId: string)
   const { data, error } = await client.from("doc_approvers").select("area").eq("org_id", orgId).eq("user_id", userId);
   if (error) return [];
   return ((data ?? []) as { area: string }[]).map((r) => r.area).filter(isApproverArea);
+}
+
+// The columns read off a document to say who may approve it. Each field
+// on its own line: a type, never a write.
+interface ReadyDoc {
+  id: string;
+  athlete_id?: string | null;
+  linked_athlete_id?: string | null;
+  subject_athlete_id?: string | null;
+  approved_by?: string | null;
+}
+
+// Who may mark these documents Ready (B3, 2026-11-28): the org's Master
+// Account, and the advisor of each athlete a document is filed to or
+// about. One read of each, keyed by document id.
+export async function loadReadyAuthority(
+  client: Client,
+  orgId: string,
+  docs: ReadyDoc[],
+): Promise<{ masterId: string | null; byDoc: Map<string, ReadyAuthority>; advisorName: Map<string, string> }> {
+  const { data: org } = await client.from("orgs").select("master_user_id").eq("id", orgId).maybeSingle();
+  const masterId = (org as { master_user_id?: string | null } | null)?.master_user_id ?? null;
+  const athleteIds = [...new Set(docs.flatMap((d) => [d.athlete_id, d.linked_athlete_id, d.subject_athlete_id]).filter((x): x is string => !!x))];
+  const { data: athletes } = athleteIds.length ? await client.from("athletes").select("id, advisor_id").eq("org_id", orgId).in("id", athleteIds) : { data: [] };
+  const advisorOf = new Map(((athletes ?? []) as { id: string; advisor_id: string | null }[]).map((a) => [a.id, a.advisor_id]));
+  const byDoc = new Map<string, ReadyAuthority>();
+  for (const d of docs) {
+    const advisorIds = [...new Set([d.athlete_id, d.linked_athlete_id, d.subject_athlete_id].map((a) => (a ? advisorOf.get(a) : null)).filter((x): x is string => !!x))];
+    byDoc.set(d.id, { masterId, advisorIds, approvedBy: d.approved_by ?? null });
+  }
+  const ids = [...new Set([masterId, ...[...byDoc.values()].flatMap((a) => a.advisorIds)].filter((x): x is string => !!x))];
+  const advisorName = new Map<string, string>();
+  if (ids.length) {
+    const { data: people } = await client.from("users").select("id, full_name, email").in("id", ids);
+    for (const p of (people ?? []) as { id: string; full_name: string | null; email: string | null }[]) advisorName.set(p.id, p.full_name?.trim() || p.email?.trim() || "An Admin");
+  }
+  return { masterId, byDoc, advisorName };
 }

@@ -83,3 +83,12 @@ export const LEGACY_STATUS_TO_LIFECYCLE: Record<string, Lifecycle> = {
   failed: "needs_review",
   filed: "needs_review",
 };
+
+// A document's one status, read from its lifecycle and nothing else (B3,
+// 2026-11-28, audit Finding 14). Every screen that shows where a document
+// stands (Documents, its own page, the athlete's page) reads it here, so
+// a document can never be Ready in one list and Needs Review in another.
+// An unknown value is Needs Review: a person looks.
+export function documentState(lifecycle: string | null | undefined): Lifecycle {
+  return isLifecycle(lifecycle) ? lifecycle : "needs_review";
+}

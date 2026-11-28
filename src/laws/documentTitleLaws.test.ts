@@ -45,9 +45,10 @@ describe("the title rule", () => {
     expect(parseDocumentTitle("   ")).toEqual({ ok: true, title: null });
     expect(parseDocumentTitle("x".repeat(201)).ok).toBe(false);
   });
-  it("a document is called by its title, else its file name", () => {
+  it("a document is called by its title, else its file name made readable (B3)", () => {
     expect(documentDisplayName({ title: "Bylaws", file_name: "a.docx" })).toBe("Bylaws");
-    expect(documentDisplayName({ title: null, file_name: "a.docx" })).toBe("a.docx");
+    expect(documentDisplayName({ title: null, file_name: "fiscal-policy.docx" })).toBe("Fiscal Policy");
+    expect(documentDisplayName({ title: null, file_name: "browser-download-20261009T014437.089730450Z-11-fiscal-policy.pdf" })).toBe("Fiscal Policy");
   });
 });
 
@@ -89,7 +90,7 @@ describe("the screens show the title", () => {
     expect(detail).toContain("title={doc.title ?? headline}");
     expect(detail).toContain("renameDocument.bind(null, slug, doc.id)");
     expect(read("src/app/org/[slug]/roster/[id]/page.tsx")).toContain("title={d.title ?? d.label ?? d.file_name}");
-    expect(read("src/app/org/[slug]/board-governance/meetings/[meetingId]/page.tsx")).toContain("title={d.title ?? d.file_name}");
+    expect(read("src/app/org/[slug]/board-governance/meetings/[meetingId]/page.tsx")).toContain("title={documentDisplayName(d)}");
   });
 
   it("the migration adds a column and leaves the file name alone", () => {
