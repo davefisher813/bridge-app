@@ -7,7 +7,7 @@
 import pw from "playwright";
 const BASE = process.env.BASE, SLUG = process.env.SLUG ?? "bridge-fixture", OUT = process.env.OUT ?? "/tmp";
 const browser = await pw.chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
-const routes = ["assignments", "documents", "roster", "board"];
+const routes = ["assignments", "documents", "roster", "targets"];
 let bad = 0;
 for (const w of [320, 375, 390]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 844 } });

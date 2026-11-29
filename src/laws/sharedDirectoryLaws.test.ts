@@ -211,7 +211,7 @@ describe("LAW: the directory's controls show only to a directory editor; everyon
   const schoolsList = (slug: string) => render("@/app/org/[slug]/schools/page", { params: p({ slug }), searchParams: p({}) });
   const schoolPage = (slug: string) => render("@/app/org/[slug]/schools/[id]/page", { params: p({ slug, id: IDS.school }), searchParams: p({}) });
   const windowsList = (slug: string) => render("@/app/org/[slug]/transfer-windows/page", { params: p({ slug }), searchParams: p({}) });
-  const newTarget = (slug: string) => render("@/app/org/[slug]/board/new/page", { params: p({ slug }) });
+  const newTarget = (slug: string) => render("@/app/org/[slug]/targets/new/page", { params: p({ slug }) });
 
   it("an editor sees Add, Import, Edit, the coach list and window controls", async () => {
     const list = await schoolsList(ORG_WITH_MODULES);

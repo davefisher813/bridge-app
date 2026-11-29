@@ -75,7 +75,7 @@ const athlete = (id: string) => data.athletes!.find((a) => a.id === id)!;
 // nothing stored.
 
 describe("LAW: a fit dimension opened by URL never scores a placed or Inactive athlete", () => {
-  const dimPage = "@/app/org/[slug]/board/[id]/dimensions/[dim]/page";
+  const dimPage = "@/app/org/[slug]/targets/[id]/dimensions/[dim]/page";
 
   it("a Committed athlete's dimension says No Score While Placed, with no stored fit to fall back on", async () => {
     data.athlete_school_fits = [];
@@ -126,7 +126,7 @@ describe("LAW: Add to Board on a pair that already has a target lands on that ta
     const { addMatchToBoard } = await import("@/lib/actions/matching");
     const before = data.recruiting_targets!.length;
     const r = await run(() => addMatchToBoard(ORG_WITH_MODULES, IDS.athlete, IDS.school));
-    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.target}`);
+    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.target}`);
     expect(data.recruiting_targets!.length).toBe(before);
     expect(writes.filter((w) => w.table === "recruiting_targets" && w.op === "insert")).toEqual([]);
   });

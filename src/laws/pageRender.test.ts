@@ -360,8 +360,8 @@ describe("LAW: recruiting closes for an Enrolled athlete, on the staff side and 
     // Bucknell under Not Interested. Once placed, the rest is recruiting
     // history. The fixture's committed athlete still has an open target
     // (IDS.targetToClose, In Contact): it must not be on the board.
-    const board = await render("@/app/org/[slug]/board/page", { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({}) });
-    expect(board).not.toContain(`/board/${IDS.targetToClose}"`);
+    const board = await render("@/app/org/[slug]/targets/page", { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({}) });
+    expect(board).not.toContain(`/targets/${IDS.targetToClose}"`);
     expect(board).toMatch(/Fixture Committed/);
   });
 
@@ -422,7 +422,7 @@ describe("LAW: a placed athlete has no score anywhere", () => {
   // action law) and by putting the closed target back on the profile
   // (the render law above): planted and reverted.
   it("the board shows the Enrolled athlete's status where the score would sit, and scores the Active one", async () => {
-    const html = await render("@/app/org/[slug]/board/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const html = await render("@/app/org/[slug]/targets/page", { params: p({ slug: ORG_WITH_MODULES }) });
     const placed = rowAfter(html, "Fixture Enrolled");
     expect(placed).toMatch(/>Enrolled</);
     expect(placed).not.toMatch(SCORE);
@@ -462,12 +462,12 @@ describe("LAW: a placed athlete has no score anywhere", () => {
   });
 
   it("the target page says recruiting ended instead of building a score", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.targetEnrolledCommitted }) });
+    const html = await render("@/app/org/[slug]/targets/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.targetEnrolledCommitted }) });
     expect(html).toMatch(/Recruiting ended: Enrolled at Fixture State University\./);
     expect(html).not.toMatch(/How the Score Is Built/);
     expect(html).not.toMatch(/Worth Knowing/);
     expect(html).toMatch(/>Enrolled</);
-    const live = await render("@/app/org/[slug]/board/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const live = await render("@/app/org/[slug]/targets/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     expect(live).toMatch(/How the Score Is Built/);
   });
 
@@ -491,7 +491,7 @@ describe("LAW: a placed athlete has no score anywhere", () => {
     expect(html).not.toMatch(/Add Target/);
     // Nor does any other screen build them a number: the target page,
     // the school page and the profile all read the status instead.
-    const target = await render("@/app/org/[slug]/board/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const target = await render("@/app/org/[slug]/targets/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     expect(target).toMatch(/Matches stopped scoring while Fixture Athlete is inactive\./);
     expect(target).not.toMatch(/How the Score Is Built/);
     expect(target).toMatch(/>Inactive</);
@@ -580,14 +580,14 @@ describe("LAW: the awkward rows render too", () => {
   });
 
   it("a target with no coach and no offer", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/page", {
+    const html = await render("@/app/org/[slug]/targets/[id]/page", {
       params: p({ slug: ORG_WITH_MODULES, id: IDS.targetNoCoach }),
     });
     expect(html).toMatch(/Fixture College/);
   });
 
   it("a contact log on a target with nothing logged", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/communications/page", {
+    const html = await render("@/app/org/[slug]/targets/[id]/communications/page", {
       params: p({ slug: ORG_WITH_MODULES, id: IDS.targetNoCoach }),
     });
     expect(html).toMatch(/Nothing logged/i);
@@ -886,7 +886,7 @@ describe("LAW: the coach directory shows where staff reach out, and only there",
   });
 
   it("the target page lists the same coaches", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const html = await render("@/app/org/[slug]/targets/[id]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     expect(html).toMatch(/>Coaches</);
     expect(html).toMatch(/Fixture Head/);
   });
@@ -1171,7 +1171,7 @@ describe("LAW: every record can be corrected and removed by the people who may, 
     asStaff();
     const screens: Array<[string, Record<string, string>, RegExp]> = [
       ["@/app/org/[slug]/roster/[id]/page", { id: IDS.athlete }, /<button type="button"[^>]*>Remove Athlete<\/button>/],
-      ["@/app/org/[slug]/board/[id]/edit/page", { id: IDS.target }, /<button type="button"[^>]*>Remove Target<\/button>/],
+      ["@/app/org/[slug]/targets/[id]/edit/page", { id: IDS.target }, /<button type="button"[^>]*>Remove Target<\/button>/],
       ["@/app/org/[slug]/roster/[id]/messages/page", { id: IDS.athlete }, /<button type="button"[^>]*>Remove<\/button>/],
       ["@/app/org/[slug]/roster/[id]/transcript/[courseId]/page", { id: IDS.athlete, courseId: "ac1" }, /<button type="button"[^>]*>Remove Course<\/button>/],
     ];
@@ -1237,14 +1237,14 @@ describe("LAW: every record can be corrected and removed by the people who may, 
       ["@/app/org/[slug]/roster/[id]/metrics/[metricId]/edit/page", { id: IDS.athlete, metricId: "mx1" }, /value="86"[\s\S]*value="2026-08-15"/],
       ["@/app/org/[slug]/roster/[id]/checkins/[checkinId]/edit/page", { id: IDS.athlete, checkinId: "ck1" }, /<textarea[^>]*>Fixture check-in note\.<\/textarea>/],
       ["@/app/org/[slug]/roster/[id]/transcript/[courseId]/page", { id: IDS.athlete, courseId: "ac1" }, /value="English 11"/],
-      ["@/app/org/[slug]/board/[id]/communications/[entryId]/page", { id: IDS.target, entryId: "tc1" }, /<textarea[^>]*>Fixture note\.<\/textarea>/],
+      ["@/app/org/[slug]/targets/[id]/communications/[entryId]/page", { id: IDS.target, entryId: "tc1" }, /<textarea[^>]*>Fixture note\.<\/textarea>/],
       ["@/app/org/[slug]/schools/[id]/edit/page", { id: IDS.school }, /value="Fixture State University"/],
       ["@/app/org/[slug]/schools/[id]/coaches/[coachId]/page", { id: IDS.school, coachId: "cc1" }, /value="Fixture Assistant"[\s\S]*value="assistant@fixture\.example"/],
       ["@/app/org/[slug]/transfer-windows/[id]/edit/page", { id: "tw1" }, /value="Fixture window"[\s\S]*<textarea[^>]*>Fixture window note\.<\/textarea>/],
       ["@/app/org/[slug]/fundraising/donors/[id]/edit/page", { id: IDS.donor }, /value="Fixture Donor"/],
       ["@/app/org/[slug]/fundraising/gifts/[id]/edit/page", { id: "gf1" }, /value="5000\.00"[\s\S]*value="2026-03-01"/],
       ["@/app/org/[slug]/fundraising/grants/[id]/edit/page", { id: "gr1" }, /value="Fixture Trust"[\s\S]*value="15000\.00"/],
-      ["@/app/org/[slug]/board/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }, /value="2026-07-04"/],
+      ["@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }, /value="2026-07-04"/],
       ["@/app/org/[slug]/board-governance/[id]/edit/page", { id: IDS.board }, /value="Fixture Executive Board"/],
       ["@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", { id: IDS.board, memberId: IDS.boardMember }, /value="Fixture Chair"/],
       ["@/app/org/[slug]/fundraising/campaigns/[id]/edit/page", { id: IDS.campaign }, /value="Fixture Campaign"[\s\S]*value="2026-12-31"/],
@@ -1286,7 +1286,7 @@ describe("LAW: every record can be corrected and removed by the people who may, 
     // deleted_at, its targets stay in the table for the record, and every
     // screen that lists targets has to skip them. Proven to bite by
     // dropping each page's filter in turn.
-    const screens = ["@/app/org/[slug]/board/page", "@/app/org/[slug]/page", "@/app/org/[slug]/schools/[id]/page"];
+    const screens = ["@/app/org/[slug]/targets/page", "@/app/org/[slug]/page", "@/app/org/[slug]/schools/[id]/page"];
     for (const path of screens) {
       expect(await render(path, params({ id: IDS.school })), path).toMatch(/Fixture Athlete/);
     }
@@ -1485,7 +1485,7 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
     // Fixture State University is already a target: its row shows the
     // stage and links to the Board, and offers no Add Target.
     const target = rowAfter(html, "Fixture State University");
-    expect(target).toMatch(new RegExp(`href="/org/${ORG_WITH_MODULES}/board/${IDS.target}"`));
+    expect(target).toMatch(new RegExp(`href="/org/${ORG_WITH_MODULES}/targets/${IDS.target}"`));
     expect(target).not.toMatch(/Add Target/);
     // Fixture College is not: the row carries the form and the button.
     const open = rowAfter(html, "Fixture College");
@@ -1597,8 +1597,8 @@ describe("LAW: Advisor leads the profile, only an Admin sees its controls, More 
     // card for an athlete still recruiting, the outcome buttons or the
     // draft line for a placed one.
     const below: Array<[string, string]> = [
-      [IDS.athlete, `/board?athlete=${IDS.athlete}`],
-      [IDS.athleteTransfer, `/board?athlete=${IDS.athleteTransfer}`],
+      [IDS.athlete, `/targets?athlete=${IDS.athlete}`],
+      [IDS.athleteTransfer, `/targets?athlete=${IDS.athleteTransfer}`],
       [IDS.athleteCommitted, "Mark Enrolled"],
       [IDS.athleteEnrolled, "Mark Graduated"],
       [IDS.athleteDrafted, "Round 5, 2026"],

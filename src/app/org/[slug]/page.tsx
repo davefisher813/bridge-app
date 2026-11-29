@@ -305,9 +305,9 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
         </Section>
       )}
 
-      <Section label="Needs Follow-Up" count={followUpCount} action={needsFollowUp.length > 0 ? <TextLink href={`/org/${slug}/board`}>View Board</TextLink> : undefined}>
+      <Section label="Needs Follow-Up" count={followUpCount} action={needsFollowUp.length > 0 ? <TextLink href={`/org/${slug}/targets`}>View Board</TextLink> : undefined}>
         {checkinReminders.length === 0 && needsFollowUp.length === 0 ? (
-          <EmptyState kind="check" role="committed" title="Nothing Needs a Follow-Up" action={<LinkButton href={`/org/${slug}/board`}>Open Targets</LinkButton>}
+          <EmptyState kind="check" role="committed" title="Nothing Needs a Follow-Up" action={<LinkButton href={`/org/${slug}/targets`}>Open Targets</LinkButton>}
           />
         ) : (
           <>
@@ -326,7 +326,7 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
             {needsFollowUp.map((t) => (
               <Row
                 key={t.id}
-                href={`/org/${slug}/board/${t.id}`}
+                href={`/org/${slug}/targets/${t.id}`}
                 kind="school"
                 role={statusRole(t.status)}
                 title={t.athleteName}
@@ -353,14 +353,14 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
 
       <Section label="Upcoming" count={upcomingVisits.length + upcomingWindows.length} role="visit" kind="clock">
         {upcomingVisits.length === 0 && upcomingWindows.length === 0 ? (
-          <EmptyState kind="clock" title="Nothing Scheduled" action={<LinkButton href={`/org/${slug}/board`}>Open Targets</LinkButton>}
+          <EmptyState kind="clock" title="Nothing Scheduled" action={<LinkButton href={`/org/${slug}/targets`}>Open Targets</LinkButton>}
           />
         ) : (
           <>
             {upcomingVisits.map((v) => (
               <Row
                 key={v.id}
-                href={`/org/${slug}/board/${v.id}`}
+                href={`/org/${slug}/targets/${v.id}`}
                 kind="visit"
                 role="visit"
                 title={`Visit · ${v.schoolName}`}

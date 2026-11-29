@@ -131,7 +131,7 @@ describe("LAW: no silent flat 50 anywhere in matching (B1)", () => {
     expect(isMatchTag(fit.tag)).toBe(false);
   });
   it("every How the Score Is Built screen prints Not enough data instead of a placeholder", () => {
-    for (const f of ["src/app/org/[slug]/board/[id]/page.tsx", "src/app/org/[slug]/family/[id]/matches/[schoolId]/page.tsx", "src/app/org/[slug]/family/colleges/[id]/page.tsx"]) {
+    for (const f of ["src/app/org/[slug]/targets/[id]/page.tsx", "src/app/org/[slug]/family/[id]/matches/[schoolId]/page.tsx", "src/app/org/[slug]/family/colleges/[id]/page.tsx"]) {
       expect(src(f)).toContain("counted ? d.score : NOT_ENOUGH_DATA");
     }
   });

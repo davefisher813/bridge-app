@@ -35,7 +35,7 @@ export async function addMatchToBoard(slug: string, athleteId: string, schoolId:
     return (row as { id?: string } | null)?.id ?? null;
   };
   const already = await existingTarget();
-  if (already) redirect(`/org/${slug}/board/${already}`);
+  if (already) redirect(`/org/${slug}/targets/${already}`);
 
   const { data: created, error } = await supabase
     .from("recruiting_targets")
@@ -44,7 +44,7 @@ export async function addMatchToBoard(slug: string, athleteId: string, schoolId:
     .single();
   if (error) {
     const raced = error.code === "23505" ? await existingTarget() : null;
-    redirect(raced ? `/org/${slug}/board/${raced}` : `/org/${slug}/roster/${athleteId}/matches`);
+    redirect(raced ? `/org/${slug}/targets/${raced}` : `/org/${slug}/roster/${athleteId}/matches`);
   }
 
   // Logged only when a target was actually made; landing on one that
@@ -60,11 +60,11 @@ export async function addMatchToBoard(slug: string, athleteId: string, schoolId:
     summary: activitySummary("target_added", { name: athlete.name, school: (school as { name?: string | null } | null)?.name ?? "" }),
   });
 
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/matches`);
   revalidatePath(`/org/${slug}`);
-  redirect(created?.id ? `/org/${slug}/board/${created.id}` : `/org/${slug}/roster/${athleteId}/matches`);
+  redirect(created?.id ? `/org/${slug}/targets/${created.id}` : `/org/${slug}/roster/${athleteId}/matches`);
 }
 
 export interface PresetActionState {

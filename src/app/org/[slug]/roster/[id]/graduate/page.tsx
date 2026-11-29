@@ -41,7 +41,7 @@ export default async function GraduateAthletePage({ params }: { params: Promise<
 
   return (
     <Screen title="Mark Graduated" back={{ href: `/org/${slug}/roster/${id}`, label: athlete.name }}>
-      {committed && committedName && <Row href={`/org/${slug}/board/${committed.id}`} kind="school" role={statusRole("Enrolled")} title={committedName} trailing={<StatusPill status="Enrolled" />} />}
+      {committed && committedName && <Row href={`/org/${slug}/targets/${committed.id}`} kind="school" role={statusRole("Enrolled")} title={committedName} trailing={<StatusPill status="Enrolled" />} />}
       {!committed && currentSchool && <Row href={`/org/${slug}/roster/${id}/edit`} kind="school" role={statusRole("Enrolled")} title={currentSchool} trailing={<StatusPill status="Enrolled" />} />}
       <EnrollForm action={markGraduated.bind(null, slug, id)} today={today} schoolChoice={schoolChoice} schoolLabel="Graduated From" dateName="graduatedOn" dateLabel="Graduated On" submitLabel="Mark Graduated" />
     </Screen>

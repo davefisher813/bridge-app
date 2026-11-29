@@ -174,7 +174,7 @@ describe("LAW: a target edit rescores whoever it touched, refuses a second commi
   it("re-saving the one Committed target is not refused", async () => {
     const { updateTarget } = await import("@/lib/actions/targets");
     const r = await run(() => updateTarget(ORG_WITH_MODULES, IDS.targetCommitted, { errors: {} }, form({ athleteId: IDS.athleteCommitted, schoolId: IDS.school, status: "Committed" })));
-    expect(r.redirect).toContain(`/board/${IDS.targetCommitted}`);
+    expect(r.redirect).toContain(`/targets/${IDS.targetCommitted}`);
   });
 
   it("a status changed by hand writes closed_from null", async () => {
@@ -246,8 +246,8 @@ describe("LAW: days and dates are the org's calendar, not the server's clock", (
     const html = await render("@/app/org/[slug]/page", { params: params({ slug: ORG_WITH_MODULES }) });
     expect(html).toMatch(/Soon · in 1 day</);
     expect(html).not.toMatch(/in 1 days/);
-    expect(html).toContain(`/board/${IDS.target}`);
-    expect(html).not.toContain(`/board/${IDS.targetEnrolledClosed}"`);
+    expect(html).toContain(`/targets/${IDS.target}`);
+    expect(html).not.toContain(`/targets/${IDS.targetEnrolledClosed}"`);
   });
 });
 
@@ -349,15 +349,15 @@ describe("LAW: titles held in lookup tables and fallbacks are Title Case", () =>
     "app/org/[slug]/roster/[id]/enroll/page.tsx": ['"Unknown school"'],
     "app/org/[slug]/schools/[id]/page.tsx": ['"Unknown athlete"'],
     "app/org/[slug]/roster/[id]/history/page.tsx": ['"Visit (logged)"', '"Official visit"', '"Unofficial visit"', '"Junior day"'],
-    "app/org/[slug]/board/[id]/communications/page.tsx": ['"Visit (logged)"', '"Official visit"', '"Unofficial visit"', '"Junior day"', '"Last contact today"', '"Last contact yesterday"', "days since the last contact"],
-    "app/org/[slug]/board/[id]/edit/page.tsx": ['"Junior day"'],
+    "app/org/[slug]/targets/[id]/communications/page.tsx": ['"Visit (logged)"', '"Official visit"', '"Unofficial visit"', '"Junior day"', '"Last contact today"', '"Last contact yesterday"', "days since the last contact"],
+    "app/org/[slug]/targets/[id]/edit/page.tsx": ['"Junior day"'],
     "components/VisitForm.tsx": ['"Junior day"'],
     "app/org/[slug]/family/colleges/page.tsx": ['"Junior day"', '"Unknown school"'],
     "app/org/[slug]/family/colleges/[id]/page.tsx": ['"Junior day"'],
     "app/org/[slug]/roster/[id]/transcript/page.tsx": ['"No term"', '"Social science"', '"Other academic"', '"Not academic"'],
     "app/org/[slug]/roster/[id]/eligibility/page.tsx": ['"Social science"', '"Other academic"', '"Add another transcript"', '"Add a transcript"'],
     "app/org/[slug]/roster/[id]/eligibility/approvals/page.tsx": ['"Not on the list"', '"Two matches"', '"On the list"'],
-    "app/org/[slug]/board/[id]/page.tsx": ['"No coach on file"'],
+    "app/org/[slug]/targets/[id]/page.tsx": ['"No coach on file"'],
   };
   for (const [file, words] of Object.entries(BANNED)) {
     it(file, () => {

@@ -74,7 +74,7 @@ export default async function CommunicationsPage({ params }: { params: Promise<{
     supabase.from("target_communications").select("id, kind, occurred_on, notes").eq("target_id", id).eq("org_id", org.id),
     supabase.from("target_visits").select("id, visit_type, visit_date, impression").eq("target_id", id).eq("org_id", org.id),
   ]);
-  const base = `/org/${slug}/board/${id}`;
+  const base = `/org/${slug}/targets/${id}`;
 
   const entries: Entry[] = [
     ...((commRows ?? []) as { id: string; kind: string; occurred_on: string | null; notes: string | null }[]).map((c) => {
@@ -104,7 +104,7 @@ export default async function CommunicationsPage({ params }: { params: Promise<{
   return (
     <Screen
       title={bundle.target.coachName ?? "Contact Log"}
-      back={{ href: `/org/${slug}/board/${id}`, label: bundle.school.name }}
+      back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}
       lede={`${bundle.school.name} · ${bundle.athlete.name}`}
     >
       {/* The gap, said plainly, because it is the reason to open this
@@ -142,7 +142,7 @@ export default async function CommunicationsPage({ params }: { params: Promise<{
       {/* Both forms live on the edit screen, so this points there rather
           than inventing a route. A button that 404s is worse than one
           extra hop. */}
-      {canEdit && <LinkButton href={`/org/${slug}/board/${id}/edit`}>Log a Contact or a Visit</LinkButton>}
+      {canEdit && <LinkButton href={`/org/${slug}/targets/${id}/edit`}>Log a Contact or a Visit</LinkButton>}
     </Screen>
   );
 }

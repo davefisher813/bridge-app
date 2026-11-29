@@ -165,7 +165,7 @@ describe("a refused document delete says why on the screen it lands on", () => {
 // The 2026-10-03 functional QA (round 3).
 
 describe("one athlete and school show one fit score everywhere", () => {
-  const TARGET = "@/app/org/[slug]/board/[id]/page";
+  const TARGET = "@/app/org/[slug]/targets/[id]/page";
 
   it("the target page headline is the stored score the lists show", async () => {
     const stored = (data.athlete_school_fits ?? []).find((f) => f.athlete_id === IDS.athlete && f.school_id === IDS.school)!;

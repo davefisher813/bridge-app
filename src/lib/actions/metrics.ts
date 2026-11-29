@@ -52,7 +52,7 @@ export async function createMetric(slug: string, athleteId: string, _prevState: 
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/metrics`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/matches`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   redirect(`/org/${slug}/roster/${athleteId}/metrics`);
 }
 
@@ -60,7 +60,7 @@ function revalidateMetrics(slug: string, athleteId: string) {
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/metrics`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/matches`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
 }
 
 // Fix one logged entry in place (audit crud F20): the value, the date,
@@ -114,6 +114,6 @@ export async function deleteMetric(slug: string, athleteId: string, metricId: st
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/metrics`);
   revalidatePath(`/org/${slug}/roster/${athleteId}/matches`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   redirect(`/org/${slug}/roster/${athleteId}/metrics`);
 }

@@ -60,17 +60,17 @@ export async function logCommunication(
   // only reacting to someone opening the edit form. See docs/DECISIONS.md.
   await supabase.from("recruiting_targets").update({ updated_at: new Date().toISOString() }).eq("id", targetId).eq("org_id", org.id);
 
-  revalidatePath(`/org/${slug}/board/${targetId}/edit`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/edit`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   return { errors: {} };
 }
 
 function revalidateTarget(slug: string, targetId: string) {
-  revalidatePath(`/org/${slug}/board/${targetId}/edit`);
-  revalidatePath(`/org/${slug}/board/${targetId}/communications`);
-  revalidatePath(`/org/${slug}/board/${targetId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/edit`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/communications`);
+  revalidatePath(`/org/${slug}/targets/${targetId}`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
 }
 
@@ -116,7 +116,7 @@ export async function updateCommunication(
   if (!updated || updated.length === 0) return { errors: { form: "That entry isn't on this target any more." } };
 
   revalidateTarget(slug, targetId);
-  redirect(`/org/${slug}/board/${targetId}/communications`);
+  redirect(`/org/${slug}/targets/${targetId}/communications`);
 }
 
 // Posted by the Remove button on an entry, through a ConfirmButton, the
@@ -127,11 +127,11 @@ export async function removeCommunication(slug: string, targetId: string, entryI
   if (!org) redirect("/unauthorized");
   await requireRole(org.id, STAFF_ROLES);
 
-  if (!(await assertTargetInOrg(org.id, targetId))) redirect(`/org/${slug}/board`);
+  if (!(await assertTargetInOrg(org.id, targetId))) redirect(`/org/${slug}/targets`);
 
   const supabase = await createClient();
   await supabase.from("target_communications").delete().eq("id", entryId).eq("target_id", targetId).eq("org_id", org.id);
 
   revalidateTarget(slug, targetId);
-  redirect(`/org/${slug}/board/${targetId}/communications`);
+  redirect(`/org/${slug}/targets/${targetId}/communications`);
 }

@@ -117,11 +117,11 @@ export async function createTarget(slug: string, _prevState: TargetActionState, 
     summary: activitySummary("target_added", { name: athlete.name, school: await schoolName(supabase, parsed.values.schoolId) }),
   });
 
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   revalidatePath(`/org/${slug}/roster`);
   revalidatePath(`/org/${slug}/roster/${parsed.values.athleteId}`);
-  redirect(created?.id ? `/org/${slug}/board/${created.id}` : `/org/${slug}/board`);
+  redirect(created?.id ? `/org/${slug}/targets/${created.id}` : `/org/${slug}/targets`);
 }
 
 export async function updateTarget(slug: string, targetId: string, _prevState: TargetActionState, formData: FormData): Promise<TargetActionState> {
@@ -210,20 +210,20 @@ export async function updateTarget(slug: string, targetId: string, _prevState: T
     });
   }
 
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
-  revalidatePath(`/org/${slug}/board/${targetId}`);
+  revalidatePath(`/org/${slug}/targets/${targetId}`);
   revalidatePath(`/org/${slug}/roster`);
   revalidatePath(`/org/${slug}/roster/${parsed.values.athleteId}`);
   if (moved) revalidatePath(`/org/${slug}/roster/${before.athlete_id}`);
-  redirect(`/org/${slug}/board/${targetId}`);
+  redirect(`/org/${slug}/targets/${targetId}`);
 }
 
 function revalidateTargetScreens(slug: string, targetId: string, athleteId: string | null) {
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
-  revalidatePath(`/org/${slug}/board/${targetId}`);
-  revalidatePath(`/org/${slug}/board/${targetId}/edit`);
+  revalidatePath(`/org/${slug}/targets/${targetId}`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/edit`);
   revalidatePath(`/org/${slug}/roster`);
   if (athleteId) revalidatePath(`/org/${slug}/roster/${athleteId}`);
 }
@@ -252,9 +252,9 @@ export async function deleteTarget(slug: string, targetId: string): Promise<void
 
   const supabase = await createClient();
   const live = await loadLiveTarget(supabase, org.id, targetId);
-  if (!live) redirect(`/org/${slug}/board`);
+  if (!live) redirect(`/org/${slug}/targets`);
   if (live.status === "Committed" && isClosedStatus(live.athleteStatus)) {
-    redirect(`/org/${slug}/board/${targetId}/edit?error=${encodeURIComponent(PLACED_COMMITMENT_REFUSAL)}`);
+    redirect(`/org/${slug}/targets/${targetId}/edit?error=${encodeURIComponent(PLACED_COMMITMENT_REFUSAL)}`);
   }
   const row = { status: live.status, athlete_id: live.athleteId };
   // Read before the delete; there is nothing to name afterwards.
@@ -263,7 +263,7 @@ export async function deleteTarget(slug: string, targetId: string): Promise<void
   await supabase.from("target_communications").delete().eq("target_id", targetId).eq("org_id", org.id);
   await supabase.from("target_visits").delete().eq("target_id", targetId).eq("org_id", org.id);
   const { error } = await supabase.from("recruiting_targets").delete().eq("id", targetId).eq("org_id", org.id);
-  if (error) redirect(`/org/${slug}/board/${targetId}/edit?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/org/${slug}/targets/${targetId}/edit?error=${encodeURIComponent(error.message)}`);
 
   await syncCommitment(supabase, org.id, row.athlete_id, { before: row.status, after: null });
   await recomputeFitsForAthlete(supabase, org.id, row.athlete_id);
@@ -310,7 +310,7 @@ export async function saveTargetAid(slug: string, targetId: string, _prevState: 
 
   await recomputeFitsForAthlete(supabase, org.id, row.athlete_id);
   revalidateTargetScreens(slug, targetId, row.athlete_id);
-  redirect(`/org/${slug}/board/${targetId}`);
+  redirect(`/org/${slug}/targets/${targetId}`);
 }
 
 // Clear Award: the target goes back to scoring on the school's averages.
@@ -322,11 +322,11 @@ export async function clearTargetAid(slug: string, targetId: string): Promise<vo
 
   const supabase = await createClient();
   const live = await loadLiveTarget(supabase, org.id, targetId);
-  if (!live) redirect(`/org/${slug}/board`);
+  if (!live) redirect(`/org/${slug}/targets`);
   const row = { id: live.id, athlete_id: live.athleteId };
 
   await supabase.from("recruiting_targets").update({ aid: null, updated_at: new Date().toISOString() }).eq("id", targetId).eq("org_id", org.id);
   await recomputeFitsForAthlete(supabase, org.id, row.athlete_id);
   revalidateTargetScreens(slug, targetId, row.athlete_id);
-  redirect(`/org/${slug}/board/${targetId}/edit`);
+  redirect(`/org/${slug}/targets/${targetId}/edit`);
 }

@@ -472,7 +472,7 @@ describe("LAW: the Advisor section comes right after Athlete Info on the athlete
     expect(html.indexOf(">Athlete Info<")).toBeLessThan(advisor);
     expect(advisor).toBeLessThan(html.indexOf("NCAA Eligibility"));
     expect(advisor).toBeLessThan(html.indexOf(">Targets<"));
-    expect(advisor).toBeLessThan(html.indexOf(`/board?athlete=${IDS.athlete}`));
+    expect(advisor).toBeLessThan(html.indexOf(`/targets?athlete=${IDS.athlete}`));
     const section = html.slice(advisor, html.indexOf("NCAA Eligibility"));
     expect(section).toMatch(/Example Owner/);
     expect(section).toMatch(/>Change</);

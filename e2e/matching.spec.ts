@@ -88,7 +88,7 @@ test.describe("recruiting matches", () => {
   test("Add Target puts a match on the board at the Target stage", async ({ page }) => {
     await page.goto(org(`/roster/${ATHLETE}/matches`));
     await page.getByRole("button", { name: "Add Target" }).first().click();
-    await expect(page).toHaveURL(new RegExp(`${org("/board/")}`));
+    await expect(page).toHaveURL(new RegExp(`${org("/targets/")}`));
     await expect(page.getByText("Fixture College").first()).toBeVisible();
     await expect(page.getByText("Fixture Athlete").first()).toBeVisible();
 

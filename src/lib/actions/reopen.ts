@@ -105,7 +105,7 @@ export async function reopenRecruiting(slug: string, athleteId: string, prevOrFo
 
   revalidatePath(profile);
   revalidatePath(`/org/${slug}/roster`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   redirect(`${profile}?notice=${encodeURIComponent(noteError ? `${reopenNotice(result)} ${noteError}` : reopenNotice(result))}`);
 }

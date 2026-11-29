@@ -242,7 +242,7 @@ export default async function MatchesPage({
         wrap
         trailingAction={
           target ? (
-            <TextLink href={`/org/${slug}/board/${target.id}`}>
+            <TextLink href={`/org/${slug}/targets/${target.id}`}>
               <StatusPill status={target.status} />
             </TextLink>
           ) : canEdit ? (

@@ -5,7 +5,7 @@ const read = (p: string) => readFileSync(p, "utf8");
 
 describe("LAW: Last Communication is derived from the Communication Log (Dave, 2026-10-17)", () => {
   it("the target page, the Targets board and the athlete profile all derive it with lastCommunication", () => {
-    for (const p of ["src/app/org/[slug]/board/[id]/page.tsx", "src/app/org/[slug]/board/page.tsx", "src/app/org/[slug]/roster/[id]/page.tsx"]) {
+    for (const p of ["src/app/org/[slug]/targets/[id]/page.tsx", "src/app/org/[slug]/targets/page.tsx", "src/app/org/[slug]/roster/[id]/page.tsx"]) {
       const src = read(p);
       expect(src, p).toContain("lastCommunication(");
       expect(src, p).toContain("Last Communication");

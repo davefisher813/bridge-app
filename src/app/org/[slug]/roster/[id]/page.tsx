@@ -243,11 +243,11 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   // name gets recorded (the board for a commitment, the record for the
   // Current School or the draft).
   const placementHref = placement?.targetId
-    ? `/org/${slug}/board/${placement.targetId}`
+    ? `/org/${slug}/targets/${placement.targetId}`
     : !canEdit
       ? undefined
       : placement?.state === "Committed"
-        ? `/org/${slug}/board/new`
+        ? `/org/${slug}/targets/new`
         : placement?.state === "Drafted"
           ? `/org/${slug}/roster/${id}/draft`
           : `/org/${slug}/roster/${id}/edit`;
@@ -442,7 +442,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
         ) : (
           // The stage line opens this athlete's targets, which is what
           // it is a summary of. Dave, 2026-09-25.
-          <Card href={`/org/${slug}/board?athlete=${id}`}>
+          <Card href={`/org/${slug}/targets?athlete=${id}`}>
             <JourneyStepper result={journey} />
           </Card>
         )}
@@ -582,7 +582,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
             openTargets.map((t) => (
               <Row
                 key={t.id}
-                href={`/org/${slug}/board/${t.id}`}
+                href={`/org/${slug}/targets/${t.id}`}
                 kind="school"
                 role={statusRole(t.status)}
                 title={t.school?.name ?? "Unknown School"}

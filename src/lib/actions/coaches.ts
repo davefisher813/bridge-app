@@ -27,7 +27,7 @@ const DUPLICATE = "That coach is already listed at this school.";
 function revalidateCoaches(slug: string, schoolId: string) {
   revalidatePath(`/org/${slug}/schools/${schoolId}`);
   revalidatePath(`/org/${slug}/schools/${schoolId}/coaches`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
 }
 
 async function schoolRow(admin: ReturnType<typeof createAdminClient>, schoolId: string): Promise<{ id: string; name: string } | null> {

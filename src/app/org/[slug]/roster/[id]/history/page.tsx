@@ -165,11 +165,11 @@ export default async function RecruitingHistoryPage({ params }: { params: Promis
           const entries = ordered(entriesByTarget.get(t.id) ?? []);
           return (
             <Section key={t.id} label={t.school?.name ?? "Unknown School"} count={entries.length} role={statusRole(t.status)} kind={stageKind(t.status)}>
-              <Row href={`/org/${slug}/board/${t.id}`} kind="school" role={statusRole(t.status)} title="Where Things Stand" meta={standingMeta(t, t.school)} trailing={<StatusPill status={t.status} />} wrap />
+              <Row href={`/org/${slug}/targets/${t.id}`} kind="school" role={statusRole(t.status)} title="Where Things Stand" meta={standingMeta(t, t.school)} trailing={<StatusPill status={t.status} />} wrap />
               {entries.map((e) => (
                 <Row
                   key={e.key}
-                  href={`/org/${slug}/board/${t.id}/communications`}
+                  href={`/org/${slug}/targets/${t.id}/communications`}
                   kind={e.kind}
                   role={e.role}
                   title={e.label}
