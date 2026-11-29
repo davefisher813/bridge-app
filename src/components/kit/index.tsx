@@ -925,3 +925,4 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export { ConfirmButton } from "./ConfirmButton";
 export { BulkSelect, BulkCheck, BulkAction } from "./BulkSelect";
+export { SchoolPicker, type SchoolOption } from "./SchoolPicker";

@@ -5,7 +5,7 @@ import { CONTACT_ROLES } from "@/lib/validation/contact";
 import type { ContactActionState } from "@/lib/actions/contacts";
 import type { CoachOption } from "@/lib/data/lookups";
 import { nameKey } from "@/lib/lookup/nameKey";
-import { Button, Field, Form, Grid2, SelectField, SuggestField, TextAreaField } from "@/components/kit";
+import { Button, Field, Form, Grid2, SchoolPicker, SelectField, SuggestField, TextAreaField } from "@/components/kit";
 
 type ServerAction = (prevState: ContactActionState, formData: FormData) => Promise<ContactActionState>;
 
@@ -94,14 +94,7 @@ export function ContactForm({
 
   return (
     <Form action={formAction} error={state.errors.form}>
-      <SelectField name="schoolId" label="School (if a College Coach)" value={schoolId} onChange={(e) => setSchoolId(e.target.value)}>
-        <option value="">No school</option>
-        {schools.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label}
-          </option>
-        ))}
-      </SelectField>
+      <SchoolPicker name="schoolId" label="School (if a College Coach)" value={schoolId} onChange={setSchoolId} emptyLabel="No School" options={schools.map((s) => ({ value: s.id, label: s.label }))} />
       <Grid2>
         <SuggestField
           name="name"
