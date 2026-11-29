@@ -133,6 +133,7 @@ export const PAGES: Array<{ name: string; path: string; props: Record<string, un
   { name: "messages", path: "@/app/org/[slug]/roster/[id]/messages/page", props: { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) }, expect: /Fixture message from staff[\s\S]*Remove[\s\S]*Fixture reply from the family[\s\S]*Send/ },
   { name: "messages-empty", path: "@/app/org/[slug]/roster/[id]/messages/page", props: { params: p({ slug: ORG_WITH_MODULES, id: IDS.athleteTransfer }) }, expect: /Nothing Sent Yet/ },
   { name: "checkins", path: "@/app/org/[slug]/roster/[id]/checkins/page", props: { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) }, expect: /^(?=[\s\S]*checkins\/ck1\/edit)[\s\S]*Fixture check-in note[\s\S]*Log Check-In/ },
+  { name: "import-list", path: "@/app/org/[slug]/roster/[id]/import-list/page", props: { params: p({ slug: ORG_WITH_MODULES, id: IDS.athlete }) }, expect: /Import College List[\s\S]*School Name, Division[\s\S]*Choose a CSV[\s\S]*Or Paste the List[\s\S]*Import List/ },
   { name: "checkins-empty", path: "@/app/org/[slug]/roster/[id]/checkins/page", props: { params: p({ slug: ORG_WITH_MODULES, id: IDS.athleteNoGpa }) }, expect: /No Check-Ins Yet/ },
   { name: "schools", path: "@/app/org/[slug]/schools/page", props: { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({}) }, expect: /Fixture State University/ },
   { name: "schools-search", path: "@/app/org/[slug]/schools/page", props: { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({ q: "state" }) }, expect: /Fixture State University/ },

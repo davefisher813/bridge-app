@@ -576,7 +576,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
       {!placement && (
         // Recruiting is over for a placed athlete, so the live list goes
         // with it; the closed schools are on Recruiting History.
-        <Section label="Targets" count={openTargets.length} role="place" kind="school">
+        <Section label="Targets" count={openTargets.length} role="place" kind="school" action={canEdit ? <TextLink href={`/org/${slug}/roster/${id}/import-list`}>Import List</TextLink> : undefined}>
           {openTargets.length === 0 ? (
             <EmptyState kind="school" title="No Targets Yet" action={canEdit ? <LinkButton href={`/org/${slug}/roster/${id}/matches`}>Pick from Matches</LinkButton> : undefined} />
           ) : (
