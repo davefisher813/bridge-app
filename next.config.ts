@@ -46,6 +46,8 @@ const nextConfig: NextConfig = {
       // old bookmark lands on the same page.
       { source: "/org/:slug/board", destination: "/org/:slug/targets", permanent: true },
       { source: "/org/:slug/board/:path*", destination: "/org/:slug/targets/:path*", permanent: true },
+      // B5: Advisor Hub joined Advisors (audit Finding 47).
+      { source: "/org/:slug/advisor-hub", destination: "/org/:slug/advisors", permanent: true },
     ];
   },
   turbopack: { resolveAlias: turbopackAliases },

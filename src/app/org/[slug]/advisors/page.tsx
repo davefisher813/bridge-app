@@ -3,18 +3,51 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { personLabel } from "@/lib/org/roleLabels";
+import { longDate } from "@/lib/copy/dates";
 import { loadAdvisorCounts, loadStaff } from "@/lib/data/staff";
 import { photoUrl } from "@/lib/people/photo";
 import { managesAccess } from "@/lib/org/master";
+import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { CHECKIN_KIND_LABEL, checkinAuthorName, checkinDue, daysSinceCheckin, latestByAthlete, sortByNeed, type CheckinKind } from "@/lib/checkins";
 import { AddButton, Avatar, Chevron, EmptyState, Row, Screen, Section } from "@/components/kit";
 
-// Advisors (Stage 5, Phase 3): every Admin and how many athletes each
-// one advises, with the way into the person's page, where the bulk
-// assignment lives. Only an athlete still being recruited counts, the
-// same rule as the check-in reminders, and the lede says so. The
-// unassigned count is a sentence in the lede rather than a row: the
-// roster has no "no advisor" filter yet, and a row that goes nowhere
-// would raise the clickable baseline.
+// Advisors, one page for the whole advising job (B5, 2026-11-28, audit
+// Findings 23, 24 and 47): who advises how many, who has nobody, who is
+// due for a check-in, and the latest check-ins. It used to be two pages,
+// Advisors and Advisor Hub, each counting on its own. Every count here
+// is of the same athletes: those still being recruited (Active or
+// Transferring, and not committed), the rule the check-in reminders use,
+// and the lede says so. Advisor Hub's address lands here.
+
+interface AthleteRow {
+  id: string;
+  name: string;
+  status: string;
+  detail: unknown;
+  draft_team: string | null;
+  draft_round: number | null;
+  draft_year: number | null;
+  advisor_id: string | null;
+}
+
+interface CheckinRow {
+  id: string;
+  athlete_id: string;
+  kind: string;
+  occurred_on: string | null;
+  advisor_id: string | null;
+  photo_path?: string | null;
+}
+
+interface CommittedRow {
+  id: string;
+  athlete_id: string;
+  status: string;
+  schools: { name: string } | { name: string }[] | null;
+}
+
+const RECENT = 10;
+
 export default async function AdvisorsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const org = await getOrgBySlug(slug);
@@ -22,48 +55,99 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
   const me = await requireRole(org.id, STAFF_ROLES);
 
   const supabase = await createClient();
-  const [staff, counts] = await Promise.all([loadStaff(supabase, org.id), loadAdvisorCounts(supabase, org.id)]);
+  const [staff, counts, { data: athleteRows }, { data: checkinRows }, { data: committedRows }] = await Promise.all([
+    loadStaff(supabase, org.id),
+    loadAdvisorCounts(supabase, org.id),
+    supabase.from("athletes").select("id, name, status, detail, draft_team, draft_round, draft_year, advisor_id").eq("org_id", org.id).is("deleted_at", null).order("name"),
+    supabase.from("athlete_checkins").select("id, athlete_id, kind, occurred_on, advisor_id, photo_path").eq("org_id", org.id).order("occurred_on", { ascending: false }),
+    supabase.from("recruiting_targets").select("id, athlete_id, status, schools(name)").eq("org_id", org.id).eq("status", "Committed"),
+  ]);
 
-  const athletes = (n: number) => `${n} ${n === 1 ? "athlete" : "athletes"}`;
-  // Only athletes still being recruited are counted (placed ones, like
-  // Committed or Enrolled, need no advisor), so the sentence says so and
-  // the row opens exactly those athletes (Alfred's audit, 2026-10-10: the
-  // bare "11 have no advisor" read as wrong next to 34 on the roster).
-  const unassigned =
-    counts.unassigned === 0
-      ? "Every athlete still being recruited has an advisor."
-      : `${athletes(counts.unassigned)} still being recruited ${counts.unassigned === 1 ? "has" : "have"} no advisor yet`;
+  const athletes = (athleteRows ?? []) as AthleteRow[];
+  const checkins = (checkinRows ?? []) as CheckinRow[];
+  const names = new Map(staff.map((s) => [s.id, s.name]));
+  const athleteNames = new Map(athletes.map((a) => [a.id, a.name]));
+  const committedByAthlete = new Map<string, PlacementTarget[]>();
+  for (const t of (committedRows ?? []) as CommittedRow[]) {
+    const school = Array.isArray(t.schools) ? t.schools[0] : t.schools;
+    committedByAthlete.set(t.athlete_id, [...(committedByAthlete.get(t.athlete_id) ?? []), { id: t.id, status: t.status, schoolName: school?.name ?? null }]);
+  }
+  const latest = latestByAthlete(checkins);
+  const today = new Date();
+  const recruiting = athletes
+    .filter((a) => isScoredStatus(effectiveStatus(placementAthlete(a), committedByAthlete.get(a.id) ?? [])))
+    .map((a) => {
+      const lastOn = latest.get(a.id) ?? null;
+      return { ...a, lastOn, days: daysSinceCheckin(lastOn, today), due: checkinDue(lastOn, today) };
+    });
+  const due = sortByNeed(recruiting.filter((a) => a.due));
+  const advisorOf = (id: string | null) => (id && names.get(id)) || null;
+
+  const athletesWord = (n: number) => `${n} ${n === 1 ? "athlete" : "athletes"}`;
+  const lede = `${athletesWord(recruiting.length)} still being recruited · ${
+    counts.unassigned === 0 ? "every one has an advisor" : `${counts.unassigned} ${counts.unassigned === 1 ? "has" : "have"} no advisor yet`
+  }`;
 
   // The same split as Members: someone who has never signed in is
   // invited, not yet one of the Admins, so the two screens count alike.
-  // The caller is always in, they are reading this.
   const active = staff.filter((p) => p.signedIn || p.id === me.id);
   const invited = staff.filter((p) => !(p.signedIn || p.id === me.id));
-  // Two sign-ins can carry the same name (one person with a personal and
-  // a work address, audit issue #1). Each is a real account, so neither
-  // is hidden; the email tells them apart.
   const sameName = new Set(staff.filter((p, i) => staff.findIndex((q) => q.name === p.name) !== i).map((p) => p.name));
   const row = (p: (typeof staff)[number]) => (
-    <Row key={p.id} href={`/org/${slug}/members/${p.id}`} leading={<Avatar name={p.name} photo={photoUrl(slug, p.id, p.photoPath)} />} title={p.name} meta={`${personLabel(p)} · ${athletes(counts.byAdvisor.get(p.id) ?? 0)}${sameName.has(p.name) && p.email ? ` · ${p.email}` : ""}`} trailing={<Chevron />} wrap />
+    <Row key={p.id} href={`/org/${slug}/members/${p.id}`} leading={<Avatar name={p.name} photo={photoUrl(slug, p.id, p.photoPath)} />} title={p.name} meta={`${personLabel(p)} · ${athletesWord(counts.byAdvisor.get(p.id) ?? 0)}${sameName.has(p.name) && p.email ? ` · ${p.email}` : ""}`} trailing={<Chevron />} wrap />
   );
 
   return (
-    <Screen title="Advisors" back={{ href: `/org/${slug}/more`, label: "More" }} lede={unassigned} action={me.role === "owner" && managesAccess(org.masterUserId, me.id) ? <AddButton href={`/org/${slug}/members/new?role=owner`} label="Add" /> : undefined}>
-      <Row href={`/org/${slug}/advisor-hub`} kind="people" role="people" title="Advisor Hub" trailing={<Chevron />} wrap />
+    <Screen title="Advisors" back={{ href: `/org/${slug}/more`, label: "More" }} lede={lede} action={me.role === "owner" && managesAccess(org.masterUserId, me.id) ? <AddButton href={`/org/${slug}/members/new?role=owner`} label="Add" /> : undefined}>
       {counts.unassigned > 0 && (
-        <Row href={`/org/${slug}/roster?advisor=none`} kind="athlete" role="time" title="No Advisor Yet" meta={`${athletes(counts.unassigned)} still being recruited`} trailing={<Chevron />} wrap />
+        <Row href={`/org/${slug}/roster?advisor=none`} kind="athlete" role="time" title="No Advisor Yet" meta={`${athletesWord(counts.unassigned)} still being recruited`} trailing={<Chevron />} wrap />
       )}
+      <Row href={`/org/${slug}/mine`} kind="athlete" role="people" title="My Athletes" trailing={<Chevron />} wrap />
       <Section label="Admins" count={active.length} role="people" kind="people">
         {active.map(row)}
-        {active.length === 0 && (
-          <EmptyState kind="people" title="No Admins Yet" />
-        )}
+        {active.length === 0 && <EmptyState kind="people" title="No Admins Yet" />}
       </Section>
       {invited.length > 0 && (
         <Section label="Waiting to Sign In" count={invited.length} role="time" kind="clock">
           {invited.map(row)}
         </Section>
       )}
+
+      <Section label="Due for a Check-In" count={due.length} role="time" kind="clock">
+        {due.length === 0 ? (
+          <EmptyState kind="clock" role="time" title="Nobody Is Due" />
+        ) : (
+          due.map((a) => (
+            <Row
+              key={a.id}
+              href={`/org/${slug}/roster/${a.id}/checkins`}
+              leading={<Avatar name={a.name} />}
+              title={a.name}
+              meta={`${a.days === null ? "never checked in" : `no check-in in ${a.days} days`} · ${advisorOf(a.advisor_id) ?? "no advisor"}`}
+              trailing={<Chevron />}
+              wrap
+            />
+          ))
+        )}
+      </Section>
+
+      <Section label="Latest Check-Ins" count={checkins.length} role="time" kind="clock">
+        {checkins.length === 0 ? (
+          <EmptyState kind="clock" role="time" title="No Check-Ins Yet" />
+        ) : (
+          checkins.slice(0, RECENT).map((c) => (
+            <Row
+              key={c.id}
+              href={`/org/${slug}/roster/${c.athlete_id}/checkins/${c.id}`}
+              leading={<Avatar name={athleteNames.get(c.athlete_id) ?? "Athlete"} />}
+              title={athleteNames.get(c.athlete_id) ?? "An Athlete No Longer Listed"}
+              meta={`${CHECKIN_KIND_LABEL[c.kind as CheckinKind] ?? c.kind} · ${longDate(c.occurred_on)} · by ${checkinAuthorName(staff, c.advisor_id)}${c.photo_path ? " · photo" : ""}`}
+              trailing={<Chevron />}
+              wrap
+            />
+          ))
+        )}
+      </Section>
     </Screen>
   );
 }
