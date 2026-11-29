@@ -1,37 +1,36 @@
 # Current state
 
-Last updated: 2026-10-15. `main` is deployed to production on Vercel.
-Migrations through 0074 are applied (0074 is View As, applied 2026-10-15
-after a rollback dry-run on the production schema). Replaced wholesale
-when this changes meaningfully, never appended to.
+Last updated: 2026-11-29. `main` is deployed to production on Vercel
+(commit-app-nu.vercel.app). Migrations through 0082 are applied on
+production (0078 is the unmerged branch claude/stoic-hypatia-xhpoxf's
+files_follow_the_real_user; this branch's match region went in as 0079).
+Replaced wholesale when this changes meaningfully, never appended to.
 
-**2026-10-16, functional and visual audit fixes.** Undo and Discard of an Apply takes the Matched To link off (the document remembers who it was filed to before, `priorAthleteId` in `applied_changes`). Documents search reads the box's own value. Figures that are not money lose the dollar sign (`src/lib/docai/figures.ts`). A deleted document sends you to the library. Inactive athletes show the Schools Evaluated section with its empty state. Rows with machine file names read as titles (`src/lib/documents/displayName.ts`). An Admin can be added without an invite (More, Advisors, Add: "Add Without Inviting" is the default; the account is made with `auth.admin.createUser`, no password and no email, and the person's own sign-in later finds the same account, so nothing is re-entered). The Today greeting follows the person's clock. Pledges show payments applied and what remains. Complete is green.
-
-**2026-10-15, cleanup from the production audit.** Screens clear the tab bar by 16px more (`pb-bar` 85px). The first tab is Today for everyone. Extraction text is shown in plain words: a sentence about a null, a field or a column is left out (`src/lib/docai/plainLanguage.ts`), and the prompt says so. Database Updates lists names without numbers. Doc AI Spending and its budget are the Master Account's (any Admin when none is named). "Saving re-scores every match."
-
-**2026-10-15, View As is live.** An Admin can see the app as an Admin, a
-Viewer or an Athlete, read only, for 30 minutes (More, then View As).
-Every server action refuses while viewing (`requireNotViewing`, enforced
-by `viewAsLaws`), and the database gates every write policy (101 on
-production), the nine access helpers and the five read policies on the
-effective identity. `scripts/down/0074_view_as_down.sql` reverses all of
-it; `scripts/run_rls_test.sh` runs the down, compares policies and
-function bodies to a snapshot taken before, and applies the migration
-again.
-
-**2026-10-13, finish order.** Board seats link to donor records by exact
-name behind a confirm (five of six linked on production; Dave Fisher has
-no donor record) and every give/get screen can step back a year, since
-all Bridge gifts on file are 2024 and 2025. A five-way audit's ~50
-defects are fixed with laws (recruiting windows and commitments, Today
-dates in the org's day, document undo and re-reads, Word and Excel text,
-grants and pledges, the auth callback redirect, authority side effects,
-Title Case everywhere). An Athlete login reads targets, visits and
-documents through functions that leave out staff columns (0063); Viewer
-and Athlete logins set their own name and password; the Viewer's giving
-summary follows the Fundraising module (0064). Open:
-non-admin test accounts on production (waiting on Dave), Doc AI pieces 5
-to 9 (see ROADMAP), the real bylaws (Alfred is locating them).
+**2026-11-28 to 29, Dave's finish order (B1 to B11), all merged.** Each
+step's decisions are in docs/DECISIONS.md and each has a law file
+(`src/laws/b1MatchingLaws.test.ts` to `b11ImportLaws.test.ts`).
+- B1 matching: the overall follows the active preset with its formula
+  shown; bands Safety 75, Target 55, Reach 40 in `src/lib/fit/contract.ts`;
+  national with a per-athlete region; one Standard 4.0 Scale.
+- B2 schools: Dave's five names merged or renamed (635 schools), one
+  spelling per conference, filters offer what is on file.
+- B3 documents: one state per document, duplicates refused, Ready is
+  the Master Account's or the athlete's advisor's tap.
+- B4 money: committed $41,500 from pledges on Board and Fundraising; 10
+  gifts linked to pledges; 2026 budget $32,750.
+- B5 admin: Board renamed Targets, Advisor Hub merged into Advisors,
+  More split into Navigate and Settings, Approved Courses.
+- B6 athlete side: roster shows who has a login; View As names people.
+- B7 honest waits: loading words, Working on buttons, upload seconds,
+  a 60 second AI timeout.
+- B8 Doc AI verdicts: read and used, read fine with nothing to use, or
+  could not be read; the reader's own confidence or none.
+- B9 Doc AI spending: every call recorded, worked or failed (0082); the
+  header is the sum of the list; an AI Health block.
+- B10 counts: `src/lib/counts/attention.ts` defines every
+  needs-attention count once, with a register of who reads it.
+- B11 import: Import List on an athlete loads an Assignment 3 college
+  list onto the board, row by row.
 
 **One-line summary.** Three access levels, each with their own app on
 the same database: an Admin runs recruiting, fundraising, governance and
