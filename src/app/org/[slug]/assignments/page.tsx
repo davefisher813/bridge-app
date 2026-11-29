@@ -12,7 +12,7 @@ import {
   bulkDeleteAssignments,
   bulkReassignAssignments,
 } from "@/lib/actions/assignmentsBulk";
-import { BulkAction, BulkSelect, EmptyState, Field, Inline, Label, Screen, Section, SelectField, TextLink } from "@/components/kit";
+import { BulkAction, BulkSelect, EmptyState, Field, Label, Screen, Section, SelectField, TextLink } from "@/components/kit";
 import { displayName } from "@/lib/copy/personName";
 
 export const dynamic = "force-dynamic";
@@ -120,11 +120,11 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
         <EmptyState kind="checklist" role="contact" title={q ? "Nothing Matches" : "Nothing Open"} />
       )}
       {searched.length > 0 && (
-        <Inline>
+        <div className="flex flex-wrap items-center gap-3">
           <Label>Group By</Label>
           {byAthlete ? <TextLink href={`/org/${slug}/assignments${q ? `?q=${encodeURIComponent(q)}` : ""}`}>Status</TextLink> : <Label tone="ink">Status</Label>}
           {byAthlete ? <Label tone="ink">Athlete</Label> : <TextLink href={`/org/${slug}/assignments?by=athlete${q ? `&q=${encodeURIComponent(q)}` : ""}`}>Athlete</TextLink>}
-        </Inline>
+        </div>
       )}
       <BulkSelect ids={searched.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">
         {byAthlete &&

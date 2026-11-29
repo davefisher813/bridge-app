@@ -60,11 +60,11 @@ export default async function OrgActivityPage({ params, searchParams }: { params
       <SearchField initial={q} placeholder="A name or something that was done" />
       {/* Filter by what the entry touched (B5, audit Finding 34). */}
       {kinds.length > 1 && (
-        <Inline>
+        <div className="flex flex-wrap items-center gap-3">
           <Label>Show</Label>
           {kind ? <TextLink href={kindHref(null)}>All</TextLink> : <Label tone="ink">All</Label>}
           {kinds.map((k) => (k === kind ? <Label key={k} tone="ink">{ACTIVITY_KIND_LABEL[k]}</Label> : <TextLink key={k} href={kindHref(k)}>{ACTIVITY_KIND_LABEL[k]}</TextLink>))}
-        </Inline>
+        </div>
       )}
       <Section label="Activity" count={total} role="accent" kind="clock">
         {rows.length === 0 ? (
