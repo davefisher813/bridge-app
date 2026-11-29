@@ -385,15 +385,16 @@ describe("LAW: deleting a family upload takes its file out of the family folder,
 // put " · no match" back on a reference row; failed, reverted.
 describe("LAW: the document screens' titles are Title Case, and a reference reading never says no match", () => {
   it("the headline, section labels, confidence row and field rows", async () => {
-    addDoc("doc-nomatch", { category: "transcript", extracted: { gpa: 3.4, gradYear: 2027, courseLoad: "Honors" }, provenance: { confidence: 0.5 } });
+    addDoc("doc-nomatch", { category: "transcript", extracted: { gpa: 3.4, gradYear: 2027, courseLoad: "Honors" }, provenance: { confidence: 0.5, modelConfidence: 0.5 } });
     const html = await page("doc-nomatch");
     expect(html).toMatch(/Not Sure Who This Is/);
     expect(html).toMatch(/Grad Year/);
     expect(html).toMatch(/Course Load/);
-    expect(html).toMatch(/Why It Stopped/);
-    expect(html).toMatch(/Medium Confidence/);
-    // Words stay apart (live test D2): "came from you. That is not enough".
-    expect(html).toMatch(/and it came from [A-Za-z ]+\./);
+    // B8: what happened, in plain words, and the reader's own confidence.
+    expect(html).toMatch(/What Happened/);
+    expect(html).toMatch(/Read and Used|Read and used/);
+    expect(html).toMatch(/The Reader Was Fairly Sure/);
+    expect(html).toMatch(/It came from [A-Za-z ]+\./);
     expect(html).not.toMatch(/That is not enough/);
     const { titleCase } = await import("@/lib/copy/titleCase");
     const src = readFileSync("src/app/org/[slug]/documents/[id]/page.tsx", "utf8");

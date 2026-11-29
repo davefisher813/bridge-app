@@ -17,11 +17,17 @@ export const ROLE_WEIGHTS: Record<SourceRole, number> = {
   athlete: 0.75,
 };
 
-export function effectiveConfidence(modelConfidence: number | null | undefined, sourceRole: SourceRole, triageLegibility: number | null | undefined): number {
-  const m = modelConfidence == null ? 0.7 : modelConfidence;
+// The routing bar only: the model's own confidence weighed by who
+// uploaded the file and how legible the scan was, used to decide whether
+// a reading may be applied without a person. Never shown as the model's
+// confidence (B8, 2026-11-28), and never an assumed number: with no
+// confidence from the model there is nothing to weigh, so it is null and
+// the reading waits for a person.
+export function effectiveConfidence(modelConfidence: number | null | undefined, sourceRole: SourceRole, triageLegibility: number | null | undefined): number | null {
+  if (modelConfidence == null || !Number.isFinite(modelConfidence)) return null;
   const r = ROLE_WEIGHTS[sourceRole] ?? 0.8;
   const l = triageLegibility == null ? 1.0 : triageLegibility;
-  return Math.max(0, Math.min(1, m * r * l));
+  return Math.max(0, Math.min(1, modelConfidence * r * l));
 }
 
 export function classifyConfidence(c: number): ConfidenceTier {
@@ -39,7 +45,10 @@ export function buildProvenance(
   return {
     source: "ai",
     sourceRole,
-    confidence: effectiveConfidence(extractedConfidence, sourceRole, triageLegibility),
+    // The model's own confidence (B8). The routing weight is kept beside
+    // it, named as what it is.
+    confidence: extractedConfidence ?? null,
+    routingConfidence: effectiveConfidence(extractedConfidence, sourceRole, triageLegibility),
     modelConfidence: extractedConfidence ?? null,
     legibility: triageLegibility ?? null,
     ts: new Date().toISOString(),
@@ -68,8 +77,12 @@ export const NAME_MATCH_AUTO = 0.7; // below this, identity check fails even at 
 // confident match. Identity being a two-horse race is itself the signal.
 export const AMBIGUOUS_MATCH_GAP = 0.15;
 
-export function routeDecision(confidence: number, nameMatchScore: number | null, runnerUpScore?: number | null): RouteDecision {
-  if (confidence < CONFIDENCE_REVIEW_MIN) return "reject";
+// B8, 2026-11-28: no reading is rejected by arithmetic any more. Below
+// the review bar, or with no confidence at all, a person looks; only a
+// reading that could not be read at all ends as "Could not be read", and
+// that is the pipeline stopping, not a number.
+export function routeDecision(confidence: number | null, nameMatchScore: number | null, runnerUpScore?: number | null): RouteDecision {
+  if (confidence == null || confidence < CONFIDENCE_REVIEW_MIN) return "review";
   if (nameMatchScore != null && nameMatchScore < NAME_MATCH_AUTO) return "review";
   if (nameMatchScore != null && runnerUpScore != null && nameMatchScore - runnerUpScore < AMBIGUOUS_MATCH_GAP) return "review";
   if (confidence >= CONFIDENCE_AUTO_APPLY) return "auto_apply";

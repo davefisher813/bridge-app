@@ -524,7 +524,8 @@ describe("the shapes a model wraps its answer in", () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.route).toBe("reject");
+      // B8: never rejected by arithmetic; a person looks.
+      expect(result.route).toBe("review");
       expect(result.extracted.warnings).toContain("The page lists several students.");
     }
   });

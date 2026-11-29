@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { NO_CONFIDENCE_LINE, OUTCOME_LABEL, readingIsEmpty, shownConfidence } from "@/lib/docai/outcome";
 import { documentDisplayName } from "@/lib/documents/title";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
@@ -382,9 +383,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const matchedRemoved = !!doc.athlete_id && (!matchedRow || !!matchedRow.deleted_at);
   const matched = matchedRemoved ? REMOVED_ATHLETE : (matchedRow?.name ?? null);
   const fields = displayFields(doc.extracted).filter((f) => !(matchedRemoved && f.label === FIELD_LABEL.studentName));
-  const pct = doc.provenance?.confidence != null ? Math.round(doc.provenance.confidence * 100) : null;
+  // The confidence shown is the model's own (B8); role and legibility are
+  // shown as themselves in the line below, never blended in.
+  const ownConfidence = shownConfidence(doc.provenance);
+  const pct = ownConfidence != null ? Math.round(ownConfidence * 100) : null;
+  // The reading's outcome, in one of three plain phrases (B8).
+  const outcomeLabel = doc.status === "failed" ? OUTCOME_LABEL.unreadable : doc.extracted ? (readingIsEmpty(doc.extracted as Record<string, unknown>) ? OUTCOME_LABEL.read_empty : OUTCOME_LABEL.read_used) : null;
   const legibility = doc.triage?.legibilityScore != null ? Math.round(doc.triage.legibilityScore * 100) : null;
-  const modelPct = doc.provenance?.modelConfidence != null ? Math.round(doc.provenance.modelConfidence * 100) : null;
   const candidateIds = (doc.candidates ?? []).map((c) => c.athleteId);
   const { data: liveRows } = candidateIds.length ? await supabase.from("athletes").select("id").eq("org_id", org.id).in("id", candidateIds).is("deleted_at", null) : { data: [] };
   const live = new Set(((liveRows ?? []) as { id: string }[]).map((r) => r.id));
@@ -885,21 +890,30 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             </Section>
           )}
 
-          {pct !== null && (
-            <Section label={isApplied ? "How Sure" : "Why It Stopped"} role={isApplied ? "committed" : "offer"} kind="info">
+          {wasRead && (
+            <Section label={isApplied ? "How Sure" : "What Happened"} role={isApplied ? "committed" : "offer"} kind="info">
               <Stack gap={2}>
-                <Row
-                  title={pct >= 70 ? "High Confidence" : pct >= 40 ? "Medium Confidence" : "Low Confidence"}
-                  trailing={
-                    <Body weight="bold" numeric tone={confidenceRole(pct)}>
-                      {pct}%
-                    </Body>
-                  }
-                />
-                <Meter parts={[{ role: confidenceRole(pct), fraction: pct / 100 }]} />
+                {outcomeLabel && <Note title={outcomeLabel} />}
+                {pct !== null ? (
+                  <>
+                    <Row
+                      title={pct >= 70 ? "The Reader Was Sure" : pct >= 40 ? "The Reader Was Fairly Sure" : "The Reader Was Unsure"}
+                      trailing={
+                        <Body weight="bold" numeric tone={confidenceRole(pct)}>
+                          {pct}%
+                        </Body>
+                      }
+                    />
+                    <Meter parts={[{ role: confidenceRole(pct), fraction: pct / 100 }]} />
+                  </>
+                ) : (
+                  <Label>{NO_CONFIDENCE_LINE}</Label>
+                )}
                 <Label>
                   {[
-                    `${modelPct !== null ? `It was ${modelPct}% sure of what it read` : "Confidence was not reported"}${legibility !== null ? `, the scan was ${legibility}% legible` : ""}, and it came from ${SOURCE_LABEL[doc.source_role] ?? doc.source_role}.`,
+                    pct !== null ? `That is the reader's own confidence in what it read.` : null,
+                    legibility !== null ? `The scan was ${legibility}% legible.` : null,
+                    `It came from ${SOURCE_LABEL[doc.source_role] ?? doc.source_role}.`,
                     isApplied ? "Applied without asking." : null,
                   ].filter(Boolean).join(" ")}
                 </Label>

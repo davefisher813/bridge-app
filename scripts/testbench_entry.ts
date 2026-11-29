@@ -368,7 +368,7 @@ function runSuite(): Check[] {
   check("Doc AI routing", "source role changes the outcome, not just the number", () => {
     const mine = effectiveConfidence(0.95, "coordinator", 0.97);
     const theirs = effectiveConfidence(0.95, "parent", 0.97);
-    if (!(theirs < mine)) return `parent ${theirs} was not below coordinator ${mine}`;
+    if (mine == null || theirs == null || !(theirs < mine)) return `parent ${theirs} was not below coordinator ${mine}`;
     if (routeDecision(mine, 1) !== "auto_apply") return "a clean coordinator upload did not auto-apply";
     if (routeDecision(theirs, 1) !== "review") return "the same scan from a parent did not go to review";
     return null;

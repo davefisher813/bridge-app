@@ -1,4 +1,5 @@
 import { carryHidden, stackAssignments } from "@/lib/documents/assignmentStack";
+import { shownConfidence } from "@/lib/docai/outcome";
 import { documentTypeLabel, READER_TYPES } from "@/lib/documents/fileTypes";
 import { bulkApproveDocuments, bulkArchiveDocuments, bulkLinkDocumentsToAthlete, bulkRestoreDocuments, bulkSetDocumentType, bulkSuggestDocuments, undoBulkSuggest } from "@/lib/actions/documentsBulk";
 import { notFound } from "next/navigation";
@@ -185,7 +186,9 @@ function stackLabel(files: DocRow[]): string {
 
 function DocumentRow({ slug, doc, linkedNames, same = [], view = "all", stackQuery }: { slug: string; doc: DocRow; linkedNames: Map<string, string>; same?: DocRow[]; view?: string; stackQuery?: string }) {
   const athlete = athleteLabel(doc, linkedNames);
-  const pct = doc.provenance?.confidence != null ? Math.round(doc.provenance.confidence * 100) : null;
+  // The model's own confidence only (B8): no role weight or legibility.
+  const own = shownConfidence(doc.provenance as { modelConfidence?: number | null } | null);
+  const pct = own != null ? Math.round(own * 100) : null;
   const lifecycle = (isLifecycle(doc.lifecycle) ? doc.lifecycle : "needs_review") as Lifecycle;
   // The type a person picked or the reader settled on (fileTypes.ts). A
   // read document reads "Transcript · Name"; one typed but not read is

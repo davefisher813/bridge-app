@@ -437,7 +437,8 @@ export async function runExtractionPipeline(input: PipelineInput): Promise<Pipel
   const unquoted = unquotedIdentity(extracted);
   if (unquoted.length) {
     warnings.push(`Not quoted from the page, so treat with care: ${unquoted.map((f) => FIELD_LABEL[f] ?? f).join(", ")}.`);
-    if (typeof extracted.confidence === "number") extracted.confidence = Math.max(0, Math.round((extracted.confidence - 0.25) * 100) / 100);
+    // Held for a person; the model's own confidence is left as it gave it
+    // (B8: no number the model did not produce is shown as its own).
     holdForReview = true;
   }
 
@@ -478,7 +479,7 @@ export async function runExtractionPipeline(input: PipelineInput): Promise<Pipel
   const topScore = candidates[0]?.score ?? null;
   const runnerUpScore = candidates[1]?.score ?? null;
 
-  let route = routeDecision(provenance.confidence, topScore, runnerUpScore);
+  let route = routeDecision(provenance.routingConfidence ?? null, topScore, runnerUpScore);
 
   // Nobody on the roster resembles the name on the document. That is not
   // a high-confidence result, it is an athlete who has not been added
