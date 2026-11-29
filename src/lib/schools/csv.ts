@@ -130,12 +130,18 @@ export interface SchoolsCsvParseResult {
 // CSV tokenizer (RFC 4180 style: quoted fields, "" escapes, embedded commas
 // and newlines, CRLF or LF or CR line endings, optional UTF-8 BOM).
 
-interface CsvRecord {
+export interface CsvRecord {
   line: number;
   fields: string[];
 }
 
-function tokenize(text: string): CsvRecord[] {
+// Exported for the college-list import (B11), which reads the same files,
+// and a paste from Google Sheets, which arrives tab separated.
+export function tokenizeCsv(text: string, delimiter: "," | "\t" = ","): CsvRecord[] {
+  return tokenize(text, delimiter);
+}
+
+function tokenize(text: string, delimiter: "," | "\t" = ","): CsvRecord[] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const records: CsvRecord[] = [];
   let fields: string[] = [];
@@ -178,7 +184,7 @@ function tokenize(text: string): CsvRecord[] {
     if (ch === '"') {
       inQuotes = true;
       recordHasContent = true;
-    } else if (ch === ",") {
+    } else if (ch === delimiter) {
       fields.push(field);
       field = "";
       recordHasContent = true;
