@@ -1747,9 +1747,9 @@ describe("LAW: the activity log is the Admin's, five on the profile, searchable,
       expect(at, text).toBeGreaterThan(last);
       last = at;
     }
-    // Each entry names who did it and when.
-    expect(html).toMatch(/Fixture Parent<\/span> · /);
-    expect(html).toMatch(/Example Owner(<\/span>)? · /);
+    // Each entry names what it touched, who did it and when (B5).
+    expect(html).toMatch(/(Message|Check-In)<\/span> · by Fixture Parent · /);
+    expect(html).toMatch(/Athlete<\/span> · by Example Owner · /);
   });
 
   it("only an Admin opens the org screen and an athlete's log; a Viewer and an Athlete are refused", async () => {

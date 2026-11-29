@@ -1,4 +1,5 @@
 import { longDate } from "@/lib/copy/dates";
+import { ACTIVITY_KIND_LABEL } from "@/lib/data/activity";
 import type { ActivityAction, ActivityRow, ActivitySubjectType } from "@/lib/data/activity";
 import type { RowKind } from "@/components/RowGlyph";
 import type { Role } from "@/components/statusHue";
@@ -86,7 +87,8 @@ export function ActivityRows({
     <>
       {rows.map((r) => {
         const glyph = GLYPH[r.subjectType] ?? GLYPH.athlete;
-        const meta = [r.actorName ?? "Someone", whenLabel(r.createdAt, now)].filter(Boolean).join(" · ");
+        // What it touched and who did it, in plain words (B5).
+        const meta = [ACTIVITY_KIND_LABEL[r.subjectType] ?? "Record", r.actorName ? `by ${r.actorName}` : "by the system", whenLabel(r.createdAt, now)].filter(Boolean).join(" · ");
         const href = hrefFor(slug, r, liveAthletes, profileLinks);
         if (href) return <Row key={r.id} href={href} kind={glyph.kind} role={glyph.role} title={readableSummary(r.summary)} meta={meta} wrap />;
         return (
