@@ -241,7 +241,10 @@ export function buildFixture(): Dataset {
     // by athlete: a parent with two kids is a real case (Dave, 2026-09-21).
     // One model call logged this month, so the More screen has a number.
     docai_usage: [
-      { id: "du1", org_id: BRIDGE, document_id: IDS.document, request_id: "req_fixture_extract", model: "claude-opus-5", input_tokens: 1200, output_tokens: 300, cache_read_tokens: 0, cache_write_tokens: 0, cost_cents: 1.35, created_at: new Date().toISOString() },
+      { id: "du1", org_id: BRIDGE, document_id: IDS.document, request_id: "req_fixture_extract", model: "claude-opus-5", input_tokens: 1200, output_tokens: 300, cache_read_tokens: 0, cache_write_tokens: 0, cost_cents: 1.35, outcome: "worked", error: null, created_at: new Date().toISOString() },
+      // B9: a failed call, so the spending screen and its health state
+      // render the failure list and the last failure.
+      { id: "du2", org_id: BRIDGE, document_id: IDS.document, request_id: "req_fixture_failed", model: "claude-opus-5", input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, cost_cents: 0, outcome: "failed", error: "The model took too long to answer. Try again, or upload fewer pages at once.", created_at: new Date(Date.now() - 3_600_000).toISOString() },
     ],
     athlete_guardians: [
       { org_id: BRIDGE, athlete_id: IDS.athlete, user_id: FAMILY, relationship: "parent", created_at: "2026-09-03T12:00:00.000Z" },

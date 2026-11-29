@@ -23,6 +23,10 @@ export interface ModelUsage {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   costCents: number;
+  // B9, 2026-11-29: every attempt is reported, worked or failed. A failed
+  // one carries why, in the words the person sees.
+  outcome: "worked" | "failed";
+  error: string | null;
 }
 
 // List price per million tokens, Anthropic first-party rates as of
@@ -100,8 +104,9 @@ export function contentFor(opts: ModelCallOptions): Anthropic.ContentBlockParam[
 
 export interface AnthropicCallerOptions {
   client?: MessagesClient;
-  // Called once per completed call with what the API reported. The
-  // action that owns the document writes it to the ledger.
+  // Called once per attempt, when it ends, worked or failed (B9). The
+  // action that owns the document writes it to the ledger, so a dead key
+  // can never look like a quiet month again.
   onUsage?: (usage: ModelUsage) => Promise<void> | void;
 }
 
@@ -177,6 +182,24 @@ export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelC
     const content = contentFor(call);
     if (content.length === 1) throw new Error("None of the files can be read by the model.");
 
+    // Reports the attempt, then throws. A record that cannot be written
+    // never hides the reason the call failed.
+    const fail = async (reason: string | Error, usage?: Omit<ModelUsage, "outcome" | "error">): Promise<never> => {
+      const err = typeof reason === "string" ? new Error(reason) : reason;
+      const error = err.message;
+      const record: ModelUsage = {
+        ...(usage ?? { requestId: call.requestId, model: call.model, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costCents: 0 }),
+        outcome: "failed",
+        error,
+      };
+      try {
+        if (opts.onUsage) await opts.onUsage(record);
+      } catch (e) {
+        console.error(`[docai] A failed call could not be recorded: ${(e as Error).message}`);
+      }
+      throw err;
+    };
+
     let response: Anthropic.Message;
     try {
       response = await client.messages.create({
@@ -198,10 +221,12 @@ export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelC
     } catch (e) {
       // Runtime logs are kept for an hour, so the real answer goes there too.
       console.error(`[docai] Anthropic call failed (model ${call.model}): ${apiErrorDetail(e)}. Key: ${apiKeyShape(process.env.ANTHROPIC_API_KEY)}`);
-      throw new Error(explainApiError(e));
+      // The AI could not be reached, or said no before reading: recorded
+      // from the app's side at no cost, with the reason (B9).
+      return fail(explainApiError(e));
     }
 
-    const usage: ModelUsage = {
+    const usage: Omit<ModelUsage, "outcome" | "error"> = {
       requestId: call.requestId,
       model: response.model || call.model,
       inputTokens: response.usage.input_tokens,
@@ -213,18 +238,18 @@ export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelC
     // Priced on the model that was asked for: the ledger records what the
     // API says it served, but the rate is looked up by the alias first.
     usage.costCents = costCents(call.model, usage);
-    if (opts.onUsage) await opts.onUsage(usage);
 
-    if (response.stop_reason === "refusal") {
-      throw new ModelRefusedError(response.stop_details?.explanation ?? null);
-    }
+    // A billed answer that cannot be used is a failed call with its cost.
+    if (response.stop_reason === "refusal") return fail(new ModelRefusedError(response.stop_details?.explanation ?? null), usage);
     const text = response.content
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
       .map((b) => b.text)
       .join("\n")
       .trim();
-    if (!text) throw new Error(`The model returned no text (stop reason ${response.stop_reason ?? "unknown"}).`);
-    if (response.stop_reason === "max_tokens") throw new Error("The model's answer was cut off before it finished.");
+    if (!text) return fail(`The model returned no text (stop reason ${response.stop_reason ?? "unknown"}).`, usage);
+    if (response.stop_reason === "max_tokens") return fail("The model's answer was cut off before it finished.", usage);
+
+    if (opts.onUsage) await opts.onUsage({ ...usage, outcome: "worked", error: null });
     return text;
   };
 }

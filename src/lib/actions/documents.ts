@@ -88,7 +88,9 @@ async function applyGate(orgId: string, documentId: string | null): Promise<stri
   const readBy = ((data as { read_by?: string | null } | null)?.read_by ?? null) || null;
   let ledgerShowsRealRead = false;
   if (readBy === null && !stubbed) {
-    const { data: calls } = await supabase.from("docai_usage").select("id").eq("org_id", orgId).eq("document_id", documentId).limit(1);
+    // Only a call that worked is proof of a real read (B9: failures are
+    // in the ledger too now).
+    const { data: calls } = await supabase.from("docai_usage").select("id").eq("org_id", orgId).eq("document_id", documentId).eq("outcome", "worked").limit(1);
     ledgerShowsRealRead = ((calls ?? []) as unknown[]).length > 0;
   }
   return applyRefusal({ readBy, stubbed, ledgerShowsRealRead });
@@ -113,6 +115,9 @@ async function modelCallerFor(orgId: string, documentId: string, stub: { categor
         cache_read_tokens: u.cacheReadTokens,
         cache_write_tokens: u.cacheWriteTokens,
         cost_cents: u.costCents,
+        // B9: a failed call is recorded too, with why it failed.
+        outcome: u.outcome,
+        error: u.outcome === "failed" ? u.error : null,
       });
       // A call that cannot be recorded cannot be allowed to count as
       // read: the cap would never fill. The pipeline files the throw as

@@ -87,7 +87,7 @@ export default async function MorePage({ params, searchParams }: { params: Promi
             meta={
               stubbed
                 ? "No AI model is connected yet, so reading is simulated and free."
-                : `${dollars(spend.spentCents)} of ${dollars(spend.capCents)} this month · ${spend.calls} ${spend.calls === 1 ? "call" : "calls"}${spend.exhausted ? " · budget used up" : ""}`
+                : `${dollars(spend.listedCents)} of ${dollars(spend.capCents)} this month · ${spend.calls} ${spend.calls === 1 ? "call" : "calls"}${spend.failed ? ` · ${spend.failed} failed` : ""}${spend.exhausted ? " · budget used up" : ""}`
             }
             wrap
           />

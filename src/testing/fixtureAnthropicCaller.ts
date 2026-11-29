@@ -22,7 +22,7 @@ export function createAnthropicCaller(opts: { onUsage?: (u: unknown) => Promise<
   return async (call: ModelCallOptions) => {
     const first = call.records[0];
     const seedText = first ? `${first.originalName}:${first.originalSize}` : "fixture-model";
-    if (opts.onUsage) await opts.onUsage({ requestId: call.requestId, model: call.model, inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, costCents: 1.35 });
+    if (opts.onUsage) await opts.onUsage({ requestId: call.requestId, model: call.model, inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, costCents: 1.35, outcome: "worked", error: null });
     return createStubCaller({ category: "transcript", seedText })(call);
   };
 }
