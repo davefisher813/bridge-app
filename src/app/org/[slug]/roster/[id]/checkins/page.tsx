@@ -5,10 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { longDate } from "@/lib/copy/dates";
 import { loadStaff } from "@/lib/data/staff";
 import { CHECKIN_DUE_DAYS, CHECKIN_KIND_LABEL, checkinAuthorName, checkinDue, daysSinceCheckin, type CheckinKind } from "@/lib/checkins";
+import { isDueForCheckin } from "@/lib/counts/attention";
 import { logCheckin, removeCheckin } from "@/lib/actions/checkins";
 import { CheckinForm } from "@/components/CheckinForm";
 import { checkinPhotoUrl } from "@/lib/checkinPhoto";
-import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
 import { Card, ConfirmButton, EmptyState, Form, Label, Notice, Photo, Screen, Section, TextLink } from "@/components/kit";
 
 // One athlete's check-in log (migration 0039). Staff only, to read and
@@ -56,7 +57,7 @@ export default async function CheckinsPage({ params }: { params: Promise<{ slug:
   // screen never says an athlete is on them when Today would not show
   // them: an advisor still on the staff, and still being recruited.
   const committed = ((committedRows ?? []) as { id: string; status: string }[]).map((t): PlacementTarget => ({ id: t.id, status: t.status, schoolName: null }));
-  const onReminders = due && !!advisor && isScoredStatus(effectiveStatus(placementAthlete(athlete), committed));
+  const onReminders = !!advisor && isDueForCheckin(effectiveStatus(placementAthlete(athlete), committed), lastOn, today);
   const athleteHref = `/org/${slug}/roster/${id}`;
 
   return (

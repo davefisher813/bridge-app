@@ -10,8 +10,9 @@ import { createClient } from "@/lib/supabase/server";
 import { StatusPill } from "@/components/StatusPill";
 import { Body, Card, Chevron, Chip, EmptyState, Label, LinkButton, Row, Score, Screen, Section, Stack, StatusCounts, TextLink } from "@/components/kit";
 import { stageKind, statusRole } from "@/components/statusHue";
-import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
-import { checkinDue, daysSinceCheckin, latestByAthlete, sortByNeed } from "@/lib/checkins";
+import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { daysSinceCheckin, latestByAthlete, sortByNeed } from "@/lib/checkins";
+import { advisingCounts, advisingLine, isDueForCheckin } from "@/lib/counts/attention";
 import { loadStaff } from "@/lib/data/staff";
 import { ATHLETE_STATUSES } from "@/lib/validation/athlete";
 import { formatMoneyShort, summarize } from "@/lib/fundraising/rollup";
@@ -186,13 +187,16 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   const advised = ((athleteRows ?? []) as AthleteRow[]).filter((a) => a.advisor_id && staffById.has(a.advisor_id));
   const allCheckinReminders = sortByNeed(
     advised
-      .filter((a) => isScoredStatus(effectiveById.get(a.id) ?? a.status) && checkinDue(lastCheckin.get(a.id), today))
+      .filter((a) => isDueForCheckin(effectiveById.get(a.id) ?? a.status, lastCheckin.get(a.id), today))
       .map((a) => ({ athleteId: a.id, name: a.name, days: daysSinceCheckin(lastCheckin.get(a.id), today), advisorFirstName: staffById.get(a.advisor_id!)!.name.split(" ")[0] })),
   );
   const checkinReminders = allCheckinReminders.slice(0, 4);
   // The way into My Athletes, with the same due rule the screen uses.
+  // My Athletes' numbers from the one counts module (B10), the same the
+  // My Athletes screen and Advisors read.
   const mine = advised.filter((a) => a.advisor_id === user.id);
-  const mineDue = mine.filter((a) => isScoredStatus(effectiveById.get(a.id) ?? a.status) && checkinDue(lastCheckin.get(a.id), today)).length;
+  const mineDue = mine.filter((a) => isDueForCheckin(effectiveById.get(a.id) ?? a.status, lastCheckin.get(a.id), today)).length;
+  const myLoad = advisingCounts(mine.map((a) => ({ advisor_id: a.advisor_id, effective: effectiveById.get(a.id) ?? a.status })));
 
   // Assignments (Phase 4). Overdue is computed from the due date and the
   // status here, every load; nothing stored says so. A section shows only
@@ -285,7 +289,7 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
         kind="athlete"
         role="people"
         title="My Athletes"
-        meta={mine.length === 0 ? "Nobody assigned to you yet" : `${mine.length} ${mine.length === 1 ? "athlete" : "athletes"}, ${mineDue} due for a check-in`}
+        meta={mine.length === 0 ? "Nobody assigned to you yet" : `${advisingLine(myLoad.all.get(user.id) ?? 0, myLoad.recruiting.get(user.id) ?? 0)}, ${mineDue} due for a check-in`}
         trailing={<Chevron />}
       />
 

@@ -205,15 +205,17 @@ describe("LAW: Advisors lists every Admin with the athletes they advise, countin
   it("a placed or removed athlete leaves the count, and an assignment leaves the unassigned count", async () => {
     const athlete = (id: string) => data.athletes.find((a) => a.id === id) as { status: string; deleted_at: string | null; advisor_id?: string | null };
     athlete(IDS.athleteNoGpa).status = "Committed";
-    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 1 athlete</);
+    // B10: both counts, labeled: every athlete advised, and the ones still
+    // being recruited.
+    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 2 athletes, 1 still being recruited</);
 
     athlete(IDS.athlete).deleted_at = "2026-09-27T00:00:00.000Z";
-    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 0 athletes/);
+    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 1 athlete, 0 still being recruited/);
 
     athlete(IDS.athleteTransfer).advisor_id = OWNER_ID;
     const html = await advisors();
     expect(html).toMatch(/still being recruited · 1 has no advisor yet/);
-    expect(html).toMatch(/Head of Recruiting<\/span> · 1 athlete</);
+    expect(html).toMatch(/Head of Recruiting<\/span> · 2 athletes, 1 still being recruited</);
   });
 
   it("a leftover staff row opens it and reads the same list", async () => {

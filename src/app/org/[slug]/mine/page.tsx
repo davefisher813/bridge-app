@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { longDate } from "@/lib/copy/dates";
 import { StatusPill } from "@/components/StatusPill";
 import { Avatar, EmptyState, LinkButton, Row, Screen, Section, TextLink } from "@/components/kit";
-import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
-import { checkinDue, daysSinceCheckin, latestByAthlete, sortByNeed } from "@/lib/checkins";
+import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { daysSinceCheckin, latestByAthlete, sortByNeed } from "@/lib/checkins";
+import { advisingLine, isDueForCheckin, isRecruiting } from "@/lib/counts/attention";
 import { unreadByAthlete } from "@/lib/data/messages";
 import { countsFor, loadAssignmentCounts, todayIso } from "@/lib/data/assignments";
 
@@ -77,7 +78,8 @@ export default async function MyAthletesPage({ params }: { params: Promise<{ slu
         days: daysSinceCheckin(lastOn, today),
         // Due by the same rule as the reminders on Today: only an athlete
         // still being recruited. A placed or graduated one is never due.
-        due: isScoredStatus(effective) && checkinDue(lastOn, today),
+        due: isDueForCheckin(effective, lastOn, today),
+        recruiting: isRecruiting(effective),
         unread: unread.get(a.id) ?? 0,
         work: countsFor(assignmentCounts, a.id),
         effective,
@@ -85,12 +87,13 @@ export default async function MyAthletesPage({ params }: { params: Promise<{ slu
     }),
   );
   const dueCount = rows.filter((r) => r.due).length;
+  const recruitingCount = rows.filter((r) => r.recruiting).length;
 
   return (
     <Screen
       title="My Athletes"
       back={{ href: `/org/${slug}`, label: "Today" }}
-      lede={`${rows.length} ${rows.length === 1 ? "athlete" : "athletes"} · ${dueCount} due for a check-in`}
+      lede={`${advisingLine(rows.length, recruitingCount)} · ${dueCount} due for a check-in`}
     >
       <Section label="Yours" count={rows.length} role="people" kind="athlete" action={rows.length > 0 ? <TextLink href={`/org/${slug}/roster?advisor=me`}>On the Roster</TextLink> : undefined}>
         {rows.length === 0 ? (
@@ -104,7 +107,7 @@ export default async function MyAthletesPage({ params }: { params: Promise<{ slu
               href={`/org/${slug}/roster/${a.id}`}
               leading={<Avatar name={a.name} />}
               title={a.name}
-              meta={`${a.days === null ? "never checked in" : a.due ? `no check-in in ${a.days} days` : `last check-in ${longDate(a.lastOn)}`} · ${a.sport}${a.position ? ` · ${a.position}` : ""}${a.work.open > 0 ? ` · ${a.work.open} open ${a.work.open === 1 ? "assignment" : "assignments"}` : ""}${a.work.overdue > 0 ? ` · ${a.work.overdue} overdue` : ""}${a.work.toReview > 0 ? ` · ${a.work.toReview} to review` : ""}${a.unread > 0 ? ` · ${a.unread} new ${a.unread === 1 ? "message" : "messages"}` : ""}`}
+              meta={`${!a.recruiting ? (a.lastOn ? `last check-in ${longDate(a.lastOn)}, none owed` : "no check-in owed") : a.days === null ? "never checked in" : a.due ? `no check-in in ${a.days} days` : `last check-in ${longDate(a.lastOn)}`} · ${a.sport}${a.position ? ` · ${a.position}` : ""}${a.work.open > 0 ? ` · ${a.work.open} open ${a.work.open === 1 ? "assignment" : "assignments"}` : ""}${a.work.overdue > 0 ? ` · ${a.work.overdue} overdue` : ""}${a.work.toReview > 0 ? ` · ${a.work.toReview} to review` : ""}${a.unread > 0 ? ` · ${a.unread} new ${a.unread === 1 ? "message" : "messages"}` : ""}`}
               trailing={<StatusPill status={a.effective} />}
               wrap
             />

@@ -6,6 +6,7 @@
 // and nobody remembers to fix it by hand, and a wrong donor total that
 // nobody can explain is worse than a sum.
 
+import { supporterCounts, supportersLine } from "@/lib/counts/attention";
 import { displayName } from "@/lib/copy/personName";
 import { orgToday } from "@/lib/datetime/today";
 import { notFound } from "next/navigation";
@@ -76,7 +77,7 @@ export default async function DonorsPage({ params, searchParams }: { params: Pro
   return (
     <Screen
       title="Donors"
-      back={{ href: `/org/${slug}/fundraising`, label: "Fundraising" }} lede={`${donors.length} ${donors.length === 1 ? "supporter" : "supporters"} on file`}
+      back={{ href: `/org/${slug}/fundraising`, label: "Fundraising" }} lede={supportersLine(supporterCounts(donors.map((d) => d.id), gifts))}
       action={canEdit ? <AddButton href={`/org/${slug}/fundraising/donors/new`} label="Add" /> : undefined}
     >
       {(notice || error) && <Notice tone={error ? "danger" : "success"} title={error ?? notice} />}

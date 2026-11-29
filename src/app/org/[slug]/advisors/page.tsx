@@ -7,8 +7,9 @@ import { longDate } from "@/lib/copy/dates";
 import { loadAdvisorCounts, loadStaff } from "@/lib/data/staff";
 import { photoUrl } from "@/lib/people/photo";
 import { managesAccess } from "@/lib/org/master";
-import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
-import { CHECKIN_KIND_LABEL, checkinAuthorName, checkinDue, daysSinceCheckin, latestByAthlete, sortByNeed, type CheckinKind } from "@/lib/checkins";
+import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { CHECKIN_KIND_LABEL, checkinAuthorName, daysSinceCheckin, latestByAthlete, sortByNeed, type CheckinKind } from "@/lib/checkins";
+import { advisingLine, isDueForCheckin, isRecruiting, splitBySignIn } from "@/lib/counts/attention";
 import { AddButton, Avatar, Chevron, EmptyState, Row, Screen, Section } from "@/components/kit";
 
 // Advisors, one page for the whole advising job (B5, 2026-11-28, audit
@@ -75,10 +76,11 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
   const latest = latestByAthlete(checkins);
   const today = new Date();
   const recruiting = athletes
-    .filter((a) => isScoredStatus(effectiveStatus(placementAthlete(a), committedByAthlete.get(a.id) ?? [])))
+    .map((a) => ({ ...a, effective: effectiveStatus(placementAthlete(a), committedByAthlete.get(a.id) ?? []) }))
+    .filter((a) => isRecruiting(a.effective))
     .map((a) => {
       const lastOn = latest.get(a.id) ?? null;
-      return { ...a, lastOn, days: daysSinceCheckin(lastOn, today), due: checkinDue(lastOn, today) };
+      return { ...a, lastOn, days: daysSinceCheckin(lastOn, today), due: isDueForCheckin(a.effective, lastOn, today) };
     });
   const due = sortByNeed(recruiting.filter((a) => a.due));
   const advisorOf = (id: string | null) => (id && names.get(id)) || null;
@@ -90,11 +92,10 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
 
   // The same split as Members: someone who has never signed in is
   // invited, not yet one of the Admins, so the two screens count alike.
-  const active = staff.filter((p) => p.signedIn || p.id === me.id);
-  const invited = staff.filter((p) => !(p.signedIn || p.id === me.id));
+  const { active, invited } = splitBySignIn(staff, (p) => p.id === me.id, (p) => p.signedIn);
   const sameName = new Set(staff.filter((p, i) => staff.findIndex((q) => q.name === p.name) !== i).map((p) => p.name));
   const row = (p: (typeof staff)[number]) => (
-    <Row key={p.id} href={`/org/${slug}/members/${p.id}`} leading={<Avatar name={p.name} photo={photoUrl(slug, p.id, p.photoPath)} />} title={p.name} meta={`${personLabel(p)} · ${athletesWord(counts.byAdvisor.get(p.id) ?? 0)}${sameName.has(p.name) && p.email ? ` · ${p.email}` : ""}`} trailing={<Chevron />} wrap />
+    <Row key={p.id} href={`/org/${slug}/members/${p.id}`} leading={<Avatar name={p.name} photo={photoUrl(slug, p.id, p.photoPath)} />} title={p.name} meta={`${personLabel(p)} · ${advisingLine(counts.allByAdvisor.get(p.id) ?? 0, counts.byAdvisor.get(p.id) ?? 0)}${sameName.has(p.name) && p.email ? ` · ${p.email}` : ""}`} trailing={<Chevron />} wrap />
   );
 
   return (

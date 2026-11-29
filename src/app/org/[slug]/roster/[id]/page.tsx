@@ -30,7 +30,7 @@ import { loadAdvisorChoices } from "@/lib/org/advisors";
 import { setAdvisorFromAthleteForm } from "@/lib/actions/advisor";
 import { AdvisorSheet } from "@/components/AdvisorSheet";
 import { threadSummaryByAthlete } from "@/lib/data/messages";
-import { checkinDue } from "@/lib/checkins";
+import { isDueForCheckin } from "@/lib/counts/attention";
 import { personLabel } from "@/lib/org/roleLabels";
 import { GOAL_LABEL, type AthleteGoal } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
@@ -277,7 +277,8 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   });
   const thread = threads.get(id);
   const lastCheckinOn = ((lastCheckinRows ?? []) as { occurred_on: string | null }[])[0]?.occurred_on ?? null;
-  const checkinIsDue = checkinDue(lastCheckinOn, new Date());
+  // The one due rule (B10): a placed athlete is never due.
+  const checkinIsDue = isDueForCheckin(athlete.status, lastCheckinOn, new Date());
 
   // Assignments: what still needs doing (open or waiting on a review),
   // most urgent first, so overdue and due soon lead. Done and cancelled
@@ -389,7 +390,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
           kind="clock"
           role="time"
           title="Check-Ins"
-          meta={lastCheckinOn ? `last on ${longDate(lastCheckinOn)}${checkinIsDue && !placement && isScoredStatus(athlete.status) ? " · due for one" : ""}` : "None yet"}
+          meta={lastCheckinOn ? `last on ${longDate(lastCheckinOn)}${checkinIsDue && !placement ? " · due for one" : ""}` : "None yet"}
           trailing={<Chevron />}
         />
       </Section>

@@ -11,6 +11,7 @@
 //   - A pledge is never inside a total, only beside it.
 //   - An in-kind gift is support, never cash.
 
+import { supporterCounts, supportersLine } from "@/lib/counts/attention";
 import { orgToday } from "@/lib/datetime/today";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -55,7 +56,7 @@ export default async function FundraisingPage({
   const fiscalYear = Number(year) || currentYear;
 
   const supabase = await createClient();
-  const [{ data: giftRows }, { data: pledgeRows }, { data: budgetRows }, { data: campaignRows }] = await Promise.all([
+  const [{ data: giftRows }, { data: pledgeRows }, { data: budgetRows }, { data: campaignRows }, { data: donorIdRows }] = await Promise.all([
     supabase
       .from("gifts")
       .select("id, amount, received_on, category, method, donor_id, campaign_id, pledge_id")
@@ -63,6 +64,8 @@ export default async function FundraisingPage({
     supabase.from("pledges").select("id, amount, promised_on, due_on, status, donor_id, campaign_id").eq("org_id", org.id),
     supabase.from("fundraising_budget").select("fiscal_year, category, amount").eq("org_id", org.id),
     supabase.from("campaigns").select("id, name, kind, goal_amount, ends_on").eq("org_id", org.id).order("ends_on", { ascending: false }),
+    // The supporters on file, so this screen and Donors count them alike (B10).
+    supabase.from("donors").select("id").eq("org_id", org.id).is("deleted_at", null),
   ]);
   // The year's budget as one figure (B4, migration 0081). Before 0081 is on
   // the database the read fails quietly and the category budget stands.
@@ -119,7 +122,7 @@ export default async function FundraisingPage({
           <Stat value={formatMoneyShort(all.cashCents)} label="Raised, All Years" role="committed" kind="money" href={`/org/${slug}/fundraising/gifts`} />
           <Stat value={all.giftCount} label="Gifts, All Years" role="contact" kind="people" href={`/org/${slug}/fundraising/gifts`} />
         </StatRow>
-        <Label>{`${all.donorCount} ${all.donorCount === 1 ? "supporter" : "supporters"} · ${all.years.length} ${all.years.length === 1 ? "year" : "years"}${all.inKindCents > 0 ? ` · ${formatMoneyShort(all.inKindCents)} in kind` : ""}`}</Label>
+        <Label>{`${supportersLine(supporterCounts(((donorIdRows ?? []) as { id: string }[]).map((d) => d.id), gifts))} · ${all.years.length} ${all.years.length === 1 ? "year" : "years"}${all.inKindCents > 0 ? ` · ${formatMoneyShort(all.inKindCents)} in kind` : ""}`}</Label>
       </Stack>
 
       {all.promisedCents > 0 && (
