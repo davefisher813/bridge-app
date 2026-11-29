@@ -93,27 +93,30 @@ const asLeftoverStaff = () => {
   currentUser = MEMBER_ID;
 };
 
-describe("LAW: More is six sections in the plan's order, each row where the plan puts it", () => {
-  it("Bridge: People, Program, Reference, Matching, Foundation, Organization", async () => {
+// B5, 2026-11-28 (audit Finding 31): More is two groups, Navigate (the
+// pages you go to) and Settings (the things you set). Replaces the six
+// sections of Stage 5 Phase 3.
+describe("LAW: More is two groups, Navigate and Settings, each row where it belongs", () => {
+  it("Bridge: Navigate, then Settings", async () => {
     const html = await more();
-    expect(sectionLabels(html)).toEqual(["People", "Program", "Reference", "Matching", "Foundation", "Organization"]);
+    expect(sectionLabels(html)).toEqual(["Navigate", "Settings"]);
     const org = `/org/${ORG_WITH_MODULES}`;
-    expect(hrefs(sectionOf(html, "People"))).toEqual([`${org}/members`, `${org}/advisors`]);
-    expect(hrefs(sectionOf(html, "Program"))).toEqual([`${org}/assignments`, `${org}/documents`]);
-    expect(hrefs(sectionOf(html, "Reference"))).toEqual([`${org}/schools`, `${org}/grading-scales`, `${org}/approved-courses`, `${org}/transfer-windows`]);
-    expect(sectionOf(html, "Matching")).toMatch(/Recalculate All Matches/);
-    expect(hrefs(sectionOf(html, "Foundation"))).toEqual([`${org}/fundraising`, `${org}/board-governance`]);
-    const organization = sectionOf(html, "Organization");
-    expect(hrefs(organization)).toEqual([`${org}/settings`, `${org}/activity`, `${org}/view-as`, `${org}/doc-ai-spending`, "/orgs/new"]);
-    expect(organization).toMatch(/Organization Settings[\s\S]*Activity[\s\S]*View As[\s\S]*Doc AI Spending[\s\S]*Start Another Organization[\s\S]*Example Owner[\s\S]*Sign Out/);
-    // The old groupings are gone, not renamed alongside.
-    expect(html).not.toMatch(/>Work<|>Document Reading<|>This Month</);
+    expect(hrefs(sectionOf(html, "Navigate"))).toEqual([
+      `${org}/members`, `${org}/advisors`, `${org}/assignments`, `${org}/documents`,
+      `${org}/schools`, `${org}/grading-scales`, `${org}/approved-courses`, `${org}/transfer-windows`,
+      `${org}/fundraising`, `${org}/board-governance`, `${org}/activity`, `${org}/doc-ai-spending`,
+    ]);
+    const settings = sectionOf(html, "Settings");
+    expect(hrefs(settings)).toEqual([`${org}/settings`, `${org}/view-as`, "/orgs/new"]);
+    expect(settings).toMatch(/Organization Settings[\s\S]*View As[\s\S]*Recalculate All Matches[\s\S]*Start Another Organization[\s\S]*Example Owner[\s\S]*Sign Out/);
+    expect(html).toMatch(/>Approved Courses</);
+    expect(html).not.toMatch(/Approved Lists/);
   });
 
-  it("an org with neither module has no Foundation section and nothing from it", async () => {
+  it("an org with neither module has no Fundraising or Board row", async () => {
     const html = await more(ORG_WITHOUT_MODULES);
-    expect(sectionLabels(html)).toEqual(["People", "Program", "Reference", "Matching", "Organization"]);
-    expect(html).not.toMatch(/Foundation|Fundraising|>Board</);
+    expect(sectionLabels(html)).toEqual(["Navigate", "Settings"]);
+    expect(html).not.toMatch(/Fundraising|>Board</);
     expect(hrefs(html).filter((l) => /fundraising|board-governance/.test(l))).toEqual([]);
   });
 
@@ -142,7 +145,7 @@ describe("LAW: the owner-only rows stay the owner's; everything else is every Ad
     // Doc AI cost is the Master Account's, not every Admin's (Alfred, 2026-10-15).
     expect(hrefs(staff)).not.toContain(`${org}/doc-ai-spending`);
     // Every section still stands, Members or not.
-    expect(sectionLabels(staff)).toEqual(["People", "Program", "Reference", "Matching", "Foundation", "Organization"]);
+    expect(sectionLabels(staff)).toEqual(["Navigate", "Settings"]);
   });
 
   it("a Viewer and an Athlete login cannot open More or Advisors", async () => {

@@ -1649,7 +1649,7 @@ describe("LAW: Advisor leads the profile, only an Admin sees its controls, More 
   it("More renders its groups for an Admin in the plan's order, each with something in it, and drops Foundation without the modules", async () => {
     const bridge = await render("@/app/org/[slug]/more/page", { params: p({ slug: ORG_WITH_MODULES }) });
     const labels = sectionLabels(bridge);
-    expect(labels).toEqual(["People", "Program", "Reference", "Matching", "Foundation", "Organization"]);
+    expect(labels).toEqual(["Navigate", "Settings"]);
     // No group is an empty heading: each holds a row or a form.
     for (let i = 0; i < labels.length; i++) {
       const start = bridge.indexOf(`>${labels[i]}<`);
@@ -1658,7 +1658,7 @@ describe("LAW: Advisor leads the profile, only an Admin sees its controls, More 
     }
     expect(hrefs(bridge)).toContain(`/org/${ORG_WITH_MODULES}/advisors`);
     const elite = await render("@/app/org/[slug]/more/page", { params: p({ slug: ORG_WITHOUT_MODULES }) });
-    expect(sectionLabels(elite)).toEqual(["People", "Program", "Reference", "Matching", "Organization"]);
+    expect(sectionLabels(elite)).toEqual(["Navigate", "Settings"]);
     expect(elite).not.toMatch(/Fundraising|>Board</);
   });
 

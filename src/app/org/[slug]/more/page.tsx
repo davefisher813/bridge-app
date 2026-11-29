@@ -60,63 +60,22 @@ export default async function MorePage({ params, searchParams }: { params: Promi
           Assignments joined Program with Stage 5 Phase 4; View As joined
           Organization with Phase 5. A row before its page fails the links
           check. */}
-      <Section label="People" role="people" kind="people">
+      {/* B5, 2026-11-28 (audit Finding 31): More is two groups, the pages
+          you go to and the things you set. Nothing else moved: every row
+          below is the one that was here, in the group it belongs to. */}
+      <Section label="Navigate" role="place" kind="target">
         {user.role === "owner" && <Row href={`/org/${slug}/members`} kind="people" role="people" title="Members" wrap />}
         {canEdit && <Row href={`/org/${slug}/advisors`} kind="athlete" role="contact" title="Advisors" wrap />}
-      </Section>
-
-      <Section label="Program" role="contact" kind="checklist">
         {canEdit && <Row href={`/org/${slug}/assignments`} kind="checklist" role="contact" title="Assignments" wrap />}
         {canEdit && <Row href={`/org/${slug}/documents`} kind="document" role="place" title="Documents" wrap />}
-      </Section>
-
-      <Divider />
-
-      <Section label="Reference" role="place" kind="school">
         <Row href={`/org/${slug}/schools`} kind="school" role="place" title="Schools" wrap />
         <Row href={`/org/${slug}/grading-scales`} kind="scale" role="contact" title="Grading Scales" wrap />
-        <Row href={`/org/${slug}/approved-courses`} kind="checklist" role="visit" title="Approved Lists" wrap />
+        <Row href={`/org/${slug}/approved-courses`} kind="checklist" role="visit" title="Approved Courses" wrap />
         <Row href={`/org/${slug}/transfer-windows`} kind="clock" role="time" title="Transfer Windows" wrap />
-      </Section>
-
-      {/* docs/MATCHING_CONTRACT.md section 3: the blend is a per-org
-          preset, set by an owner. Recalculate All rescores everything in
-          the org, which is how rows written before the store existed get
-          a score. */}
-      <Section label="Matching" role="place" kind="target">
-        {user.role === "owner" ? (
-          <Stack gap={4}>
-            <PresetForm action={setScoringPreset.bind(null, slug)} current={preset} />
-            <Form action={recalculateAllMatches.bind(null, slug)}>
-              <Stack gap={2}>
-                <ConfirmButton title="Recalculate Every Match?" body="Every athlete is rescored against every school with the numbers on file now. Nothing else changes." confirmLabel="Recalculate">
-                  Recalculate All Matches
-                </ConfirmButton>
-              </Stack>
-            </Form>
-          </Stack>
-        ) : (
-          <Row kind="target" role="place" title="Scoring Preset" meta={`${presetLabel} · set by an Admin`} wrap />
-        )}
-      </Section>
-
-      <Divider />
-
-      {(org.modules.donor_fundraising || org.modules.board_governance) && (
-        <Section label="Foundation" role="committed" kind="money">
-          {org.modules.donor_fundraising && <Row href={`/org/${slug}/fundraising`} kind="money" role="committed" title="Fundraising" wrap />}
-          {org.modules.board_governance && <Row href={`/org/${slug}/board-governance`} kind="governance" role="people" title="Board" wrap />}
-        </Section>
-      )}
-
-      <Section label="Organization" role="people" kind="people">
-        {user.role === "owner" && <Row href={`/org/${slug}/settings`} kind="settings" role="people" title="Organization Settings" wrap />}
-        {/* Who did what, org-wide (migration 0044). Admins only: the
-            log is read by nobody else. */}
+        {org.modules.donor_fundraising && <Row href={`/org/${slug}/fundraising`} kind="money" role="committed" title="Fundraising" wrap />}
+        {org.modules.board_governance && <Row href={`/org/${slug}/board-governance`} kind="governance" role="people" title="Board" wrap />}
+        {/* Who did what, org-wide (migration 0044). Admins only. */}
         {canEdit && <Row href={`/org/${slug}/activity`} kind="clock" role="time" title="Activity" wrap />}
-        {/* See what one person sees, read only for 30 minutes (Stage 5
-            Phase 5). Admins only, and only an owner can start one. */}
-        {user.role === "owner" && <Row href={`/org/${slug}/view-as`} kind="athlete" role="contact" title="View As" wrap />}
         {/* What reading documents has cost this month, against the cap.
             The Master Account sees the number and sets the cap. */}
         {seesSpend && (
@@ -132,6 +91,31 @@ export default async function MorePage({ params, searchParams }: { params: Promi
             }
             wrap
           />
+        )}
+      </Section>
+
+      <Divider />
+
+      <Section label="Settings" role="people" kind="settings">
+        {user.role === "owner" && <Row href={`/org/${slug}/settings`} kind="settings" role="people" title="Organization Settings" wrap />}
+        {/* See what one person sees, read only for 30 minutes. Only an
+            owner can start one. */}
+        {user.role === "owner" && <Row href={`/org/${slug}/view-as`} kind="athlete" role="contact" title="View As" wrap />}
+        {/* docs/MATCHING_CONTRACT.md section 3: the blend is a per-org
+            preset, set by an owner. Recalculate All rescores everything. */}
+        {user.role === "owner" ? (
+          <Stack gap={4}>
+            <PresetForm action={setScoringPreset.bind(null, slug)} current={preset} />
+            <Form action={recalculateAllMatches.bind(null, slug)}>
+              <Stack gap={2}>
+                <ConfirmButton title="Recalculate Every Match?" body="Every athlete is rescored against every school with the numbers on file now. Nothing else changes." confirmLabel="Recalculate">
+                  Recalculate All Matches
+                </ConfirmButton>
+              </Stack>
+            </Form>
+          </Stack>
+        ) : (
+          <Row kind="target" role="place" title="Scoring Preset" meta={`${presetLabel} · set by an Admin`} wrap />
         )}
         {seesSpend && (user.role === "owner" ? <DocaiBudgetForm action={setDocaiBudget.bind(null, slug)} currentCents={org.docaiBudgetCents} /> : <Label>{`Budget ${dollars(org.docaiBudgetCents)} a month · set by an Admin`}</Label>)}
         {canStartOrg && <Row href="/orgs/new" kind="org" role="place" title="Start Another Organization" wrap />}
