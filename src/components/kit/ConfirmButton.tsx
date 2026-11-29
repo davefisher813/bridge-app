@@ -14,6 +14,7 @@
 // and nothing about the action itself changes.
 
 import { useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { Button } from "./index";
 
 export function ConfirmButton({
@@ -54,15 +55,29 @@ export function ConfirmButton({
                 {body && <div className="text-body text-muted">{body}</div>}
               </div>
               <div className="flex flex-col gap-3">
-                <Button variant={tone === "change" ? "primary" : "destructive"}>{confirmLabel}</Button>
-                <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-                  Keep
-                </Button>
+                <ConfirmSubmit tone={tone} confirmLabel={confirmLabel} onKeep={() => setOpen(false)} />
               </div>
             </div>
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+// The sheet's two buttons. Once confirmed, the action says it is working
+// and both buttons wait, so a delete never looks stalled (B7, 2026-11-28,
+// audit Finding 39: the sheet sat unchanged until the server answered).
+function ConfirmSubmit({ tone, confirmLabel, onKeep }: { tone: "destructive" | "change"; confirmLabel: ReactNode; onKeep: () => void }) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      <Button variant={tone === "change" ? "primary" : "destructive"} disabled={pending}>
+        {pending ? "Working…" : confirmLabel}
+      </Button>
+      <Button type="button" variant="secondary" onClick={onKeep} disabled={pending}>
+        Keep
+      </Button>
     </>
   );
 }
