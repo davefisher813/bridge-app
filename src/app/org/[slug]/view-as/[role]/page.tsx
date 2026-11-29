@@ -88,12 +88,17 @@ export default async function ViewAsPeoplePage({
       <Section label="People" count={rows.length} role="people" kind="people">
         {rows.map((r) => {
           const athletes = athletesOf.get(r.id) ?? [];
-          const meta = [r.title, role === "athlete" ? (athletes.length > 0 ? `Sees ${athletes.join(", ")}` : "No athlete linked") : null, r.signedIn ? null : "Invited"].filter(Boolean).join(" · ");
+          // An Athlete login is named for the athlete it is (B6, audit
+          // Finding 30: View As read as roles, not people); the login's own
+          // name or address goes below.
+          const asAthlete = role === "athlete" && athletes.length > 0;
+          const meta = [r.title, role === "athlete" ? (asAthlete ? `Login: ${r.name}` : "No athlete linked") : null, r.signedIn ? null : "Invited"].filter(Boolean).join(" · ");
+          const title = asAthlete ? athletes.join(", ") : r.name;
           return (
             <Row
               key={r.id}
-              leading={<Avatar name={r.name} />}
-              title={r.name}
+              leading={<Avatar name={title} />}
+              title={title}
               meta={meta || undefined}
               wrap
               trailingAction={
