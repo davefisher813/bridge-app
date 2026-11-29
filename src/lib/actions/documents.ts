@@ -1,5 +1,6 @@
 "use server";
 
+import { decideOutcome } from "@/lib/docai/outcome";
 import { documentDisplayName } from "@/lib/documents/title";
 import { FILE_TYPE_LABEL, isFileType, isReaderType, READER_TYPES, readerTypeOf, type FileTypeId } from "@/lib/documents/fileTypes";
 import { loadSuggestionRoster, suggestionFor } from "@/lib/data/documentSuggestions";
@@ -846,7 +847,8 @@ async function readAndFile(
         detected_type: detectedType ?? result.triage?.detectedType ?? null,
         page_count: result.triage?.pagesDetected ?? null,
         failure_stage: result.stage,
-        failure_reason: result.error,
+        // "Could not be read", with the reason the error gave (B8).
+        failure_reason: decideOutcome({ ok: false, error: result.error }).reason,
         triage: result.triage ?? null,
         updated_at: new Date().toISOString(),
       })
@@ -857,13 +859,15 @@ async function readAndFile(
     return { ok: true, documentId };
   }
 
+  // The one place the outcome is decided (src/lib/docai/outcome.ts).
+  const outcome = decideOutcome({ ok: true, extracted: result.extracted as Record<string, unknown> });
   const topCandidate = result.candidates[0] ?? null;
   // auto_apply is the pipeline's call, but it still needs somebody to
   // apply it TO. A confident extraction that matched nobody is a review,
   // not an application. And a reading the gate refuses (the stand-in's,
   // or anything while no key is set) is never applied on its own: it
   // waits in review, where the screen says why it can not be applied.
-  const wantsAutoApply = result.route === "auto_apply" && topCandidate != null;
+  const wantsAutoApply = result.route === "auto_apply" && topCandidate != null && outcome.outcome === "read_used";
   const canAutoApply = wantsAutoApply && (await applyGate(org.id, documentId)) === null;
 
   // Written only while the row is still being read: a reading that runs
@@ -872,22 +876,24 @@ async function readAndFile(
   const { data: settled } = await supabase
     .from("documents")
     .update({
-      status: canAutoApply ? "applied" : result.route === "reject" ? "failed" : "pending",
+      // A finished reading is never "failed" (B8): it was read and used,
+      // or read fine with nothing in it to use. Only a reading that could
+      // not be read at all is failed, on the path above.
+      status: canAutoApply ? "applied" : "pending",
       category: categoryId,
       detected_type: detectedType ?? result.triage?.detectedType ?? null,
       page_count: result.triage?.pagesDetected ?? null,
       route: result.route,
       extracted: result.extracted,
-      provenance: result.provenance,
+      provenance: { ...result.provenance, outcome: outcome.outcome },
       triage: result.triage ?? null,
       candidates: result.candidates.map((c) => ({ athleteId: c.athlete.id, name: c.athlete.name, score: c.score, reasons: c.reasons })),
       athlete_id: canAutoApply ? topCandidate!.athlete.id : null,
       applied_at: canAutoApply ? new Date().toISOString() : null,
-      failure_reason:
-        result.route === "reject"
-          ? `Confidence was too low to use this without checking it.${Array.isArray(result.extracted.warnings) && result.extracted.warnings.length ? ` ${(result.extracted.warnings as string[]).join(" ")}` : ""}`
-          : null,
-      failure_stage: result.route === "reject" ? "rejected" : null,
+      // What happened, in the outcome's own words (B8), never the old
+      // "confidence was too low" verdict.
+      failure_reason: outcome.outcome === "read_empty" ? outcome.reason : null,
+      failure_stage: null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", documentId)

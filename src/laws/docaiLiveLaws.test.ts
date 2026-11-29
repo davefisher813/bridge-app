@@ -120,7 +120,8 @@ describe("LAW: a reading is held to the page, and a re-read that contradicts the
     if (r.ok) {
       expect(r.route).not.toBe("auto_apply");
       expect((r.extracted.warnings as string[]).join(" ")).toMatch(/Not quoted from the page.*school/);
-      expect(r.extracted.confidence).toBeLessThan(0.95);
+      // B8: the model's own confidence is left as it gave it; the hold
+      // for a person is what the missing quote costs.
     }
   });
 

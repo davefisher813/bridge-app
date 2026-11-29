@@ -71,7 +71,11 @@ export interface TriageResult {
 export interface ProvenanceInfo {
   source: "ai";
   sourceRole: SourceRole;
-  confidence: number; // effective confidence: model confidence x role weight x legibility
+  // The model's own confidence, or null when it gave none (B8).
+  confidence: number | null;
+  // The routing bar: model confidence x role weight x legibility. Decides
+  // auto-apply only; never shown as the model's confidence.
+  routingConfidence?: number | null;
   modelConfidence: number | null;
   legibility: number | null;
   ts: string;

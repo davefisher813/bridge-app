@@ -8,8 +8,11 @@ describe("effectiveConfidence", () => {
     expect(effectiveConfidence(1.0, "admin", 0.5)).toBeCloseTo(0.5);
   });
 
-  it("defaults missing model confidence to 0.7 rather than treating it as 0", () => {
-    expect(effectiveConfidence(null, "admin", 1.0)).toBeCloseTo(0.7);
+  // B8, 2026-11-28: no assumed 0.7. With no confidence from the model
+  // there is nothing to weigh, and the reading waits for a person.
+  it("has no number when the model gave none, never an assumed 0.7", () => {
+    expect(effectiveConfidence(null, "admin", 1.0)).toBeNull();
+    expect(routeDecision(null, 0.9)).toBe("review");
   });
 });
 
@@ -26,8 +29,8 @@ describe("routeDecision", () => {
     expect(routeDecision(0.6, 0.9)).toBe("review");
   });
 
-  it("rejects when confidence is below the review floor", () => {
-    expect(routeDecision(0.2, 0.9)).toBe("reject");
+  it("sends a low-confidence reading to a person, never rejects it (B8)", () => {
+    expect(routeDecision(0.2, 0.9)).toBe("review");
   });
 
   it("auto-applies when there's no candidate to check identity against (a brand-new athlete)", () => {
