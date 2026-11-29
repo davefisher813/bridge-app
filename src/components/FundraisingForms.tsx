@@ -24,6 +24,8 @@ export function BudgetForm({
   fiscalYear: number;
   current: Record<string, string>;
 }) {
+  // current.year_total and current.year_source: the year's budget as one
+  // figure (B4, migration 0081).
   const [state, formAction, pending] = useActionState(action, EMPTY_STATE);
   const [values, setValues] = useState<Record<string, string>>(current);
   const err = (key: string) => state.errors[key];
@@ -32,6 +34,18 @@ export function BudgetForm({
 
   return (
     <Form action={formAction} error={state.errors.form}>
+      <Stack>
+        <Field
+          name="year_total"
+          label="Year's Budget"
+          hint="The one budget figure for the year, such as the board-approved operating budget. Leave blank for no figure."
+          error={err("year_total")}
+          inputMode="decimal"
+          defaultValue={current.year_total ?? ""}
+        />
+        <Field name="year_source" label="Where It Comes From" hint="A sentence naming the record, shown beside the budget." error={err("year_source")} defaultValue={current.year_source ?? ""} />
+      </Stack>
+      <Section label="By Category" role="committed" kind="money" />
       <Stack>
         {GIFT_CATEGORIES.map((c) => (
           <Field

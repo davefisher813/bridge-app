@@ -159,6 +159,22 @@ export function formatMoneyShort(cents: number): string {
 // What is still owed on a pledge: its amount, less everything received
 // against it, floored at zero. An overpayment does not become a negative
 // obligation.
+// The one committed figure (B4, 2026-11-28): every pledge on file, at its
+// promised amount, written off or not, because a written-off pledge was
+// still promised. Board and Fundraising both read this; neither keeps a
+// second copy (the Board used to add up each seat's give/get, which put
+// $50,000 against Fundraising's $41,500).
+export function committedFromPledges(pledges: Pledge[]): number {
+  return pledges.reduce((s, p) => s + p.amountCents, 0);
+}
+
+// What has been paid toward a pledge: the gifts linked to it, each
+// counted once (B4). A gift linked to a pledge is never also counted as
+// still owed.
+export function paidOn(pledge: Pledge, gifts: Gift[]): number {
+  return gifts.filter((g) => g.pledgeId === pledge.id).reduce((s, g) => s + g.amountCents, 0);
+}
+
 export function outstandingOn(pledge: Pledge, gifts: Gift[]): number {
   if (pledge.status === "written_off" || pledge.status === "fulfilled") return 0;
   const paid = gifts.filter((g) => g.pledgeId === pledge.id).reduce((s, g) => s + g.amountCents, 0);
@@ -291,7 +307,7 @@ export function yearlyRollup(gifts: Gift[], pledges: Pledge[], currentYear: numb
     inKindCents: gifts.filter((g) => g.method === "in_kind").reduce((s, g) => s + g.amountCents, 0),
     giftCount: gifts.length,
     donorCount: new Set(gifts.map((g) => g.donorId).filter((id): id is string => !!id)).size,
-    promisedCents: pledges.reduce((s, p) => s + p.amountCents, 0),
+    promisedCents: committedFromPledges(pledges),
     outstandingPledgeCents: pledges.reduce((s, p) => s + outstandingOn(p, gifts), 0),
   };
 }
@@ -356,4 +372,29 @@ export function campaignProgress(campaignId: string, goalCents: number, gifts: G
     goalCents,
     percentOfGoal: goalCents > 0 ? Math.round((raisedCents / goalCents) * 100) : null,
   };
+}
+
+// A campaign's gifts by calendar year (B4, 2026-11-28, audit Finding 27:
+// the Fiscal Sponsor campaign read $18,418 while 2025 read $18,210). A
+// campaign counts all of its own gifts; a year counts its own year. When a
+// campaign's gifts span years, the card says so, so the two figures agree
+// in the open instead of differing silently.
+export function campaignYears(campaignId: string, gifts: Gift[]): { year: number; cents: number; count: number }[] {
+  const by = new Map<number, { cents: number; count: number }>();
+  for (const g of gifts) {
+    if (g.campaignId !== campaignId) continue;
+    const y = Number(g.receivedOn.slice(0, 4));
+    const e = by.get(y) ?? { cents: 0, count: 0 };
+    e.cents += g.amountCents;
+    e.count += 1;
+    by.set(y, e);
+  }
+  return [...by.entries()].sort(([a], [b]) => a - b).map(([year, e]) => ({ year, ...e }));
+}
+
+export function campaignYearsLine(campaignId: string, gifts: Gift[]): string | null {
+  const ys = campaignYears(campaignId, gifts);
+  if (ys.length < 2) return null;
+  const parts = ys.map((y) => `${y.year} ${formatMoney(y.cents)} (${y.count} ${y.count === 1 ? "gift" : "gifts"})`);
+  return `Gifts from more than one year: ${parts.join(" · ")}. Each year's total on Fundraising counts that year only.`;
 }

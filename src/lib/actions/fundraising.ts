@@ -497,10 +497,27 @@ export async function setBudget(
     });
   }
 
+  // The year's budget as one figure (B4, migration 0081). Blank clears it.
+  const yearRaw = String(formData.get("year_total") ?? "").trim();
+  const yearCents = yearRaw === "" ? 0 : toCents(yearRaw);
+  const yearSource = String(formData.get("year_source") ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+  if (yearRaw !== "" && (yearCents <= 0 || !/^[$\d,.\s]+$/.test(yearRaw))) errors.year_total = "That does not look like an amount.";
+
   if (Object.keys(errors).length > 0) return { errors };
 
   const { error } = await supabase.from("fundraising_budget").upsert(rows, { onConflict: "org_id,fiscal_year,category" });
   if (error) return { errors: { form: error.message } };
+  if (formData.has("year_total")) {
+    const { data: { user } } = await supabase.auth.getUser();
+    const yearWrite =
+      yearRaw === ""
+        ? await supabase.from("fundraising_year_budget").delete().eq("org_id", org.id).eq("fiscal_year", fiscalYear)
+        : await supabase.from("fundraising_year_budget").upsert(
+            { org_id: org.id, fiscal_year: fiscalYear, amount: centsToDecimalString(yearCents), source_note: yearSource, set_by: user?.id ?? null, updated_at: new Date().toISOString() },
+            { onConflict: "org_id,fiscal_year" },
+          );
+    if (yearWrite.error) return { errors: { form: yearWrite.error.message } };
+  }
 
   revalidatePath(`/org/${slug}/fundraising`);
   // Back to the year that was just budgeted, not whatever year is

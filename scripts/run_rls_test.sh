@@ -158,6 +158,11 @@ su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0079_athlete_match_
 echo "==> 0079 is reversible"
 echo "==> 0080: Ready by the Master Account or the advisor"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0080_ready_by_master_or_advisor.sql"
+echo "==> 0081: the year's budget"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0081_fundraising_year_budget.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0081_fundraising_year_budget_down.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0081_fundraising_year_budget.sql"
+echo "==> 0081 is reversible"
 
 echo "==> Seeding data and running RLS assertions"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/rls_test.sql"

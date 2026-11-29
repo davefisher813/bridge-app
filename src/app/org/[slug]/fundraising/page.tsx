@@ -64,6 +64,10 @@ export default async function FundraisingPage({
     supabase.from("fundraising_budget").select("fiscal_year, category, amount").eq("org_id", org.id),
     supabase.from("campaigns").select("id, name, kind, goal_amount, ends_on").eq("org_id", org.id).order("ends_on", { ascending: false }),
   ]);
+  // The year's budget as one figure (B4, migration 0081). Before 0081 is on
+  // the database the read fails quietly and the category budget stands.
+  const { data: yearBudgetRow } = await supabase.from("fundraising_year_budget").select("amount, source_note").eq("org_id", org.id).eq("fiscal_year", fiscalYear).maybeSingle();
+  const yearBudget = yearBudgetRow as { amount: number | string; source_note: string | null } | null;
 
   const gifts = toGifts(giftRows as GiftRow[] | null);
   const pledges = toPledges(pledgeRows as PledgeRow[] | null);
@@ -74,7 +78,8 @@ export default async function FundraisingPage({
   // Every year at once, and all of them together, so the top of the page
   // cannot read zero while an earlier year holds real money.
   const all = yearlyRollup(gifts, pledges, currentYear);
-  const budgetPercent = s.totalBudgetCents > 0 ? Math.round((s.totalCashCents / s.totalBudgetCents) * 100) : null;
+  const budgetCents = yearBudget ? Math.round(Number(yearBudget.amount) * 100) : s.totalBudgetCents;
+  const budgetPercent = budgetCents > 0 ? Math.round((s.totalCashCents / budgetCents) * 100) : null;
 
   if (gifts.length === 0 && pledges.length === 0) {
     return (
@@ -161,9 +166,11 @@ export default async function FundraisingPage({
       <Stack gap={2}>
         <StatRow>
           <Stat value={formatMoneyShort(s.totalCashCents)} label="Raised" role="committed" kind="money" href={`/org/${slug}/fundraising/gifts?year=${fiscalYear}`} />
-          <Stat value={formatMoneyShort(s.totalBudgetCents)} label="Budget" role="contact" kind="scale" href={`/org/${slug}/fundraising/budget?year=${fiscalYear}`} />
+          {budgetCents > 0 && <Stat value={formatMoneyShort(budgetCents)} label="Budget" role="contact" kind="scale" href={`/org/${slug}/fundraising/budget?year=${fiscalYear}`} />}
         </StatRow>
         {budgetPercent !== null && <Label>{`${budgetPercent}% of Budget`}</Label>}
+        {yearBudget?.source_note && <Label>{yearBudget.source_note}</Label>}
+        {budgetCents === 0 && <Label>{`No budget is set for ${fiscalYear}.`}</Label>}
       </Stack>
 
       {/* Beside the total, never inside it. Summing a promise into
@@ -257,7 +264,7 @@ export default async function FundraisingPage({
             kind="settings"
             role="committed"
             title="Budget"
-            meta={s.totalBudgetCents > 0 ? undefined : "Not Set"}
+            meta={budgetCents > 0 ? undefined : "Not Set"}
             trailing={<Chevron />}
           />
         )}
