@@ -169,9 +169,10 @@ export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelC
   // A reading has to finish, or fail, inside the five minutes the
   // hosting function allows, so the SDK's ten minute default would let
   // the function be killed with the document left at "processing".
-  // Two retries cover a 429 or a 5xx blip; the timeout is per attempt,
-  // and the pipeline's two calls plus retries still fit.
-  const client: MessagesClient = opts.client ?? new Anthropic({ apiKey: cleanApiKey(process.env.ANTHROPIC_API_KEY), timeout: 100_000, maxRetries: 2 });
+  // One retry covers a 429 or a 5xx blip; the timeout is per attempt.
+  // B7, 2026-11-28: 60 seconds and one retry (it was 100 and two), so a
+  // failing read says so in about two minutes instead of five.
+  const client: MessagesClient = opts.client ?? new Anthropic({ apiKey: cleanApiKey(process.env.ANTHROPIC_API_KEY), timeout: 60_000, maxRetries: 1 });
   return async (call) => {
     const content = contentFor(call);
     if (content.length === 1) throw new Error("None of the files can be read by the model.");

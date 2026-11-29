@@ -1,7 +1,7 @@
 "use client";
 
 import { READER_TYPES } from "@/lib/documents/fileTypes";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ingestFile } from "@/lib/docai/ingest";
 import type { DocCategoryId, SourceRole, StoredRecord } from "@/lib/docai/types";
@@ -70,6 +70,16 @@ export function DocumentUploader({ slug, orgId, boundTo, athletes = [], initialA
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<string | null>(null);
+  // Seconds spent on the current stage, shown while it runs, so a read
+  // that takes half a minute says so instead of sitting silent (B7,
+  // 2026-11-28, audit Finding 12).
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(0);
+    if (!stage) return;
+    const t = setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [stage]);
   const [error, setError] = useState<string | null>(null);
 
   function fail(message: string) {
@@ -245,8 +255,9 @@ export function DocumentUploader({ slug, orgId, boundTo, athletes = [], initialA
       )}
 
       <Button type="button" onClick={onSubmit} disabled={!files.length || busy}>
-        {busy ? (stage ?? "Working") : files.length > 0 && files.every((f) => readerTextBlocker(f.name)) ? "Upload" : "Upload and Read"}
+        {busy ? `${stage ?? "Working"}${elapsed > 0 ? ` · ${elapsed}s` : ""}` : files.length > 0 && files.every((f) => readerTextBlocker(f.name)) ? "Upload" : "Upload and Read"}
       </Button>
+      {busy && stage === "Reading it" && <Label>Reading the file now. A short file usually takes under a minute; this screen moves on by itself when it is done or says why it could not.</Label>}
     </Stack>
   );
 }
