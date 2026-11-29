@@ -1,4 +1,4 @@
-import { isScoredStatus } from "@/lib/placement";
+import { isRecruiting } from "@/lib/counts/attention";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
@@ -174,7 +174,7 @@ export default async function RosterPage({
   const rows = mine
     ? byStatus.filter((a) => a.advisor_id === user.id)
     : unadvised
-      ? byStatus.filter((a) => !a.advisor_id && isScoredStatus(a.effective))
+      ? byStatus.filter((a) => !a.advisor_id && isRecruiting(a.effective))
       : byStatus;
   const advisesAnyone = all.some((a) => a.advisor_id === user.id);
   const lede = [

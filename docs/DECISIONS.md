@@ -4535,3 +4535,13 @@ The Doc AI Spending screen lists every call this month, worked and failed, and i
 History is not rewritten: calls before Nov 29, 2026 left no failure rows (the Oct 23 to 27 dead-key weeks among them), and the screen says the date failures are recorded from.
 Limits: the rate limit and the month's call count read every row, failures included. The budget cap counts what was billed, so an unbilled failure adds $0.00 to it and a full count to the rate limit.
 Enforced by src/laws/b9SpendingLaws.test.ts.
+
+## 2026-11-29: B10, one source for every needs-attention count
+
+Decision: every needs-attention count is defined once in src/lib/counts/attention.ts, which also holds the register (ATTENTION_COUNTS) of each count, its definition, its one source and every screen that reads it. Counts already kept in one place stay there and are named in the register (assignments: partitionOrgAssignments; documents: documentState; grants: grantAttention; pledges: the rollup). Rewired to the module: check-ins due (Today, My Athletes, Advisors, the athlete page, Check-Ins), who advises whom and No Advisor Yet (Advisors, the roster filter, Today), Waiting to Sign In (Members, Advisors), supporters (Fundraising, Donors).
+The three Nov 24 contradictions were two real definitions each, not arithmetic errors, checked on production Nov 29:
+- Dave advises 6 athletes; 3 are still being recruited (Active), 2 are Committed, 1 is Enrolled. My Athletes counted all 6, Advisors counted the 3. Both now read "6 athletes, 3 still being recruited" from one function, and an athlete no longer being recruited reads "no check-in owed" instead of "never checked in", so 3 due agrees with the list.
+- Supporters: 41 on file, 40 have given a gift. The one who has not is a donor record named Dave Fisher with no gifts or pledges (possibly a second record for the Fisher who gave; not touched). Both screens now read "41 supporters on file, 40 have given".
+For Dave's ruling, if he wants one definition instead of both labeled: advising (all, or still being recruited) and supporters (on file, or who gave). Until he rules, both show, labeled.
+"Nothing to do right now": no version of the code ever carried this line (searched every commit). The calm words the dashboard carries are per-section empty states that speak only for their own section. A law now refuses any "nothing to do" line on any screen; allClear() is the gate any future calm line must pass.
+Enforced by src/laws/b10CountLaws.test.ts.

@@ -1089,13 +1089,13 @@ describe("LAW: an advisor and the family share one thread, the member never sees
   // status check dropped from each count) and watched fail.
   it("an athlete who is no longer being recruited is never counted as due", async () => {
     const before = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(before).toMatch(/2 athletes · 1 due for a check-in/);
+    expect(before).toMatch(/2 athletes, all still being recruited · 1 due for a check-in/);
     const row = data.athletes.find((a) => a.id === IDS.athleteNoGpa)!;
     row.status = "Graduated";
     const mine = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(mine).toMatch(/2 athletes · 0 due for a check-in/);
+    expect(mine).toMatch(/2 athletes, 1 still being recruited · 0 due for a check-in/);
     const today = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(today).toMatch(/2 athletes, 0 due for a check-in/);
+    expect(today).toMatch(/2 athletes, 1 still being recruited, 0 due for a check-in/);
     expect(today).not.toContain(`/roster/${IDS.athleteNoGpa}/checkins`);
   });
 
@@ -1674,10 +1674,10 @@ describe("LAW: Advisor leads the profile, only an Admin sees its controls, More 
     data.athletes.find((a) => a.id === IDS.athleteNoGpa)!.status = "Inactive";
     data.athletes.find((a) => a.id === IDS.athleteTransfer)!.advisor_id = OWNER_ID;
     const after = await advisors();
-    expect(after).toMatch(/Head of Recruiting<\/span> · 2 athletes/);
+    expect(after).toMatch(/Head of Recruiting<\/span> · 3 athletes, 2 still being recruited/);
     expect(after).toMatch(/still being recruited · 1 has no advisor yet/);
     data.athletes.find((a) => a.id === IDS.athleteTransfer)!.advisor_id = null;
-    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 1 athlete</);
+    expect(await advisors()).toMatch(/Head of Recruiting<\/span> · 2 athletes, 1 still being recruited</);
   });
 });
 

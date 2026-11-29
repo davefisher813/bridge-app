@@ -6,11 +6,12 @@
 // A family login may read these users rows too (migration 0031, the
 // family's staff clause), so the loader is safe on either side.
 
+import { advisingCounts } from "@/lib/counts/attention";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgRole } from "@/lib/auth/guard";
 import { cleanTitle } from "@/lib/org/roleLabels";
 import { loadAdvisorChoices } from "@/lib/org/advisors";
-import { effectiveStatus, isScoredStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -50,20 +51,19 @@ export async function loadStaff(supabase: Client, orgId: string): Promise<StaffP
 // placed, not recruiting. The Advisor Hub and the roster's ?advisor=none
 // read it that way, and this count read the raw column, so the three
 // disagreed about the same athlete.
+// B10, 2026-11-29: counted by the one counts module
+// (src/lib/counts/attention.ts). byAdvisor is the still-being-recruited
+// count, allByAdvisor every athlete a person advises (My Athletes' list),
+// so Advisors can show both with words that tell them apart.
 export interface AdvisorCounts {
   byAdvisor: Map<string, number>;
+  allByAdvisor: Map<string, number>;
   unassigned: number;
 }
 
 export function countByAdvisor(rows: { advisor_id: string | null; status: string }[]): AdvisorCounts {
-  const byAdvisor = new Map<string, number>();
-  let unassigned = 0;
-  for (const r of rows) {
-    if (!isScoredStatus(r.status)) continue;
-    if (r.advisor_id) byAdvisor.set(r.advisor_id, (byAdvisor.get(r.advisor_id) ?? 0) + 1);
-    else unassigned += 1;
-  }
-  return { byAdvisor, unassigned };
+  const c = advisingCounts(rows.map((r) => ({ advisor_id: r.advisor_id, effective: r.status })));
+  return { byAdvisor: c.recruiting, allByAdvisor: c.all, unassigned: c.unassignedRecruiting };
 }
 
 type CountRow = { id: string; advisor_id: string | null; status: string; detail?: unknown; draft_team?: string | null; draft_round?: number | null; draft_year?: number | null };

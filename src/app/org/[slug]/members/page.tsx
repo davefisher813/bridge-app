@@ -1,3 +1,4 @@
+import { splitBySignIn } from "@/lib/counts/attention";
 import { notFound } from "next/navigation";
 import { visibleEmail } from "@/lib/org/noEmail";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -52,8 +53,7 @@ export default async function MembersPage({
   const rows = ((data ?? []) as MemberRow[]).map((r) => ({ ...r, person: unwrap(r.users) }));
   // Somebody who has never signed in is invited, not yet in. The caller
   // is always in: they are looking at the screen.
-  const people = rows.filter((r) => r.user_id === me.id || r.person?.last_sign_in_at);
-  const invited = rows.filter((r) => r.user_id !== me.id && !r.person?.last_sign_in_at);
+  const { active: people, invited } = splitBySignIn(rows, (r) => r.user_id === me.id, (r) => !!r.person?.last_sign_in_at);
   // Their Title, when an Admin has set one, then their access level:
   // this is the screen where access is managed, so it always shows.
   const label = (r: MemberRow) => [r.user_id === org.masterUserId ? "Master Account" : null, cleanTitle(r.title), labelForRole(r.role)].filter(Boolean).join(" · ");
