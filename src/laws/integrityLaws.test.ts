@@ -95,7 +95,7 @@ describe("LAW: a placed athlete's Committed target stays until recruiting is reo
       writes.length = 0;
       data.athletes.find((a) => a.id === IDS.athleteEnrolled)!.status = status;
       const r = await run(() => deleteTarget(ORG_WITH_MODULES, IDS.targetEnrolledCommitted));
-      expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.targetEnrolledCommitted}/edit?error=${encodeURIComponent("Reopen Recruiting first, then remove it.")}`);
+      expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.targetEnrolledCommitted}/edit?error=${encodeURIComponent("Reopen Recruiting first, then remove it.")}`);
       expect(writes).toEqual([]);
       expect(data.recruiting_targets.some((t) => t.id === IDS.targetEnrolledCommitted)).toBe(true);
     }
@@ -115,12 +115,12 @@ describe("LAW: a placed athlete's Committed target stays until recruiting is reo
     expect(writes).toEqual([]);
     expect(t()).toMatchObject({ status: "Committed", athlete_id: IDS.athleteEnrolled });
     const noted = await edit({ notes: "Signed the NLI." });
-    expect(noted.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.targetEnrolledCommitted}`);
+    expect(noted.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.targetEnrolledCommitted}`);
     expect(t()).toMatchObject({ status: "Committed", notes: "Signed the NLI." });
   });
 
   it("the edit screen shows the refusal it was sent back with", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/edit/page", { id: IDS.targetEnrolledCommitted }, { error: "Reopen Recruiting first, then remove it." });
+    const html = await render("@/app/org/[slug]/targets/[id]/edit/page", { id: IDS.targetEnrolledCommitted }, { error: "Reopen Recruiting first, then remove it." });
     expect(html).toContain("Reopen Recruiting first, then remove it.");
   });
 
@@ -199,12 +199,12 @@ describe("LAW: a removed athlete takes their targets with them, and the document
     const { loadTarget } = await import("@/lib/data/loadTarget");
     expect(await loadTarget(bridgeId(), IDS.target)).toBeNull();
     const screens: [string, Record<string, string>][] = [
-      ["@/app/org/[slug]/board/[id]/page", { id: IDS.target }],
-      ["@/app/org/[slug]/board/[id]/edit/page", { id: IDS.target }],
-      ["@/app/org/[slug]/board/[id]/communications/page", { id: IDS.target }],
-      ["@/app/org/[slug]/board/[id]/dimensions/[dim]/page", { id: IDS.target, dim: "academic" }],
-      ["@/app/org/[slug]/board/[id]/communications/[entryId]/page", { id: IDS.target, entryId: "tc1" }],
-      ["@/app/org/[slug]/board/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }],
+      ["@/app/org/[slug]/targets/[id]/page", { id: IDS.target }],
+      ["@/app/org/[slug]/targets/[id]/edit/page", { id: IDS.target }],
+      ["@/app/org/[slug]/targets/[id]/communications/page", { id: IDS.target }],
+      ["@/app/org/[slug]/targets/[id]/dimensions/[dim]/page", { id: IDS.target, dim: "academic" }],
+      ["@/app/org/[slug]/targets/[id]/communications/[entryId]/page", { id: IDS.target, entryId: "tc1" }],
+      ["@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }],
     ];
     for (const [path, params] of screens) {
       const r = await run(() => render(path, params));
@@ -215,7 +215,7 @@ describe("LAW: a removed athlete takes their targets with them, and the document
   it("the same screens render for an athlete still on the roster", async () => {
     const { loadTarget } = await import("@/lib/data/loadTarget");
     expect(await loadTarget(bridgeId(), IDS.target)).not.toBeNull();
-    expect(await render("@/app/org/[slug]/board/[id]/edit/page", { id: IDS.target })).toContain("Remove Target");
+    expect(await render("@/app/org/[slug]/targets/[id]/edit/page", { id: IDS.target })).toContain("Remove Target");
   });
 
   // Planted: dropped the deleted_at check from loadLiveTarget, the read
@@ -224,10 +224,10 @@ describe("LAW: a removed athlete takes their targets with them, and the document
   it("delete, edit, award and clear award all refuse a removed athlete's target and write nothing", async () => {
     remove();
     const { deleteTarget, updateTarget, saveTargetAid, clearTargetAid } = await import("@/lib/actions/targets");
-    expect((await run(() => deleteTarget(ORG_WITH_MODULES, IDS.target))).redirect).toBe(`/org/${ORG_WITH_MODULES}/board`);
+    expect((await run(() => deleteTarget(ORG_WITH_MODULES, IDS.target))).redirect).toBe(`/org/${ORG_WITH_MODULES}/targets`);
     const aid = await run(() => saveTargetAid(ORG_WITH_MODULES, IDS.target, { errors: {} }, form({ totalCostOfAttendance: "40000", netCost: "26000" })));
     expect(errorsOf(aid).form).toMatch(/isn't on this org's board/);
-    expect((await run(() => clearTargetAid(ORG_WITH_MODULES, IDS.target))).redirect).toBe(`/org/${ORG_WITH_MODULES}/board`);
+    expect((await run(() => clearTargetAid(ORG_WITH_MODULES, IDS.target))).redirect).toBe(`/org/${ORG_WITH_MODULES}/targets`);
     const moved = await run(() => updateTarget(ORG_WITH_MODULES, IDS.target, { errors: {} }, form({ athleteId: IDS.athleteNoGpa, schoolId: IDS.school, status: "Offer" })));
     expect(errorsOf(moved).form).toMatch(/isn't on this org's board/);
     expect(writes).toEqual([]);
@@ -246,12 +246,12 @@ describe("LAW: a removed athlete takes their targets with them, and the document
     expect(errorsOf(logged).form).toMatch(/isn't on this org's board/);
     const fixed = await run(() => updateCommunication(ORG_WITH_MODULES, IDS.target, "tc1", { errors: {} }, form({ kind: "call", occurredOn: "2026-09-01", notes: "Changed." })));
     expect(errorsOf(fixed).form).toMatch(/isn't on this org's board/);
-    expect((await run(() => removeCommunication(ORG_WITH_MODULES, IDS.target, "tc1"))).redirect).toBe(`/org/${ORG_WITH_MODULES}/board`);
+    expect((await run(() => removeCommunication(ORG_WITH_MODULES, IDS.target, "tc1"))).redirect).toBe(`/org/${ORG_WITH_MODULES}/targets`);
     const visited = await run(() => logVisit(ORG_WITH_MODULES, IDS.target, { errors: {} }, form({ visitType: "official", visitDate: "2026-09-01" })));
     expect(errorsOf(visited).form).toMatch(/isn't on this org's board/);
     const moved = await run(() => updateVisit(ORG_WITH_MODULES, IDS.target, "tv1", { errors: {} }, form({ visitType: "official", visitDate: "2026-09-01" })));
     expect(errorsOf(moved).form).toMatch(/isn't on this org's board/);
-    expect((await run(() => removeVisit(ORG_WITH_MODULES, IDS.target, "tv1"))).redirect).toBe(`/org/${ORG_WITH_MODULES}/board`);
+    expect((await run(() => removeVisit(ORG_WITH_MODULES, IDS.target, "tv1"))).redirect).toBe(`/org/${ORG_WITH_MODULES}/targets`);
     expect(writes).toEqual([]);
     expect(data.target_communications.some((c) => c.id === "tc1")).toBe(true);
     expect(data.target_visits.some((v) => v.id === "tv1")).toBe(true);

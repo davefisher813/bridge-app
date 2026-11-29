@@ -182,7 +182,7 @@ describe("bulkRemoveTargets", () => {
 });
 
 describe("the board", () => {
-  const board = read("src/app/org/[slug]/board/page.tsx");
+  const board = read("src/app/org/[slug]/targets/page.tsx");
   it("wraps its rows in BulkSelect with the target noun and gives each row a checkbox", () => {
     expect(board).toMatch(/<BulkSelect[\s\S]*?noun="target"/);
     expect(board).toContain("select={<BulkCheck");

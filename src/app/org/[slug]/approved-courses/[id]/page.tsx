@@ -78,7 +78,7 @@ export default async function ApprovedListPage({
   return (
     <Screen
       title={list.school_name}
-      back={{ href: `/org/${slug}/approved-courses`, label: "Approved Lists" }}
+      back={{ href: `/org/${slug}/approved-courses`, label: "Approved Courses" }}
       lede={`${courses.length} ${courses.length === 1 ? "course" : "courses"}${list.ceeb_code ? ` · CEEB ${list.ceeb_code}` : ""}`}
     >
       {error && (
@@ -88,9 +88,11 @@ export default async function ApprovedListPage({
       )}
       <Note title={list.is_complete ? "Complete List" : "Partial List"}>
         {list.is_complete ? "A course missing from it does not count toward the core GPA." : "It can confirm a course. It never rules one out."}
-        {list.source_note ? ` "${list.source_note}."` : ""}
         {list.retrieved_on ? ` Read off the portal on ${list.retrieved_on}.` : ""}
       </Note>
+      {/* The note is its own labelled line, never spliced into the
+          sentence above as a quotation (B5, 2026-11-28, audit Finding 19). */}
+      {list.source_note && <Note title="Note">{list.source_note}</Note>}
 
       {[...bySubject.entries()].map(([subject, rows]) => (
         <Section key={subject} label={LABEL[subject]} count={rows.length} role="contact" kind="course">

@@ -57,7 +57,7 @@ async function loadBulkTargets(supabase: Awaited<ReturnType<typeof createClient>
 }
 
 function revalidateBoard(slug: string, athleteIds: Iterable<string>) {
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   revalidatePath(`/org/${slug}/roster`);
   for (const id of athleteIds) revalidatePath(`/org/${slug}/roster/${id}`);
@@ -68,7 +68,7 @@ export async function bulkChangeTargetStatus(slug: string, formData: FormData): 
   const org = await getOrgBySlug(slug);
   if (!org) redirect("/unauthorized");
   const user = await requireRole(org.id, STAFF_ROLES);
-  const back = `/org/${slug}/board`;
+  const back = `/org/${slug}/targets`;
 
   const parsed = parseBulkIds(formData);
   if (!parsed.ok) redirect(`${back}?error=${encodeURIComponent(parsed.error)}`);
@@ -118,7 +118,7 @@ export async function bulkRemoveTargets(slug: string, formData: FormData): Promi
   const org = await getOrgBySlug(slug);
   if (!org) redirect("/unauthorized");
   const user = await requireRole(org.id, STAFF_ROLES);
-  const back = `/org/${slug}/board`;
+  const back = `/org/${slug}/targets`;
 
   const parsed = parseBulkIds(formData);
   if (!parsed.ok) redirect(`${back}?error=${encodeURIComponent(parsed.error)}`);

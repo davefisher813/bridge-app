@@ -104,7 +104,7 @@ describe("LAW: a logged contact or visit can be corrected and removed, on its ow
   it("updateCommunication rewrites the entry, scoped by entry, target and org", async () => {
     const { updateCommunication } = await import("@/lib/actions/communications");
     const r = await run(() => updateCommunication(ORG_WITH_MODULES, IDS.target, "tc1", { errors: {} }, form({ kind: "call", occurredOn: "2026-08-21", notes: "Corrected." })));
-    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.target}/communications`);
+    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.target}/communications`);
     const [w] = writesTo("target_communications", "update");
     expect(filterOf(w!, "id")).toBe("tc1");
     expect(filterOf(w!, "target_id")).toBe(IDS.target);
@@ -127,7 +127,7 @@ describe("LAW: a logged contact or visit can be corrected and removed, on its ow
   it("removeCommunication deletes the one entry", async () => {
     const { removeCommunication } = await import("@/lib/actions/communications");
     const r = await run(() => removeCommunication(ORG_WITH_MODULES, IDS.target, "tc2"));
-    expect(r.redirect).toContain(`/board/${IDS.target}/communications`);
+    expect(r.redirect).toContain(`/targets/${IDS.target}/communications`);
     expect(rows("target_communications").map((c) => c.id)).toEqual(["tc1"]);
   });
 
@@ -158,14 +158,14 @@ describe("LAW: a logged contact or visit can be corrected and removed, on its ow
   });
 
   it("each entry on the contact log opens its own edit screen, which offers a confirmed Remove", async () => {
-    const log = await render("@/app/org/[slug]/board/[id]/communications/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
-    expect(log).toContain(`/board/${IDS.target}/communications/tc1`);
-    expect(log).toContain(`/board/${IDS.target}/visits/tv1`);
-    const comm = await render("@/app/org/[slug]/board/[id]/communications/[entryId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target, entryId: "tc1" }) });
+    const log = await render("@/app/org/[slug]/targets/[id]/communications/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    expect(log).toContain(`/targets/${IDS.target}/communications/tc1`);
+    expect(log).toContain(`/targets/${IDS.target}/visits/tv1`);
+    const comm = await render("@/app/org/[slug]/targets/[id]/communications/[entryId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target, entryId: "tc1" }) });
     expect(comm).toMatch(/Edit Communication[\s\S]*Fixture note\.[\s\S]*Remove Entry/);
-    const visit = await render("@/app/org/[slug]/board/[id]/visits/[visitId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target, visitId: "tv1" }) });
+    const visit = await render("@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target, visitId: "tv1" }) });
     expect(visit).toMatch(/Edit Visit[\s\S]*Fixture impression\.[\s\S]*Remove Visit/);
-    await expect(render("@/app/org/[slug]/board/[id]/visits/[visitId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.targetNoCoach, visitId: "tv1" }) })).rejects.toThrow(NOT_FOUND);
+    await expect(render("@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.targetNoCoach, visitId: "tv1" }) })).rejects.toThrow(NOT_FOUND);
   });
 });
 
@@ -224,7 +224,7 @@ describe("LAW: the award on a target is editable, and a correction keeps its doc
         }),
       ),
     );
-    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.target}`);
+    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.target}`);
     const aid = rows("recruiting_targets").find((t) => t.id === IDS.target)?.aid as Record<string, unknown>;
     expect(aid).toMatchObject({ academicYear: "2026-27", totalCostOfAttendance: 40000, netCost: 28000, documentId: null });
     expect(aid.awards).toEqual([
@@ -265,7 +265,7 @@ describe("LAW: the award on a target is editable, and a correction keeps its doc
 
   it("the edit screen shows the award to correct, with Clear Award and Remove Target", async () => {
     rows("recruiting_targets").find((x) => x.id === IDS.target)!.aid = { academicYear: "2026-27", totalCostOfAttendance: 41000, netCost: 29000, awards: [{ type: "grant", name: "Fixture Grant", amount: 12000, renewable: true }], documentId: null };
-    const html = await render("@/app/org/[slug]/board/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const html = await render("@/app/org/[slug]/targets/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     expect(html).toMatch(/Award[\s\S]*41000[\s\S]*Fixture Grant[\s\S]*Clear Award[\s\S]*Remove Target/);
   });
 });
@@ -493,7 +493,7 @@ describe("LAW: every delete on the reference screens goes through a confirm", ()
   };
   const APP = join(ROOT, "src/app/org/[slug]");
   const FILES = [
-    ...walk(join(APP, "board")),
+    ...walk(join(APP, "targets")),
     ...walk(join(APP, "schools")),
     ...walk(join(APP, "grading-scales")),
     ...walk(join(APP, "approved-courses")),

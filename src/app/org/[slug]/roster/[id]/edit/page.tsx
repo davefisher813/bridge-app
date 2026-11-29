@@ -66,7 +66,9 @@ export default async function EditAthletePage({ params }: { params: Promise<{ sl
     sport: athlete.sport,
     position: athlete.position ?? undefined,
     recruitType: athlete.recruit_type,
-    gpa: athlete.gpa ?? undefined,
+    // The column is a 4-byte float, so 3.6 comes back 3.5999999046325684.
+    // Rounded to the two places the form takes (B5, audit Finding 35).
+    gpa: athlete.gpa != null ? Math.round(Number(athlete.gpa) * 100) / 100 : undefined,
     gpaVerified: athlete.gpa_verified,
     status: athlete.status,
     isInternational: athlete.is_international,

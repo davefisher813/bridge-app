@@ -135,7 +135,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
   return (
     <Screen
       title={school.name}
-      back={{ href: `/org/${slug}/board`, label: "Targets" }}
+      back={{ href: `/org/${slug}/targets`, label: "Targets" }}
       lede={`${school.division} · ${athlete.name}`}
       action={
         fit ? (
@@ -169,7 +169,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
             return (
               <Row
                 key={key}
-                href={`/org/${slug}/board/${id}/dimensions/${key}`}
+                href={`/org/${slug}/targets/${id}/dimensions/${key}`}
                 kind={d.veto ? "warning" : kind}
                 role={role}
                 title={d.veto ? `${label} · overrides the blend` : label}
@@ -196,17 +196,17 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
 
       <Section label="Contact" count={comms.length + visits.length} role="people" kind="message">
         <Row
-          href={`/org/${slug}/board/${id}/communications`}
+          href={`/org/${slug}/targets/${id}/communications`}
           kind="people"
           role="people"
           title={coachName || "No Coach on File"}
           meta={`${comms.length} ${comms.length === 1 ? "message" : "messages"} · ${visits.length} ${visits.length === 1 ? "visit" : "visits"}`}
         />
-        {lastCommunication(comms) && <Row href={`/org/${slug}/board/${id}/communications`} kind="message" role="contact" title="Last Communication" meta={longDate(lastCommunication(comms))} wrap />}
+        {lastCommunication(comms) && <Row href={`/org/${slug}/targets/${id}/communications`} kind="message" role="contact" title="Last Communication" meta={longDate(lastCommunication(comms))} wrap />}
         {comms.slice(0, 5).map((c, i) => (
           <Row
             key={i}
-            href={`/org/${slug}/board/${id}/communications`}
+            href={`/org/${slug}/targets/${id}/communications`}
             kind="message"
             role="contact"
             title={KIND_LABEL[c.kind] ?? c.kind}
@@ -218,7 +218,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
             gap since the last one is what they act on, and neither of
             those fits in a preview. */}
         {comms.length + visits.length > 0 && (
-          <LinkButton href={`/org/${slug}/board/${id}/communications`} variant="secondary">
+          <LinkButton href={`/org/${slug}/targets/${id}/communications`} variant="secondary">
             The Whole Log
           </LinkButton>
         )}
@@ -231,7 +231,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
           Open {athlete.name}
         </LinkButton>
         {canEdit && (
-          <LinkButton href={`/org/${slug}/board/${id}/edit`} variant="secondary">
+          <LinkButton href={`/org/${slug}/targets/${id}/edit`} variant="secondary">
             Edit This Target
           </LinkButton>
         )}

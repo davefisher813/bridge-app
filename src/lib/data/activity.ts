@@ -469,6 +469,8 @@ export const ORG_ACTIVITY_SCAN = 500;
 export interface OrgActivityOptions {
   // Matches the summary or the actor's name, case-insensitively.
   q?: string | null;
+  // One kind of thing the entry is about (B5, audit Finding 34).
+  kind?: string | null;
   // Rows to hand back after the search, and where to start.
   limit?: number;
   offset?: number;
@@ -480,7 +482,25 @@ export interface OrgActivity {
   hasMore: boolean;
   // How many rows matched in all (within the scan).
   total: number;
+  // The kinds of thing the log holds, for the filter.
+  kinds: ActivitySubjectType[];
 }
+
+// What each kind of entry is about, said as a name (B5): every entry
+// says what it touched and who did it.
+export const ACTIVITY_KIND_LABEL: Record<ActivitySubjectType, string> = {
+  athlete: "Athlete",
+  target: "Target",
+  assignment: "Assignment",
+  document: "Document",
+  checkin: "Check-In",
+  message: "Message",
+  member: "Member",
+  view_as: "View As",
+  seat: "Board Seat",
+  donor: "Donor",
+  org: "Organization",
+};
 
 // The org's log, newest first, searched in memory over the summary and
 // the actor's name, paged by limit and offset.
@@ -492,11 +512,12 @@ export async function loadOrgActivity(client: Client, orgId: string, opts: OrgAc
     .order("created_at", { ascending: false })
     .limit(ORG_ACTIVITY_SCAN);
   const all = ((data ?? []) as ActivityDbRow[]).map(toRow);
-  const matched = searchActivity(all, opts.q);
+  const kinds = [...new Set(all.map((r) => r.subjectType))];
+  const matched = searchActivity(all, opts.q).filter((r) => !opts.kind || r.subjectType === opts.kind);
   const offset = Math.max(0, opts.offset ?? 0);
   const limit = opts.limit && opts.limit > 0 ? opts.limit : matched.length;
   const rows = matched.slice(offset, offset + limit);
-  return { rows, hasMore: offset + rows.length < matched.length, total: matched.length };
+  return { rows, hasMore: offset + rows.length < matched.length, total: matched.length, kinds };
 }
 
 // The search itself, on its own so the law can run it without a client.

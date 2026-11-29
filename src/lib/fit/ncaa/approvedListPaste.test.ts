@@ -123,3 +123,17 @@ describe("describeParse", () => {
     expect(s).toMatch(/skipped/);
   });
 });
+
+// B5, 2026-11-28, audit Finding 18: a pasted title is kept whole.
+// Verified this bites: put back "if (!title) title = cell" and watched it
+// fail with "AUDIT 101"; reverted.
+describe("a pasted course title is kept exactly as pasted (B5)", () => {
+  it("keeps every part of a dashed title", () => {
+    const r = parseApprovedListPaste("AUDIT 101 - Audit Test Course");
+    expect(r.rows.map((x) => x.title)).toEqual(["AUDIT 101 - Audit Test Course"]);
+  });
+  it("still takes the subject and credit out of their own cells", () => {
+    const r = parseApprovedListPaste("Algebra II\tMathematics\t1.0");
+    expect(r.rows[0]!.title).toBe("Algebra II");
+  });
+});

@@ -80,7 +80,7 @@ export default async function ApprovedCoursesPage({ params, searchParams }: { pa
 
   return (
     <Screen
-      title="Approved Lists"
+      title="Approved Courses"
       back={{ href: `/org/${slug}/more`, label: "More" }}
       lede={`${onFile.length} on file`}
       action={canEdit ? <AddButton href={`/org/${slug}/approved-courses/new`} label="Add a List" /> : undefined}
@@ -108,7 +108,7 @@ export default async function ApprovedCoursesPage({ params, searchParams }: { pa
 
       <Section label="On File" count={onFile.length} role="committed" kind="checklist">
         {onFile.length === 0 ? (
-          <EmptyState kind="checklist" title="No Approved Lists Yet" />
+          <EmptyState kind="checklist" title="No Approved Courses Yet" />
         ) : (
           onFile.map(({ row, origin }) => (
             <Row

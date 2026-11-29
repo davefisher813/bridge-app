@@ -150,7 +150,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
           ordered.map((t) => (
             <Row
               key={t.id}
-              href={`/org/${slug}/board/${t.id}`}
+              href={`/org/${slug}/targets/${t.id}`}
               kind={stageKind(t.status)}
               role={statusRole(t.status)}
               title={t.name}

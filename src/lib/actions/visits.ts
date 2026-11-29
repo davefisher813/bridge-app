@@ -67,18 +67,18 @@ export async function logVisit(
     .select("athlete_id")
     .single();
 
-  revalidatePath(`/org/${slug}/board/${targetId}/edit`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/edit`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   if (targetRow?.athlete_id) revalidatePath(`/org/${slug}/roster/${targetRow.athlete_id}`);
   return { errors: {} };
 }
 
 async function revalidateVisit(slug: string, targetId: string, orgId: string) {
-  revalidatePath(`/org/${slug}/board/${targetId}/edit`);
-  revalidatePath(`/org/${slug}/board/${targetId}/communications`);
-  revalidatePath(`/org/${slug}/board/${targetId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/edit`);
+  revalidatePath(`/org/${slug}/targets/${targetId}/communications`);
+  revalidatePath(`/org/${slug}/targets/${targetId}`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   const supabase = await createClient();
   const { data } = await supabase.from("recruiting_targets").select("athlete_id").eq("id", targetId).eq("org_id", orgId).maybeSingle();
@@ -119,7 +119,7 @@ export async function updateVisit(slug: string, targetId: string, visitId: strin
   if (!updated || updated.length === 0) return { errors: { form: "That visit isn't on this target any more." } };
 
   await revalidateVisit(slug, targetId, org.id);
-  redirect(`/org/${slug}/board/${targetId}/communications`);
+  redirect(`/org/${slug}/targets/${targetId}/communications`);
 }
 
 export async function removeVisit(slug: string, targetId: string, visitId: string): Promise<void> {
@@ -128,11 +128,11 @@ export async function removeVisit(slug: string, targetId: string, visitId: strin
   if (!org) redirect("/unauthorized");
   await requireRole(org.id, STAFF_ROLES);
 
-  if (!(await assertTargetInOrg(org.id, targetId))) redirect(`/org/${slug}/board`);
+  if (!(await assertTargetInOrg(org.id, targetId))) redirect(`/org/${slug}/targets`);
 
   const supabase = await createClient();
   await supabase.from("target_visits").delete().eq("id", visitId).eq("target_id", targetId).eq("org_id", org.id);
 
   await revalidateVisit(slug, targetId, org.id);
-  redirect(`/org/${slug}/board/${targetId}/communications`);
+  redirect(`/org/${slug}/targets/${targetId}/communications`);
 }

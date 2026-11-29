@@ -112,6 +112,15 @@ function cells(line: string): string[] {
   return [line.trim()];
 }
 
+// The separator a line was split on, to put a title back together.
+function joinerFor(line: string): string {
+  if (line.includes("\t")) return " ";
+  if (/ {2,}/.test(line)) return " ";
+  const m = line.match(/\s*([:|])\s+|\s+-\s+/);
+  if (m) return m[1] ? `${m[1]} ` : " - ";
+  return ", ";
+}
+
 export function parseApprovedListPaste(text: string): ParseResult {
   const rows: ParsedRow[] = [];
   const ignored: string[] = [];
@@ -147,7 +156,11 @@ export function parseApprovedListPaste(text: string): ParseResult {
         maxCredit = asCredit;
         continue;
       }
-      if (!title) title = cell;
+      // Every other cell belongs to the title, joined back the way it was
+      // pasted. "AUDIT 101 - Audit Test Course" used to keep "AUDIT 101"
+      // and drop the rest without a word (B5, 2026-11-28, audit Finding
+      // 18): no part of a pasted title is cut.
+      title = title ? `${title}${joinerFor(line)}${cell}` : cell;
     }
 
     if (!title) {

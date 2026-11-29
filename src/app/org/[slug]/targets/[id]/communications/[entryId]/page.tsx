@@ -32,7 +32,7 @@ export default async function EditCommunicationPage({ params }: { params: Promis
   const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
   const school = one((target as { schools?: { name: string } | { name: string }[] | null }).schools);
   const athlete = one((target as { athletes?: { name: string } | { name: string }[] | null }).athletes);
-  const logHref = `/org/${slug}/board/${id}/communications`;
+  const logHref = `/org/${slug}/targets/${id}/communications`;
 
   return (
     <Screen title="Edit Communication" back={{ href: logHref, label: "Contact Log" }} lede={[school?.name, athlete?.name].filter(Boolean).join(" · ") || undefined}>

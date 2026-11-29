@@ -101,7 +101,7 @@ export async function markEnrolled(slug: string, athleteId: string, _prev: Enrol
 
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   redirect(`/org/${slug}/roster/${athleteId}?notice=${encodeURIComponent(notice)}`);
 }
@@ -151,7 +151,7 @@ async function ensureSchool(supabase: any, orgId: string, athleteId: string, det
 function revalidateAthlete(slug: string, athleteId: string) {
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
 }
 

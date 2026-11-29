@@ -75,7 +75,7 @@ const athlete = (id: string) => data.athletes!.find((a) => a.id === id)!;
 // nothing stored.
 
 describe("LAW: a fit dimension opened by URL never scores a placed or Inactive athlete", () => {
-  const dimPage = "@/app/org/[slug]/board/[id]/dimensions/[dim]/page";
+  const dimPage = "@/app/org/[slug]/targets/[id]/dimensions/[dim]/page";
 
   it("a Committed athlete's dimension says No Score While Placed, with no stored fit to fall back on", async () => {
     data.athlete_school_fits = [];
@@ -126,7 +126,7 @@ describe("LAW: Add to Board on a pair that already has a target lands on that ta
     const { addMatchToBoard } = await import("@/lib/actions/matching");
     const before = data.recruiting_targets!.length;
     const r = await run(() => addMatchToBoard(ORG_WITH_MODULES, IDS.athlete, IDS.school));
-    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/board/${IDS.target}`);
+    expect(r.redirect).toBe(`/org/${ORG_WITH_MODULES}/targets/${IDS.target}`);
     expect(data.recruiting_targets!.length).toBe(before);
     expect(writes.filter((w) => w.table === "recruiting_targets" && w.op === "insert")).toEqual([]);
   });
@@ -191,7 +191,7 @@ describe("LAW: a check-in's author reads the same on the log, the check-in and t
     expect(checkinAuthorName([{ id: "a", name: "Ann Advisor" }], "a")).toBe("Ann Advisor");
     expect(checkinAuthorName([{ id: "a", name: "Ann Advisor" }], "gone")).toBe(CHECKIN_AUTHOR_GONE);
     expect(checkinAuthorName([], null)).toBe("Someone Who Left");
-    for (const f of ["app/org/[slug]/roster/[id]/checkins/page.tsx", "app/org/[slug]/roster/[id]/checkins/[checkinId]/page.tsx", "app/org/[slug]/advisor-hub/page.tsx"]) {
+    for (const f of ["app/org/[slug]/roster/[id]/checkins/page.tsx", "app/org/[slug]/roster/[id]/checkins/[checkinId]/page.tsx", "app/org/[slug]/advisors/page.tsx"]) {
       expect(source(f), f).toMatch(/checkinAuthorName\(/);
       expect(source(f), f).not.toMatch(/someone who left/i);
     }
@@ -203,7 +203,7 @@ describe("LAW: a check-in's author reads the same on the log, the check-in and t
     data.athlete_checkins = [{ id: "ck-gone", org_id: bridgeId(), athlete_id: IDS.athlete, advisor_id: MEMBER_ID, kind: "call", occurred_on: today, notes: null, photo_path: null, created_at: `${today}T12:00:00.000Z` }];
     const log = await render("@/app/org/[slug]/roster/[id]/checkins/page", { params: params({ slug: ORG_WITH_MODULES, id: IDS.athlete }) });
     const one = await render("@/app/org/[slug]/roster/[id]/checkins/[checkinId]/page", { params: params({ slug: ORG_WITH_MODULES, id: IDS.athlete, checkinId: "ck-gone" }) });
-    const hub = await render("@/app/org/[slug]/advisor-hub/page", { params: params({ slug: ORG_WITH_MODULES }), searchParams: params({}) });
+    const hub = await render("@/app/org/[slug]/advisors/page", { params: params({ slug: ORG_WITH_MODULES }), searchParams: params({}) });
     for (const [name, html] of [["log", log], ["check-in", one], ["hub", hub]] as const) {
       expect(html, name).toContain("Someone Who Left");
       expect(html, name).not.toContain("Example Member");

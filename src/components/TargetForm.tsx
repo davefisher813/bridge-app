@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { OFFER_TYPES, TARGET_STATUSES } from "@/lib/validation/target";
 import type { TargetActionState } from "@/lib/actions/targets";
-import { Button, Field, Form, Grid2, SelectField, SuggestField, TextAreaField, type Suggestion } from "@/components/kit";
+import { Button, Field, Form, Grid2, SchoolPicker, SelectField, SuggestField, TextAreaField, type Suggestion } from "@/components/kit";
 
 type ServerAction = (prevState: TargetActionState, formData: FormData) => Promise<TargetActionState>;
 
@@ -71,16 +71,7 @@ export function TargetForm({
         ))}
       </SelectField>
 
-      <SelectField name="schoolId" label="School" error={err("schoolId")} value={schoolId} onChange={(e) => setSchoolId(e.target.value)} required>
-        <option value="" disabled>
-          Select a school
-        </option>
-        {schools.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label}
-          </option>
-        ))}
-      </SelectField>
+      <SchoolPicker name="schoolId" label="School" error={err("schoolId")} value={schoolId} onChange={setSchoolId} required placeholder="Pick a School" options={schools.map((s) => ({ value: s.id, label: s.label }))} />
 
       <Grid2>
         <SelectField name="status" label="Status" defaultValue={initialValues.status ?? "Target"}>

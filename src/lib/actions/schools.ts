@@ -75,7 +75,7 @@ export async function createSchool(slug: string, _prevState: SchoolActionState, 
   if (created?.id) await recomputeFitsForSchools(admin, [created.id]);
 
   revalidatePath(`/org/${slug}/schools`);
-  revalidatePath(`/org/${slug}/board/new`);
+  revalidatePath(`/org/${slug}/targets/new`);
   redirect(created?.id ? `/org/${slug}/schools/${created.id}` : `/org/${slug}/schools`);
 }
 
@@ -103,7 +103,7 @@ export async function updateSchool(slug: string, schoolId: string, _prevState: S
 
   revalidatePath(`/org/${slug}/schools`);
   revalidatePath(`/org/${slug}/schools/${schoolId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   redirect(`/org/${slug}/schools/${schoolId}`);
 }
 
@@ -147,7 +147,7 @@ export async function saveOrgSchoolNote(slug: string, schoolId: string, _prevSta
   await recomputeFitsForOrgSchool(supabase, org.id, schoolId);
 
   revalidatePath(`/org/${slug}/schools/${schoolId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   redirect(`/org/${slug}/schools/${schoolId}`);
 }
 
@@ -194,7 +194,7 @@ export async function importSchools(slug: string, _prevState: ImportActionState,
     if (ids.length > 0) {
       await recomputeFitsForSchools(admin, ids);
       revalidatePath(`/org/${slug}/schools`);
-      revalidatePath(`/org/${slug}/board`);
+      revalidatePath(`/org/${slug}/targets`);
       revalidatePath(`/org/${slug}`);
     }
     const saved = ids.length === 0 ? "No schools were saved" : `${ids.length} of ${rows.length} ${rows.length === 1 ? "school was" : "schools were"} saved before the import stopped`;
@@ -259,7 +259,7 @@ export async function importSchools(slug: string, _prevState: ImportActionState,
   await recomputeFitsForSchools(admin, ids);
 
   revalidatePath(`/org/${slug}/schools`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   redirect(`/org/${slug}/schools?imported=${ids.length}`);
 }
@@ -290,7 +290,7 @@ async function schoolReferences(admin: ReturnType<typeof createAdminClient>, sch
 function revalidateSchools(slug: string, ...ids: string[]) {
   revalidatePath(`/org/${slug}/schools`);
   for (const id of ids) revalidatePath(`/org/${slug}/schools/${id}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}/roster`);
   revalidatePath(`/org/${slug}`);
 }

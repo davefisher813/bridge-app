@@ -292,7 +292,10 @@ describe("LAW: the sheet lists Admins most recently used first, then by name, ne
     const html = renderToStaticMarkup(await AdvisorsPage({ params: Promise.resolve({ slug: ORG_WITH_MODULES }) }));
     // One Admin, one Invited, and nobody listed twice.
     expect(html).toMatch(/Admins[\s\S]*Example Owner[\s\S]*Waiting to Sign In[\s\S]*an\.unusually\.long\.invited\.address/);
-    expect(html.match(/Example Owner/g)!.length).toBe(1);
+    // Counted in the Admin lists only: the merged page (B5) also names
+    // advisors in its check-in rows.
+    const lists = html.slice(html.indexOf(">Admins<"), html.indexOf(">Due for a Check-In<"));
+    expect(lists.match(/Example Owner/g)!.length).toBe(1);
   });
 
   // Verified this law bites: dropped the email from the meta in the
@@ -306,7 +309,8 @@ describe("LAW: the sheet lists Admins most recently used first, then by name, ne
     const { default: AdvisorsPage } = await import("@/app/org/[slug]/advisors/page");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const html = text(renderToStaticMarkup(await AdvisorsPage({ params: Promise.resolve({ slug: ORG_WITH_MODULES }) })));
-    expect(html.match(new RegExp(owner.full_name as string, "g"))!.length).toBe(2);
+    const lists = html.slice(html.indexOf("Admins"), html.indexOf("Due for a Check-In"));
+    expect(lists.match(new RegExp(owner.full_name as string, "g"))!.length).toBe(2);
     expect(html).toContain(owner.email as string);
     expect(html).toContain(twin.email as string);
   });
@@ -472,7 +476,7 @@ describe("LAW: the Advisor section comes right after Athlete Info on the athlete
     expect(html.indexOf(">Athlete Info<")).toBeLessThan(advisor);
     expect(advisor).toBeLessThan(html.indexOf("NCAA Eligibility"));
     expect(advisor).toBeLessThan(html.indexOf(">Targets<"));
-    expect(advisor).toBeLessThan(html.indexOf(`/board?athlete=${IDS.athlete}`));
+    expect(advisor).toBeLessThan(html.indexOf(`/targets?athlete=${IDS.athlete}`));
     const section = html.slice(advisor, html.indexOf("NCAA Eligibility"));
     expect(section).toMatch(/Example Owner/);
     expect(section).toMatch(/>Change</);

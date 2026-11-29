@@ -174,15 +174,16 @@ describe("LAW: Read Again is on every document a person can still change", () =>
 
 // Verified this law bites: removed the Advisor Hub row from Advisors,
 // watched it fail, reverted.
-describe("LAW: the Advisor Hub exists and Advisors opens it", () => {
-  it("Advisors links to it, and it lists who is due, the no-advisor count and the latest check-ins", async () => {
-    expect(await render("@/app/org/[slug]/advisors/page", { params: P({ slug: ORG_WITH_MODULES }) })).toMatch(new RegExp(`href="/org/${ORG_WITH_MODULES}/advisor-hub"`));
-    const hub = text(await render("@/app/org/[slug]/advisor-hub/page", { params: P({ slug: ORG_WITH_MODULES }) }));
-    expect(hub).toMatch(/Advisor Hub/);
-    expect(hub).toMatch(/Due for a Check-In/);
-    expect(hub).toMatch(/No Advisor Yet/);
-    expect(hub).toMatch(/Latest Check-Ins/);
-    expect(hub).not.toMatch(/Nothing Here/);
+// B5, 2026-11-28: Advisor Hub joined Advisors (audit Finding 47). One
+// page holds the counts, who is due, and the latest check-ins.
+describe("LAW: Advisors is one page for the advising job", () => {
+  it("it lists the Admins, who is due, the no-advisor count and the latest check-ins", async () => {
+    const page = text(await render("@/app/org/[slug]/advisors/page", { params: P({ slug: ORG_WITH_MODULES }) }));
+    expect(page).toMatch(/Admins/);
+    expect(page).toMatch(/Due for a Check-In/);
+    expect(page).toMatch(/No Advisor Yet/);
+    expect(page).toMatch(/Latest Check-Ins/);
+    expect(page).not.toMatch(/Advisor Hub/);
   });
 });
 

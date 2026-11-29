@@ -33,7 +33,7 @@ export default async function NewTargetPage({ params }: { params: Promise<{ slug
   return (
     <Screen
       title="Add Target"
-      back={{ href: `/org/${slug}/board`, label: "Targets" }}
+      back={{ href: `/org/${slug}/targets`, label: "Targets" }}
       action={canEditDirectory ? <TextLink href={`/org/${slug}/schools/new`}>New School</TextLink> : undefined}
     >
       {athletes.length === 0 ? (

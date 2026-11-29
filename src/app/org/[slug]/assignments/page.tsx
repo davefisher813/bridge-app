@@ -12,7 +12,8 @@ import {
   bulkDeleteAssignments,
   bulkReassignAssignments,
 } from "@/lib/actions/assignmentsBulk";
-import { BulkAction, BulkSelect, EmptyState, Field, Screen, Section, SelectField } from "@/components/kit";
+import { BulkAction, BulkSelect, EmptyState, Field, Label, Screen, Section, SelectField, TextLink } from "@/components/kit";
+import { displayName } from "@/lib/copy/personName";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic";
 // the athlete's name, kept in the address (?q=), and appears once there
 // are more than five to look through. Overdue and Due Soon are computed
 // from the due date on every load; nothing stored says so.
-export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string }> }) {
+export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; by?: string }> }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const org = await getOrgBySlug(slug);
@@ -39,6 +40,13 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
   const athletes = (athleteRows ?? []) as { id: string; name: string }[];
 
   const today = todayIso();
+  // Grouped by status (the default) or by athlete (B5, audit Finding 33).
+  const byAthlete = sp.by === "athlete";
+  const athleteGroups = byAthlete
+    ? [...searched.reduce((m, r) => m.set(r.athleteId, [...(m.get(r.athleteId) ?? []), r]), new Map<string, typeof searched>()).values()]
+        .map((rows) => ({ name: displayName(rows[0]!.athleteName), rows: sortByUrgency(rows, today) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
   const { submitted, overdue, dueSoon } = partitionOrgAssignments(searched, today);
   // The open rows that are neither late nor soon: due later, or no date.
   const later = sortByUrgency(
@@ -111,23 +119,39 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
       {searched.length === 0 && (
         <EmptyState kind="checklist" role="contact" title={q ? "Nothing Matches" : "Nothing Open"} />
       )}
-      <BulkSelect ids={searched.map((r) => r.id)} noun="assignment" actions={actions}>
-        {submitted.length > 0 && (
+      {searched.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Label>Group By</Label>
+          {byAthlete ? <TextLink href={`/org/${slug}/assignments${q ? `?q=${encodeURIComponent(q)}` : ""}`}>Status</TextLink> : <Label tone="ink">Status</Label>}
+          {byAthlete ? <Label tone="ink">Athlete</Label> : <TextLink href={`/org/${slug}/assignments?by=athlete${q ? `&q=${encodeURIComponent(q)}` : ""}`}>Athlete</TextLink>}
+        </div>
+      )}
+      <BulkSelect ids={searched.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">
+        {byAthlete &&
+          athleteGroups.map((g) => {
+            const late = g.rows.filter((r) => computeOverdue(r.dueOn, r.status, today)).length;
+            return (
+              <Section key={g.name} label={late > 0 ? `${g.name} · ${late} Overdue` : g.name} count={g.rows.length} role={late > 0 ? "danger" : "contact"} kind="athlete">
+                <AssignmentRows selectable slug={slug} rows={g.rows} today={today} />
+              </Section>
+            );
+          })}
+        {!byAthlete && submitted.length > 0 && (
           <Section label="Submitted for Review" count={submitted.length} role="place" kind="document">
             <AssignmentRows selectable slug={slug} rows={submitted} today={today} showAthlete />
           </Section>
         )}
-        {overdue.length > 0 && (
+        {!byAthlete && overdue.length > 0 && (
           <Section label="Overdue" count={overdue.length} role="danger" kind="warning">
             <AssignmentRows selectable slug={slug} rows={overdue} today={today} showAthlete />
           </Section>
         )}
-        {dueSoon.length > 0 && (
+        {!byAthlete && dueSoon.length > 0 && (
           <Section label="Due Soon" count={dueSoon.length} role="time" kind="clock">
             <AssignmentRows selectable slug={slug} rows={dueSoon} today={today} showAthlete />
           </Section>
         )}
-        {later.length > 0 && (
+        {!byAthlete && later.length > 0 && (
           <Section label="Open" count={later.length} role="contact" kind="checklist">
             <AssignmentRows selectable slug={slug} rows={later} today={today} showAthlete />
           </Section>

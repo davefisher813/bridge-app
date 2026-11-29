@@ -39,7 +39,16 @@ const nextConfig: NextConfig = {
   // The short address people try for the Campaigns screen, which lives
   // under Fundraising with the rest of the money screens.
   async redirects() {
-    return [{ source: "/org/:slug/campaigns", destination: "/org/:slug/fundraising/campaigns", permanent: false }];
+    return [
+      { source: "/org/:slug/campaigns", destination: "/org/:slug/fundraising/campaigns", permanent: false },
+      // B5, 2026-11-28: Targets lived at /board while Board was
+      // /board-governance (audit Finding 32). Targets is /targets now; an
+      // old bookmark lands on the same page.
+      { source: "/org/:slug/board", destination: "/org/:slug/targets", permanent: true },
+      { source: "/org/:slug/board/:path*", destination: "/org/:slug/targets/:path*", permanent: true },
+      // B5: Advisor Hub joined Advisors (audit Finding 47).
+      { source: "/org/:slug/advisor-hub", destination: "/org/:slug/advisors", permanent: true },
+    ];
   },
   turbopack: { resolveAlias: turbopackAliases },
   webpack: (config) => {

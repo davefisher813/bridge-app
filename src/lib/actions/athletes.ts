@@ -341,7 +341,7 @@ export async function updateAthlete(
 
   revalidatePath(`/org/${slug}/roster`);
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}`);
   redirect(noteError ? `/org/${slug}/roster/${athleteId}?notice=${encodeURIComponent(`Saved. ${noteError}`)}` : `/org/${slug}/roster/${athleteId}`);
 }
@@ -426,7 +426,7 @@ export async function removeAthlete(slug: string, athleteId: string): Promise<vo
 
   revalidatePath(`/org/${slug}/roster`);
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
-  revalidatePath(`/org/${slug}/board`);
+  revalidatePath(`/org/${slug}/targets`);
   revalidatePath(`/org/${slug}/mine`);
   revalidatePath(`/org/${slug}`);
   redirect(`/org/${slug}/roster?notice=${encodeURIComponent(`${row.name} was removed from the roster.`)}`);

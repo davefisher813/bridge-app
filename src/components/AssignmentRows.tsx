@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/copy/personName";
 import { longDate } from "@/lib/copy/dates";
 import {
   ASSIGNMENT_CATEGORY_LABEL,
@@ -59,7 +60,8 @@ export function dueLabel(dueOn: string | null): string {
 // a BulkSelect); it shows only while the person is selecting.
 export function AssignmentRow({ slug, row, today, showAthlete = false, selectable = false }: { slug: string; row: Assignment | OrgAssignment; today: string; showAthlete?: boolean; selectable?: boolean }) {
   const chip = ASSIGNMENT_STATUS_CHIP[row.status];
-  const athlete = showAthlete && "athleteName" in row ? row.athleteName : null;
+  // Written the way the roster writes it (B5, audit Finding 45).
+  const athlete = showAthlete && "athleteName" in row ? displayName(row.athleteName) : null;
   const meta = [athlete, ASSIGNMENT_CATEGORY_LABEL[row.category], dueLabel(row.dueOn)].filter(Boolean).join(" · ");
   return (
     <Row

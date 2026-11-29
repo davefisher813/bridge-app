@@ -170,9 +170,9 @@ describe("LAW: a coach picked from the directory fills what is blank, and only t
   // Plant: passed no coaches to TargetForm on the edit page; the list
   // came back empty.
   it("Add Target and Edit Target suggest the picked school's coaches", async () => {
-    const edit = await render("@/app/org/[slug]/board/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const edit = await render("@/app/org/[slug]/targets/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     expect(datalist(edit, "target-coach")).toMatch(/Fixture Assistant[\s\S]*Fixture Head/);
-    const add = await render("@/app/org/[slug]/board/new/page", { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({}) });
+    const add = await render("@/app/org/[slug]/targets/new/page", { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({}) });
     expect(add).toContain('id="target-coach-options"');
   });
 });
@@ -259,7 +259,7 @@ describe("LAW: notes on the log and on a window are multi-line and saved (B2, B7
   // Plant: turned the visit Impression back into a one-line Field; the
   // textarea for it was gone.
   it("the log's Notes, and a visit's Impression, Next Step and Notes, are multi-line boxes", async () => {
-    const html = await render("@/app/org/[slug]/board/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
+    const html = await render("@/app/org/[slug]/targets/[id]/edit/page", { params: p({ slug: ORG_WITH_MODULES, id: IDS.target }) });
     for (const name of ["notes", "impression", "nextStep"]) expect(html).toMatch(new RegExp(`<textarea[^>]*name="${name}"`));
     expect(html).not.toMatch(/<input[^>]*name="(impression|nextStep)"/);
   });

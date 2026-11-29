@@ -166,13 +166,13 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
     <Screen
       title="Targets"
       lede={narrowedBy ? `${shown.length} of ${rows.length}, ${narrowedBy}` : undefined}
-      action={canEdit ? <AddButton href={`/org/${slug}/board/new`} label="Add" /> : undefined}
+      action={canEdit ? <AddButton href={`/org/${slug}/targets/new`} label="Add" /> : undefined}
     >
-      {narrowedBy && <TextLink href={`/org/${slug}/board`}>Show Every Target</TextLink>}
+      {narrowedBy && <TextLink href={`/org/${slug}/targets`}>Show Every Target</TextLink>}
       {(rows.length > 5 || q) && <SearchField initial={q} placeholder="An athlete, a school, a sport or a coach" />}
       {shown.length === 0 ? (
         <>
-          <EmptyState kind="target" title={q || narrowedBy ? "Nothing Matches" : "No Recruiting Targets Yet"} action={!q && canEdit && <LinkButton href={`/org/${slug}/board/new`}>Add the First Target</LinkButton>} />
+          <EmptyState kind="target" title={q || narrowedBy ? "Nothing Matches" : "No Recruiting Targets Yet"} action={!q && canEdit && <LinkButton href={`/org/${slug}/targets/new`}>Add the First Target</LinkButton>} />
         </>
       ) : (
         <BulkSelect
@@ -219,7 +219,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
               <Row
                 key={r.id}
                 select={<BulkCheck id={r.id} label={`${r.athleteName} to ${r.schoolName}`} />}
-                href={`/org/${slug}/board/${r.id}`}
+                href={`/org/${slug}/targets/${r.id}`}
                 kind="school"
                 role={statusRole(r.status)}
                 title={r.athleteName}

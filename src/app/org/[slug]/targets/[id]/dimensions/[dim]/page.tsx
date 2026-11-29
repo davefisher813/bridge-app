@@ -67,7 +67,7 @@ export default async function DimensionPage({ params }: { params: Promise<{ slug
   if (!bundle.fit) {
     const placed = isPlacedStatus(bundle.athleteStatus);
     return (
-      <Screen title={meta.label} back={{ href: `/org/${slug}/board/${id}`, label: bundle.school.name }}>
+      <Screen title={meta.label} back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}>
         <EmptyState kind={meta.kind} title={placed ? "No Score While Placed" : "No Score While Inactive"}>
           {placed
             ? `${bundle.athlete.name} is ${bundle.athleteStatus}, so recruiting is done and nothing is scored.`
@@ -88,7 +88,7 @@ export default async function DimensionPage({ params }: { params: Promise<{ slug
   return (
     <Screen
       title={meta.label}
-      back={{ href: `/org/${slug}/board/${id}`, label: bundle.school.name }}
+      back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}
       action={<Figure tone={scoreRole(d.score)}>{d.score}</Figure>}
     >
       {/* A veto is not a low score, and the difference matters enough to
@@ -125,7 +125,7 @@ export default async function DimensionPage({ params }: { params: Promise<{ slug
         <Note title={CONFIDENCE_LABEL[d.confidence] ?? d.confidence}>{CONFIDENCE_NOTE[d.confidence] || undefined}</Note>
       </Section>
 
-      <LinkButton href={`/org/${slug}/board/${id}`} variant="secondary">
+      <LinkButton href={`/org/${slug}/targets/${id}`} variant="secondary">
         Back to the Full Score
       </LinkButton>
     </Screen>

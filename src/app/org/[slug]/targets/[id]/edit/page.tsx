@@ -66,7 +66,7 @@ export default async function EditTargetPage({ params, searchParams }: { params:
   const comms = commRows ?? [];
   const visits = visitRows ?? [];
   const aid = aidFromRow(target.aid);
-  const base = `/org/${slug}/board/${id}`;
+  const base = `/org/${slug}/targets/${id}`;
 
   return (
     <Screen title="Edit Target" back={{ href: base, label: "Target" }}>

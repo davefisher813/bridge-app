@@ -157,7 +157,7 @@ describe("LAW: a created row carries the org that created it", () => {
   it("addMatchToBoard stamps org_id and lands at the Target stage", async () => {
     const { addMatchToBoard } = await import("@/lib/actions/matching");
     const r = await run(() => addMatchToBoard(ORG_WITH_MODULES, IDS.athleteNoGpa, IDS.school));
-    expect(r.redirect).toContain("/board/");
+    expect(r.redirect).toContain("/targets/");
     const [w] = inserts("recruiting_targets");
     const row = w!.rows[0] as { org_id: string; status: string };
     expect(row.org_id).toBe(data.orgs[0].id);
@@ -331,7 +331,7 @@ describe("LAW: a foreign key from another org is refused", () => {
     const r = await run(() =>
       createTarget(ORG_WITH_MODULES, { errors: {} }, form({ athleteId: IDS.athlete, schoolId: IDS.school, status: "Target" })),
     );
-    expect(r.redirect).toContain("/board");
+    expect(r.redirect).toContain("/targets");
     expect(inserts("recruiting_targets")[0]?.rows[0]?.org_id).toBe(data.orgs[0].id);
   });
 
@@ -1833,7 +1833,7 @@ describe("LAW: enrolling closes out recruiting, and nothing else does it silentl
   it("a board commit makes the athlete Committed, and taking it back makes them Active again", async () => {
     const { updateTarget } = await import("@/lib/actions/targets");
     const commit = await run(() => updateTarget(ORG_WITH_MODULES, IDS.target, { errors: {} }, form({ athleteId: IDS.athlete, schoolId: IDS.school, status: "Committed" })));
-    expect(commit.redirect).toContain(`/board/${IDS.target}`);
+    expect(commit.redirect).toContain(`/targets/${IDS.target}`);
     expect(writes.find((w) => w.table === "athletes" && w.op === "update")?.rows[0]).toMatchObject({ status: "Committed" });
     expect(data.athletes.find((a) => a.id === IDS.athlete)?.status).toBe("Committed");
 
@@ -2113,7 +2113,7 @@ describe("LAW: reopening restores exactly what the close-out closed", () => {
 
     const scored = writes.filter((w) => w.table === "athlete_school_fits" && w.op === "upsert").flatMap((w) => w.rows as { athlete_id: string }[]);
     expect(scored.some((row) => row.athlete_id === IDS.athleteEnrolled)).toBe(true);
-    expect(revalidated).toEqual(expect.arrayContaining([`/org/${ORG_WITH_MODULES}`, `/org/${ORG_WITH_MODULES}/roster`, `/org/${ORG_WITH_MODULES}/board`]));
+    expect(revalidated).toEqual(expect.arrayContaining([`/org/${ORG_WITH_MODULES}`, `/org/${ORG_WITH_MODULES}/roster`, `/org/${ORG_WITH_MODULES}/targets`]));
   });
 
   it("a Graduated athlete leaves as a grad transfer by default, with the degree marked complete", async () => {

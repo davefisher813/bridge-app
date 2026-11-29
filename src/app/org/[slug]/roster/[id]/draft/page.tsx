@@ -38,7 +38,7 @@ export default async function DraftAthletePage({ params }: { params: Promise<{ s
       {closing.length > 0 && (
         <Section label="Will Close" count={closing.length} role="place" kind="school">
           {closing.map((t) => (
-            <Row key={t.id} href={`/org/${slug}/board/${t.id}`} kind="school" role={statusRole(t.status)} title={t.schoolName} trailing={<StatusPill status={t.status} />} />
+            <Row key={t.id} href={`/org/${slug}/targets/${t.id}`} kind="school" role={statusRole(t.status)} title={t.schoolName} trailing={<StatusPill status={t.status} />} />
           ))}
         </Section>
       )}

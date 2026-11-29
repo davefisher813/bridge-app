@@ -41,7 +41,7 @@ export default async function NewApprovedListPage({
 
   const supabase = await createClient();
   const schoolName = (school ?? "").trim();
-  const back = { href: `/org/${slug}/approved-courses`, label: "Approved Lists" };
+  const back = { href: `/org/${slug}/approved-courses`, label: "Approved Courses" };
 
   if (!schoolName) {
     const options = (await loadHighSchoolOptions(supabase, org.id)).map((o) => ({ value: o.value, label: o.label }));

@@ -6,7 +6,7 @@ import { deleteSchool, mergeSchool, updateSchool } from "@/lib/actions/schools";
 import { SchoolForm, type SchoolFormInitialValues } from "@/components/SchoolForm";
 import { schoolRowToFitSchool, type SchoolRow } from "@/lib/data/fitAdapters";
 import { loadDirectory } from "@/lib/data/schoolDirectory";
-import { ConfirmButton, Form, Notice, Screen, Section, SelectField } from "@/components/kit";
+import { ConfirmButton, Form, Notice, SchoolPicker, Screen, Section } from "@/components/kit";
 
 export const dynamic = "force-dynamic";
 
@@ -80,16 +80,7 @@ export default async function EditSchoolPage({ params, searchParams }: { params:
       <Section label="Duplicate or Mistake" role="danger" kind="warning">
         {others.length > 0 && (
           <Form action={mergeSchool.bind(null, slug, id)}>
-            <SelectField name="mergeInto" label="Merge Into" defaultValue="">
-              <option value="" disabled>
-                Pick the School to Keep
-              </option>
-              {others.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {[s.name, s.division, s.state].filter(Boolean).join(" · ")}
-                </option>
-              ))}
-            </SelectField>
+            <SchoolPicker name="mergeInto" label="Merge Into" defaultValue="" placeholder="Pick the School to Keep" options={others.map((s) => ({ value: s.id, label: [s.name, s.division, s.state].filter(Boolean).join(" · ") }))} />
             <ConfirmButton
               title={`Merge ${school.name}?`}
               body="Everything that points at this school moves to the one you picked, then this row is deleted for every organization. It cannot be undone."

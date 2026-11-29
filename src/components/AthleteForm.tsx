@@ -242,7 +242,12 @@ export function AthleteForm({
           ))}
         </SelectField>
       </Grid2>
-      <CheckField name="gpaVerified" label="GPA Verified" defaultChecked={f("gpaVerified") === "on" || !!initialValues.gpaVerified} />
+      <CheckField
+        name="gpaVerified"
+        label="GPA Verified"
+        hint="Tick once an Admin has checked the GPA against an official transcript. Matching trusts a verified GPA more than a reported one."
+        defaultChecked={f("gpaVerified") === "on" || !!initialValues.gpaVerified}
+      />
       {!editing && (
         <SelectField name="advisorId" label="Advisor" defaultValue={advisors.some((a) => a.id === f("advisorId")) ? f("advisorId") : ""} error={err("advisorId")}>
           <option value="">Nobody Yet</option>
@@ -377,6 +382,7 @@ export function AthleteForm({
           athletic score by position group; blank means metrics alone. */}
       <Stack gap={3}>
         <Label caps>Admin Assessment</Label>
+        <Label>An Admin&apos;s own scouting grades for this athlete, filled in by an Admin who has seen them play. They feed the athletic part of the match score.</Label>
         <Grid2>
           {GRADE_KEYS.map((k) => (
             <Field key={k} name={k} label={gradeLabel(k, sport)} type="number" min={GRADE_MIN} max={GRADE_MAX} step="5" inputMode="numeric" defaultValue={f(k)} error={err(k)} />

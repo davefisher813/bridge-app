@@ -22,8 +22,8 @@ const ORG_TABS: { href: string; label: string; kind: RowKind }[] = [
   { href: "", label: "Today", kind: "org" },
   { href: "roster", label: "Athletes", kind: "athlete" },
   // Targets, not Board: "most won't get what that means" (Dave,
-  // 2026-09-21). The route stays /board.
-  { href: "board", label: "Targets", kind: "target" },
+  // 2026-09-21). The route is /targets since B5 (2026-11-28); /board redirects.
+  { href: "targets", label: "Targets", kind: "target" },
   { href: "more", label: "More", kind: "settings" },
 ];
 

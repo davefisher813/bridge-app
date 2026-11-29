@@ -48,7 +48,7 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
   const reopening = targets.filter((t) => t.status === "Not Interested" && !!t.closedFrom);
 
   const currentSchool = committed?.school?.name ?? currentSchoolOf(athlete.detail) ?? "";
-  const placementHref = committed ? `/org/${slug}/board/${committed.id}` : `/org/${slug}/roster/${id}/edit`;
+  const placementHref = committed ? `/org/${slug}/targets/${committed.id}` : `/org/${slug}/roster/${id}/edit`;
   const kinds = RECRUIT_TYPES.filter((r) => r.value !== "hs");
 
   return (
@@ -66,7 +66,7 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
           {reopening.map((t) => (
             <Row
               key={t.id}
-              href={`/org/${slug}/board/${t.id}`}
+              href={`/org/${slug}/targets/${t.id}`}
               kind="school"
               role={statusRole(t.closedFrom ?? "In Contact")}
               title={t.school?.name ?? "Unknown School"}
@@ -84,7 +84,7 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
       {committed && (
         <Section label="Will Close" count={1} role="place" kind="school">
           <Row
-            href={`/org/${slug}/board/${committed.id}`}
+            href={`/org/${slug}/targets/${committed.id}`}
             kind="school"
             role={statusRole("Committed")}
             title={committed.school?.name ?? "Unknown School"}
