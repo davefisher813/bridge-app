@@ -74,7 +74,8 @@ export function athleteRowToFitAthlete(row: AthleteRow, metrics: MetricRow[] = [
     name: row.name,
     sport: row.sport,
     position: row.position ?? undefined,
-    gpa: row.gpa ?? undefined,
+    // A 4-byte float column: rounded to two places on read (B5).
+    gpa: row.gpa != null ? Math.round(Number(row.gpa) * 100) / 100 : undefined,
     gpaVerified: row.gpa_verified,
     isInternational: row.is_international,
     toeflScore: row.toefl_score ?? undefined,

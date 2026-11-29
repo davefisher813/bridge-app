@@ -69,7 +69,7 @@ export default async function EligibilityPage({ params }: { params: Promise<{ sl
   // Every GPA and every subject total is read off the courses, so each
   // of them opens the transcript it was read from.
   const transcriptHref = `${athleteHome(slug, id, user.role)}/transcript`;
-  const transcriptGpa = athlete.gpa === null || athlete.gpa === undefined ? null : Number(athlete.gpa);
+  const transcriptGpa = athlete.gpa === null || athlete.gpa === undefined ? null : Math.round(Number(athlete.gpa) * 100) / 100;
 
   const uploader = canUpload && (
     <Section label={courses.length ? "Add Another Transcript" : "Add a Transcript"} role="contact" kind="document">

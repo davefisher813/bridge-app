@@ -39,9 +39,13 @@ export function BulkSelect({
   noun,
   actions,
   children,
+  selectLabel = "Select",
 }: {
   // Every id on the screen, so Select All has something to select.
   ids: readonly string[];
+  // What the button says (B5, audit Finding 33): a screen can say what
+  // it selects and what happens next, e.g. "Select to Change Several".
+  selectLabel?: string;
   // "assignment", "document": singular, lower case. Pluralised by count.
   noun: string;
   actions: ReactNode;
@@ -100,7 +104,7 @@ export function BulkSelect({
       {ids.length > 0 && !selecting && (
         <div className="flex justify-end">
           <Button type="button" variant="secondary" inline onClick={() => setSelecting(true)}>
-            Select
+            {selectLabel}
           </Button>
         </div>
       )}
