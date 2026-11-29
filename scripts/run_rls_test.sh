@@ -164,6 +164,12 @@ su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0081_fundraising_
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0081_fundraising_year_budget.sql"
 echo "==> 0081 is reversible"
 
+echo "==> 0082: failed AI calls are recorded"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0082_docai_usage_failures.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0082_docai_usage_failures_down.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0082_docai_usage_failures.sql"
+echo "==> 0082 is reversible"
+
 echo "==> Seeding data and running RLS assertions"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/rls_test.sql"
 

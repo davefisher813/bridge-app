@@ -371,7 +371,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const stubRead = isStubReading(doc.read_by);
   let ledgerShowsRealRead = false;
   if (doc.read_by === null && !stubbed) {
-    const { data: calls } = await supabase.from("docai_usage").select("id").eq("org_id", org.id).eq("document_id", doc.id).limit(1);
+    const { data: calls } = await supabase.from("docai_usage").select("id").eq("org_id", org.id).eq("document_id", doc.id).eq("outcome", "worked").limit(1);
     ledgerShowsRealRead = ((calls ?? []) as unknown[]).length > 0;
   }
   const refusal = applyRefusal({ readBy: doc.read_by, stubbed, ledgerShowsRealRead });

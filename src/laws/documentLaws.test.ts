@@ -204,7 +204,7 @@ describe("LAW: a reading the stand-in made up never lands on an athlete (wired F
     expect(touchedAthlete()).toEqual([]);
 
     // The ledger shows a real model call for it: now it may be applied.
-    data.docai_usage!.push({ id: "du-legacy", org_id: bridge(), document_id: "doc-legacy", request_id: "req_legacy", model: "claude-opus-5", input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cache_write_tokens: 0, cost_cents: 1, created_at: new Date().toISOString() });
+    data.docai_usage!.push({ id: "du-legacy", org_id: bridge(), document_id: "doc-legacy", request_id: "req_legacy", model: "claude-opus-5", input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cache_write_tokens: 0, cost_cents: 1, outcome: "worked", error: null, created_at: new Date().toISOString() });
     const applied = await withKey(() => applyDocument(ORG_WITH_MODULES, "doc-legacy", IDS.athlete));
     expect(applied.ok).toBe(true);
     expect(writes.some((w) => w.table === "athletes" && w.op === "update")).toBe(true);

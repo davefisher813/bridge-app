@@ -4527,3 +4527,11 @@ Decision: every reading ends in one of three outcomes, decided in one place (src
 Data: the 5 documents on production stamped "Confidence was too low" all held real readings, so each was relabeled Read and used (route review, failure fields cleared, the model's own confidence kept). Lifecycle untouched: 139 documents, Needs Review 1, Ready 60, Archived 78, before and after.
 Not changed: a reading that is empty still lands in Needs Review. Processing can only move a document to Needs Review, and Ready is a person's tap (B3), so the screen says "Read fine, nothing in it to use" and a person moves it.
 Enforced by src/laws/b8VerdictLaws.test.ts.
+
+## 2026-11-29: B9, the AI spending screen shows failure
+
+Decision: every call to the AI writes a ledger row when it ends, worked or failed (migration 0082 adds outcome and error to docai_usage; applied to production as 20261129013249). The failure record is written in the caller's catch (src/lib/ai/anthropicCaller.ts, `fail`), so a bad key, a refusal, a timeout or the AI not reachable at all each leave a row with the reason the person sees. A failed call the provider did not bill costs $0.00; a billed one that could not be used keeps its cost.
+The Doc AI Spending screen lists every call this month, worked and failed, and its header is the sum of the listed amounts in whole cents (src/lib/ops/docaiHealth.ts). Found on production: the header said $0.06 over four calls that listed to $0.05 (exact 5.959 cents); it now says $0.05. More shows the same total. An AI Health block states the last successful read, the last failure, whether the key is working, and the last call of any kind, all driven by the ledger; a failing latest call reads Failing, never healthy.
+History is not rewritten: calls before Nov 29, 2026 left no failure rows (the Oct 23 to 27 dead-key weeks among them), and the screen says the date failures are recorded from.
+Limits: the rate limit and the month's call count read every row, failures included. The budget cap counts what was billed, so an unbilled failure adds $0.00 to it and a full count to the rate limit.
+Enforced by src/laws/b9SpendingLaws.test.ts.

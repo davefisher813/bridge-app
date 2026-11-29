@@ -1,4 +1,6 @@
-// The month's Doc AI spend against the org's cap.
+// The month's Doc AI spend against the org's cap. Every recorded call
+// attempt counts, worked or failed (B9): the cap counts what was billed,
+// and the call count and the rate limit count every attempt.
 //
 // Read from docai_usage rows (migration 0025) through the caller's own
 // client, so RLS decides which org's ledger this is. The month is the
@@ -6,12 +8,17 @@
 // accounting period, and a day of drift at the edges is fine.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { listedCents } from "@/lib/ops/docaiHealth";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
 
 export interface MonthSpend {
   spentCents: number;
+  // The same month as the spending screen lists it, call by call in
+  // whole cents, so More and the screen show one total (B9).
+  listedCents: number;
+  failed: number;
   capCents: number;
   calls: number;
   exhausted: boolean;
@@ -25,12 +32,14 @@ export async function loadMonthSpend(client: Client, orgId: string, now = new Da
   const since = monthStart(now);
   const [{ data: org }, { data: rows }] = await Promise.all([
     client.from("orgs").select("docai_budget_cents").eq("id", orgId).maybeSingle(),
-    client.from("docai_usage").select("cost_cents, created_at").eq("org_id", orgId).gte("created_at", since),
+    client.from("docai_usage").select("cost_cents, created_at, outcome").eq("org_id", orgId).gte("created_at", since),
   ]);
   const capCents = Number((org as { docai_budget_cents?: number } | null)?.docai_budget_cents ?? 0);
-  const thisMonth = (rows ?? []) as { cost_cents: number | string; created_at: string }[];
+  const thisMonth = (rows ?? []) as { cost_cents: number | string; created_at: string; outcome?: string | null }[];
   const spentCents = Math.round(thisMonth.reduce((s, r) => s + Number(r.cost_cents), 0) * 1000) / 1000;
-  return { spentCents, capCents, calls: thisMonth.length, exhausted: spentCents >= capCents };
+  const listed = thisMonth.reduce((s, r) => s + listedCents(Number(r.cost_cents)), 0);
+  const failed = thisMonth.filter((r) => r.outcome === "failed").length;
+  return { spentCents, listedCents: listed, failed, capCents, calls: thisMonth.length, exhausted: spentCents >= capCents };
 }
 
 export function dollars(cents: number): string {
@@ -48,19 +57,54 @@ export interface UsageCall {
   outputTokens: number;
   documentId: string | null;
   documentName: string | null;
+  // B9: worked or failed, and why a failed one failed.
+  outcome: "worked" | "failed";
+  error: string | null;
 }
 
-// This month's calls, newest first, capped at 100 rows (a month at the
-// default budget is on the order of a hundred reads).
+const LEDGER_COLUMNS = "id, created_at, model, cost_cents, input_tokens, output_tokens, document_id, outcome, error";
+
+interface LedgerRow {
+  id: string;
+  created_at: string;
+  model: string;
+  cost_cents: number | string;
+  input_tokens: number;
+  output_tokens: number;
+  document_id: string | null;
+  outcome?: string | null;
+  error?: string | null;
+}
+
+// Every call this month, newest first, worked and failed (B9). No longer
+// cut at a hundred: the month total is the sum of this list, so the list
+// holds the whole month. A month at the default budget is on the order
+// of a hundred reads; the ceiling is far above that.
+export const MONTH_CALLS_CEILING = 5000;
+
 export async function loadMonthCalls(client: Client, orgId: string, now = new Date()): Promise<UsageCall[]> {
   const { data } = await client
     .from("docai_usage")
-    .select("id, created_at, model, cost_cents, input_tokens, output_tokens, document_id")
+    .select(LEDGER_COLUMNS)
     .eq("org_id", orgId)
     .gte("created_at", monthStart(now))
     .order("created_at", { ascending: false })
-    .limit(100);
-  const rows = (data ?? []) as { id: string; created_at: string; model: string; cost_cents: number | string; input_tokens: number; output_tokens: number; document_id: string | null }[];
+    .limit(MONTH_CALLS_CEILING);
+  return withNames(client, orgId, (data ?? []) as LedgerRow[]);
+}
+
+// The newest call that worked and the newest that failed, any month: the
+// health state is driven by the record itself (B9 section 3).
+export async function loadLastCalls(client: Client, orgId: string): Promise<{ lastWorked: UsageCall | null; lastFailed: UsageCall | null }> {
+  const [{ data: w }, { data: f }] = await Promise.all([
+    client.from("docai_usage").select(LEDGER_COLUMNS).eq("org_id", orgId).eq("outcome", "worked").order("created_at", { ascending: false }).limit(1),
+    client.from("docai_usage").select(LEDGER_COLUMNS).eq("org_id", orgId).eq("outcome", "failed").order("created_at", { ascending: false }).limit(1),
+  ]);
+  const named = await withNames(client, orgId, [...((w ?? []) as LedgerRow[]), ...((f ?? []) as LedgerRow[])]);
+  return { lastWorked: named.find((c) => c.outcome === "worked") ?? null, lastFailed: named.find((c) => c.outcome === "failed") ?? null };
+}
+
+async function withNames(client: Client, orgId: string, rows: LedgerRow[]): Promise<UsageCall[]> {
   const ids = [...new Set(rows.map((r) => r.document_id).filter((v): v is string => !!v))];
   const { data: docs } = ids.length ? await client.from("documents").select("id, file_name, title").eq("org_id", orgId).in("id", ids) : { data: [] as { id: string; file_name: string; title: string | null }[] };
   const names = new Map(((docs ?? []) as { id: string; file_name: string; title: string | null }[]).map((d) => [d.id, d.title ?? d.file_name]));
@@ -73,6 +117,8 @@ export async function loadMonthCalls(client: Client, orgId: string, now = new Da
     outputTokens: r.output_tokens,
     documentId: r.document_id,
     documentName: r.document_id ? (names.get(r.document_id) ?? null) : null,
+    outcome: r.outcome === "failed" ? ("failed" as const) : ("worked" as const),
+    error: r.outcome === "failed" ? (r.error ?? null) : null,
   }));
 }
 
