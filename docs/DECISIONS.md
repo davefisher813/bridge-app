@@ -4514,3 +4514,9 @@ Decision: Approved Lists is named Approved Courses; a pasted title keeps every p
 Data (production, Dave's order through Alfred): the invite to dfisher2424@gmail.com is withdrawn the way the app removes a member, with its activity line; Members now holds Dave and Henry Tolentino (waiting).
 Not done, needs the next word: Henry Tolentino's resend sends an email through Supabase Auth from the app's own Resend Invite, which this seat cannot reach; Dave taps Resend Invite on Henry's member page. The twelve advisor proposals: Ismael Rogers Cedeño and Anthony Basilio already have Dave; Julian Villafane is not on the roster; the other nine go to Mike and Kev, who are not Admins in the app, and an advisor must be an Admin. Adding Mike and Kev (with their emails, or without, per Dave's Oct 17 direction) is an authority change outside the filed order.
 The ALL-CAPS athlete names in Assignments (Finding 45) are not in the data or the code today; names there now go through the roster's own formatting.
+
+## 2026-11-28: B6, the athlete side
+
+Found: the athlete side already existed. An Athlete login (family role, tied to one athlete through athlete_guardians) lands on that athlete's own view, which holds the profile, assignments, colleges (targets) and documents, read through functions that leave out staff columns (0063, 0065), with athlete files readable only by the athlete, the advisor and the Master Account (0077). The RLS suite proves an Athlete login reads only its own athlete.
+Built: the roster says, for an Admin, whether each athlete has a login; View As names an Athlete login for its athlete ("Fixture Athlete", "Login: Fixture Parent") instead of the role (audit Finding 30).
+Not done here: the live test with a test athlete login needs a real sign-in on the live app, and creating a login sends an email (Supabase Auth), which this seat cannot do. No real athlete login was created.

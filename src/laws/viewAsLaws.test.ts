@@ -1550,7 +1550,8 @@ describe("LAW: the View As screens are the Admin's, list only this organization'
   it("each level lists its people by name with their Title, and the Athlete list shows who they see", async () => {
     asData(true);
     const athletes = await screen(PEOPLE_PAGE, { params: p({ slug, role: "athlete" }) });
-    expect(athletes).toMatch(/Athletes[\s\S]*Fixture Parent[\s\S]*Sees[\s\S]*Fixture Athlete/);
+    // B6: an Athlete login is named for its athlete, the login below.
+    expect(athletes).toMatch(/Athletes[\s\S]*Fixture Athlete[\s\S]*Login: Fixture Parent/);
     expect(athletes).toMatch(/<button[^>]*>View As<\/button>/);
     expect(athletes).not.toMatch(/Example Member|Fixture Second Admin|Example Owner/);
     const viewers = await screen(PEOPLE_PAGE, { params: p({ slug, role: "viewer" }) });

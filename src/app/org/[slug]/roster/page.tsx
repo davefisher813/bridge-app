@@ -109,7 +109,7 @@ export default async function RosterPage({
   const canEdit = (STAFF_ROLES as string[]).includes(user.role);
 
   const supabase = await createClient();
-  const [{ data: athletes }, { data: committedRows }, advisors] =
+  const [{ data: athletes }, { data: committedRows }, advisors, { data: loginRows }] =
     await Promise.all([
       supabase
         .from("athletes")
@@ -125,7 +125,12 @@ export default async function RosterPage({
         .eq("org_id", org.id)
         .eq("status", "Committed"),
       canEdit ? loadAdvisorChoices(supabase, org.id) : Promise.resolve([]),
+      // Which athletes have a login of their own (B6, 2026-11-28): an
+      // Athlete login is an org member with the family role linked to the
+      // athlete through athlete_guardians.
+      canEdit ? supabase.from("athlete_guardians").select("athlete_id, user_id").eq("org_id", org.id) : Promise.resolve({ data: [] }),
     ]);
+  const hasLogin = new Set(((loginRows ?? []) as { athlete_id: string }[]).map((g) => g.athlete_id));
   const committedByAthlete = new Map<
     string,
     { id: string; status: string; schoolName: string | null }[]
@@ -192,7 +197,7 @@ export default async function RosterPage({
       select={canEdit ? <BulkCheck id={a.id} label={a.name} /> : undefined}
       leading={<Avatar name={a.name} />}
       title={a.name}
-      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""} · ${a.placement ? placementLine(a.placement) : (RECRUIT_TYPE_LABEL[a.recruit_type] ?? a.recruit_type)}`}
+      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""} · ${a.placement ? placementLine(a.placement) : (RECRUIT_TYPE_LABEL[a.recruit_type] ?? a.recruit_type)}${canEdit ? ` · ${hasLogin.has(a.id) ? "Has a login" : "No login yet"}` : ""}`}
       trailing={
         <>
           <Body weight="semibold" numeric>

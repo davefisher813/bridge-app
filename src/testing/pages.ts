@@ -286,7 +286,7 @@ export const PAGES: Array<{ name: string; path: string; props: Record<string, un
   // start it, and the banner on a staff, an Athlete and a Viewer screen
   // while one is live.
   { name: "view-as", path: "@/app/org/[slug]/view-as/page", props: { params: p({ slug: ORG_WITH_MODULES }) }, expect: /Choose a Level[\s\S]*Athlete[\s\S]*Viewer[\s\S]*Admin/ },
-  { name: "view-as-athletes", path: "@/app/org/[slug]/view-as/[role]/page", props: { params: p({ slug: ORG_WITH_MODULES, role: "athlete" }) }, expect: /Fixture Parent[\s\S]*Fixture Athlete[\s\S]*View As/ },
+  { name: "view-as-athletes", path: "@/app/org/[slug]/view-as/[role]/page", props: { params: p({ slug: ORG_WITH_MODULES, role: "athlete" }) }, expect: /Fixture Athlete[\s\S]*Login: Fixture Parent[\s\S]*View As/ },
   { name: "view-as-viewers", path: "@/app/org/[slug]/view-as/[role]/page", props: { params: p({ slug: ORG_WITH_MODULES, role: "viewer" }) }, expect: /Example Member[\s\S]*View As/ },
   { name: "view-as-admins", path: "@/app/org/[slug]/view-as/[role]/page", props: { params: p({ slug: ORG_WITH_MODULES, role: "admin" }) }, expect: /No Other Admins/ },
   { name: "viewing-family", path: "@/app/org/[slug]/family/page", props: { params: p({ slug: ORG_WITH_MODULES }) }, expect: /Viewing as Fixture Parent[\s\S]*Your Athletes[\s\S]*Fixture Athlete/, as: OWNER_ID, viewing: FAMILY_ID },
