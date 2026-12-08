@@ -19,6 +19,7 @@
 
 import { tokenizeCsv, type CsvRecord } from "@/lib/schools/csv";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
+import { makeSchoolMatcher } from "@/lib/schools/names";
 import { TARGET_STATUSES } from "@/lib/validation/target";
 
 export type ListField = "school" | "division" | "city" | "state" | "conference" | "coachName" | "coachRole" | "coachEmail" | "coachPhone" | "status" | "lastCommunication" | "visitDate" | "notes";
@@ -162,8 +163,8 @@ export function planCollegeList(
     else ignoredColumns.push({ header: h.trim(), why: NOT_TAKEN[key] ?? "not a field the app keeps" });
   });
 
-  const byName = new Map<string, ListSchool[]>();
-  for (const s of ctx.schools) byName.set(norm(s.name), [...(byName.get(norm(s.name)) ?? []), s]);
+  // One matcher for every name a list may use (src/lib/schools/names.ts).
+  const match = makeSchoolMatcher(ctx.schools);
 
   const seen = new Map<string, number>();
   const rows: PlannedRow[] = [];
@@ -188,28 +189,35 @@ export function planCollegeList(
 
     const warnings: string[] = [];
 
-    // The school, by its full name; then without bracketed notes.
-    let matches = byName.get(norm(raw)) ?? [];
+    // The school: its name as written, then the same name with any
+    // bracketed words read past. A full name ("Columbia University") finds
+    // the short one on file ("Columbia"), and the row says so.
+    let named = match(raw);
     let bracketNote = "";
-    if (matches.length === 0) {
+    if (!named.school) {
       const { bare, brackets } = withoutBrackets(raw);
       if (bare && bare !== raw) {
-        matches = byName.get(norm(bare)) ?? [];
-        if (matches.length === 1) {
+        const again = match(bare);
+        if (again.school) {
+          named = again;
           bracketNote = brackets;
-          warnings.push(`Read as ${matches[0]!.name}; the words in brackets were kept in the notes.`);
+          warnings.push(`Read as ${again.school.name}; the words in brackets were kept in the notes.`);
         }
       }
+    } else if (named.how !== "exact") {
+      warnings.push(`Read as ${named.school.name}, the name on file.`);
     }
-    if (matches.length === 0) {
-      rows.push(refuse(`No school named "${raw}" is on file. Use the school's full official name, or add the school under Schools first.`));
+    if (!named.school) {
+      rows.push(
+        refuse(
+          named.reason === "ambiguous"
+            ? `"${raw}" could be ${named.candidates.map((c) => c.name).join(" or ")}. Add this one from the board, where you can pick which.`
+            : `No school named "${raw}" is on file. Use the school's full official name, or add the school under Schools first.`,
+        ),
+      );
       continue;
     }
-    if (matches.length > 1) {
-      rows.push(refuse(`More than one school on file is named "${raw}". Add this one from the board, where you can pick which.`));
-      continue;
-    }
-    const school = matches[0]!;
+    const school = named.school;
 
     // Status, in the app's words; blank is Target.
     const statusRaw = get("status");

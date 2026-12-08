@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { NO_CONFIDENCE_LINE, OUTCOME_LABEL, readingIsEmpty, shownConfidence } from "@/lib/docai/outcome";
 import { documentDisplayName } from "@/lib/documents/title";
+import { LockedDocumentScreen } from "@/components/LockedDocument";
+import { lockedDocumentById } from "@/lib/data/lockedDocuments";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +20,7 @@ import { Avatar, Body, Button, Card, Chip, ConfirmButton, DownloadLink, Field, F
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { longDate } from "@/lib/copy/dates";
 import { formatBytes, formatLabelOf, readerCanRead, readerTextBlocker, type VaultFormat } from "@/lib/vault/format";
-import { isLifecycle, isStaleProcessing as isStaleLifecycle, type Lifecycle } from "@/lib/vault/lifecycle";
+import { documentState, isLifecycle, isStaleProcessing as isStaleLifecycle, outcomeOf, type Lifecycle } from "@/lib/vault/lifecycle";
 import { capPreviewText, pageFormatOf, previewKindOf, storedFormatOf } from "@/lib/vault/preview";
 import { readerText } from "@/lib/vault/textExtract";
 import { Note } from "@/components/EligibilityVerdict";
@@ -279,7 +281,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
   // Gone (deleted a moment ago, or never here): back to the library, never
   // an error screen (live test O2, 2026-10-16).
-  if (!data) redirect(`/org/${slug}/documents`);
+  if (!data) {
+    // A document this Admin may see but not open (migration 0078) has a
+    // page that says so; anything else that is gone goes back to the library.
+    const locked = await lockedDocumentById(supabase, org.id, id);
+    if (locked) return <LockedDocumentScreen slug={slug} doc={locked} />;
+    redirect(`/org/${slug}/documents`);
+  }
   const doc = data as DocDetail;
   // Stored text from older readings can still carry field talk (Alfred,
   // 2026-10-15); it is cleaned as it is shown, wherever it appears.
@@ -511,7 +519,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   // when it applied a reading.
   const chip = (
     <Stack gap={2}>
-      <LifecycleChip lifecycle={lifecycle} />
+      <LifecycleChip lifecycle={documentState(lifecycle, outcomeOf(doc.provenance))} />
       {isApplied && <Chip label="Applied" kind="check" role="committed" />}
     </Stack>
   );

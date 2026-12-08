@@ -194,3 +194,50 @@ describe("LAW: the import writes the plan row by row, on the test athlete only (
     expect(writes.filter((w) => w.op === "insert")).toHaveLength(0);
   });
 });
+
+// Dec 4, 2026 finish order, item 1: a full name on a list finds the short
+// name on file. Names below are the directory's own, checked on
+// production 2026-12-05. Verified this law bites: dropped the core-name
+// step from makeSchoolMatcher and watched Columbia and Holy Cross fail;
+// let an ambiguous core name pick the first school and watched the Miami
+// case fail; reverted each.
+import { coreKey, makeSchoolMatcher, OFFICIAL_NAMES } from "@/lib/schools/names";
+
+describe("LAW: one school, many names, never a guess (Dec 4 finish order)", () => {
+  const onFile = ["Columbia", "Columbia International University", "UConn", "University of Connecticut-Avery Point", "St. John's", "St. John Fisher University", "Holy Cross", "LIU", "Sacred Heart", "Tulane University", "Miami University", "University of Miami"].map((name, i) => ({ id: `s${i}`, name, division: "D1" }));
+  const match = makeSchoolMatcher(onFile);
+  const nameOf = (n: string) => {
+    const m = match(n);
+    return m.school ? m.school.name : m.reason;
+  };
+  it("the Paradis list's full names find the short names on file", () => {
+    expect(nameOf("Columbia University")).toBe("Columbia");
+    expect(nameOf("University of Connecticut")).toBe("UConn");
+    expect(nameOf("St. John's University")).toBe("St. John's");
+    expect(nameOf("Saint John's University")).toBe("St. John's");
+    expect(nameOf("College of the Holy Cross")).toBe("Holy Cross");
+    expect(nameOf("Long Island University")).toBe("LIU");
+    expect(nameOf("Sacred Heart University")).toBe("Sacred Heart");
+    expect(nameOf("Tulane University")).toBe("Tulane University");
+  });
+  it("a name never lands on a different school that shares a word", () => {
+    expect(nameOf("Columbia International University")).toBe("Columbia International University");
+    expect(nameOf("St. John Fisher University")).toBe("St. John Fisher University");
+    expect(nameOf("University of Connecticut-Avery Point")).toBe("University of Connecticut-Avery Point");
+  });
+  it("two schools behind one name is refused, never guessed", () => {
+    expect(nameOf("Miami")).toBe("ambiguous");
+    expect(nameOf("Nowhere University")).toBe("none");
+  });
+  it("the import says when it read a name as the one on file", () => {
+    const p = planCollegeList(`School Name,Status\nColumbia University,Target\nUniversity of Connecticut,Target`, { schools: onFile, onBoard: new Set(), contactKeys: new Set() });
+    expect(p.rows.map((r) => [r.outcome, r.target?.schoolName, r.warnings[0]])).toEqual([
+      ["add", "Columbia", "Read as Columbia, the name on file."],
+      ["add", "UConn", "Read as UConn, the name on file."],
+    ]);
+  });
+  it("every official name points at a short name, and core keys read Saint as St.", () => {
+    for (const short of Object.values(OFFICIAL_NAMES)) expect(short).toMatch(/^[A-Z][A-Za-z]+$/);
+    expect(coreKey("Saint John's University")).toBe(coreKey("St. John's"));
+  });
+});

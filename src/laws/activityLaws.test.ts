@@ -132,7 +132,9 @@ describe("LAW: a summary is built from a template, and no caller hands the log a
     expect(props.length).toBeGreaterThan(20);
     // `person` is a name like `advisor`; `setting` is a phrase the caller
     // builds from fixed module labels and amounts (migration 0051).
-    const allowed = new Set(["name", "from", "to", "advisor", "school", "kind", "date", "role", "athlete", "person", "setting"]);
+    // `nothingToUse` is a boolean (Dec 4 finish order, item 3): it picks
+    // between two fixed sentences and carries no text.
+    const allowed = new Set(["name", "from", "to", "advisor", "school", "kind", "date", "role", "athlete", "person", "setting", "nothingToUse"]);
     expect(props.filter((p) => !allowed.has(p))).toEqual([]);
     expect(block).not.toMatch(/\bnotes?\b|\bbody\b|\btext\b|\bextracted\b|\bcontent\b|\binstructions\b|\bsummary\b/);
   });

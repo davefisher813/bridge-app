@@ -4553,3 +4553,76 @@ Hardening: the plan is pure (src/lib/import/collegeList.ts) and the action write
 Dry run on one real list (read only, nothing written): of 28 schools, 17 match a school on file. 11 do not, among them Columbia, UConn, Tulane and "St. John's University" (on file as "St. John's" under Dave's B2 pick). Those rows would be refused by name; adding the schools under Schools first, or Dave's call on matching "St. John's University" to "St. John's", is on the needs list. Every row of that list carried a web address in Visit Date, which is why that column keeps the row instead of refusing it.
 Not built: athletes importing their own list from the athlete side, and creating schools from the list (B2 just made the school database one list; an import that adds schools would undo that quietly).
 Enforced by src/laws/b11ImportLaws.test.ts.
+
+## 2026-11-03: a file opens for the real user; the rest shows as locked (0078, draft)
+
+Decision (Dave, relayed by Alfred and Tony): who may open a file is the
+real signed-in person, never the person being viewed (View As keeps
+working for screens and never grants a file). A file belongs to an athlete's
+advisor, the athlete's own login and the Master Account. An Admin who cannot
+open a document still sees that it exists, locked: state and date only, the
+name, type and athlete never sent (design A, a lock row). Locked rows are
+view-only. An Admin may link an unlinked upload to an athlete they cannot
+open (`document_link_athlete`), after which it locks for them; a document
+that already names an athlete is moved only by the Master Account. Area
+approvers are deferred. Identity confirmation is not extended: advisor and
+Master Account only, and a refusal says so on screen.
+Reason: athlete data is visible only to the athlete, the advisor and Dave.
+Alternatives: hiding locked rows (breaks Needs Review counts); masking in
+the screen only (the data would still reach the phone).
+Consequences: migration 0078 is a draft for Tony's read and is not applied.
+Its master-only rule for an object with no document row stops a non-master
+Admin's or an Athlete's upload when Storage returns the row it inserted;
+Option B (the uploader reads their own unlisted upload) fixes that and is
+waiting on Tony and Dave. The app side is built to work before and after
+0078: the locked list and the link function are asked for, and a missing
+function means nothing is locked and the old update is used.
+
+## 2026-11-04: Tony's 0078 gate, changes requested and made
+
+Decision: (1) an athlete answering an assignment with a file (submit_assignment) is proved under the stricter documents_insert_guard (proofs S1 to S7: the answer files, the guardian, advisor and master read it, Athlete B, the unassigned Admin and a file the guardian did not upload are refused); the guard needed no change. (2) Option B stays unapplied and kept ready. (3) The document_linked activity line no longer names the athlete ("Linked a transcript to an athlete"); lines already written are shown masked. Severity: low. The line is readable by every Admin, and the row's athlete_id still says which athlete for screens that may name them; old rows keep their stored text. (4) The search_path fix for the four older helpers is 0079, drafted by Tony after 0078 lands; a law keeps 0078 from touching them.
+Consequences: the repo runner now restores the family upload policy to the form production holds before judging 0077 and 0078, because its earlier down-and-up cycles leave an older form. With Option B unapplied the two BLOCKER proofs fail by design: a non-master Admin's or an Athlete login's upload is refused if Storage returns the row it inserts. That is worth proving on a staging upload before 0078 is applied.
+
+## 2026-11-05: 0078 passed the staging upload test; not yet on production
+
+Decision: 0078 ran on a Supabase staging branch of Bridge-app (project ref
+kqvxkqqyojnnvkfkevhe, now deleted) and its real Storage upload test passed
+every step. Production stays on 0077 until Tony's final word and a backup
+or point-in-time-recovery check.
+Result: an Athlete login uploads an answer file, submits it with
+submit_assignment under the stricter insert guard and reads it back; a
+non-master Admin uploads a file, upload_is_mine returns true, and the Admin
+cannot read it back until a document row exists (the master-only rule). The
+two BLOCKER cases in the scratch proofs (an insert that returns the new row)
+did not occur in real Storage on a plain upload, so Option B stays unneeded
+and unapplied.
+How it ran: the Supabase connector asks a question on every write that the
+session cannot answer, so Alfred ran the migrations by hand in the branch SQL
+editor (scripts/staging/branch_0078/ holds the batches, the seed and the
+schema fingerprint). 0048 was missing from the branch because production got
+it by hand with no history row.
+Limit of the proof: the branch held the repo's policy set only. Production
+has three objects no migration creates (see the last section of
+migrations/APPLIED.md): the needs_review_shelf view, documents_no_delete
+and documents_family_insert. The family step passing on the stricter branch
+means it passes on production, since production only adds an allow rule.
+Open: a ruling on documents_family_insert (bring into the repo, drop, or
+accept); 0079, the search_path fix for the four older helpers, after 0078
+lands.
+
+## 2026-11-09: 0078 applied to production
+
+Decision: Dave handed Alfred the Bridge app decisions on Nov 9 and Alfred ordered 0078 applied: Tony's word is no longer a gate. Backup first, then apply, then test.
+What ran: the staging branch test (Nov 7) had passed every step. On Nov 9 a structural snapshot of the objects 0078 replaces was saved (scripts/snapshots/prod_pre_0078_2026-11-09.sql, each function body checked against its production md5), and public.documents (139 rows) was copied to schema backup_pre0078_20261109 with an identical md5 and no grants to the API roles. Then 0078 was applied as migration 20261109203802. All ten functions it defines match this repo's file byte for byte after applying it locally (md5), and the documents_read policy was replaced.
+Production check, rolled-back sessions as real users: the master account sees all 139 documents and all 167 files, and still sees all files while viewing as a Viewer; the two Viewer accounts see none (unchanged: the helper that scopes documents counts owners and staff only); a signed-in stranger and a true anonymous caller see none; linking is refused while viewing. Production holds one master and two Viewers, no non-master Admin and no Athlete login, so those two paths were proven only in the scratch proofs and on the staging branch.
+Not verified from here: Supabase's own platform backups (daily or point in time). The Management API token is invalid in this session; Alfred checks the dashboard.
+Consequences: the in-database copy and the snapshot stay until Alfred confirms the app behaves; then drop schema backup_pre0078_20261109. 0079 (search_path on the four older helpers) is now unblocked.
+
+
+## 2026-12-05: the Dec 4 finish order (items 1, 3, 5, 6)
+
+1. Schools: of the 11 names on the Paradis list that did not match, 6 were already on file under short names (Columbia, UConn, St. John's, Holy Cross, LIU, Sacred Heart) and 5 were truly missing: Tulane University, Alabama State University, Bethune-Cookman University, Grambling State University and University of Tampa were added to production (635 to 640), each with its conference spelled as the directory spells it and baseball sponsored. The import reads a name through one matcher (src/lib/schools/names.ts): the exact name, then a known official name for a short name on file (UConn, LIU, NJIT and the other acronyms the directory keeps), then the name without its generic words ("University", "College of the", Saint read as St.), only when that points to one school. Two schools behind one name are refused, never guessed. All 28 names on the Paradis list now resolve. Not changed: the Schools CSV import still matches exact names only, so it cannot quietly fold one school into another.
+3. A reading that came back with nothing to use (B8's read_empty) has its own state, Nothing to Use, worked out from the document's verdict by documentState; it is never listed or counted as Needs Review, and its log line says "Read a transcript for X: nothing in it to use". The lifecycle column is left as written, so Mark Ready and Archive work from it unchanged and no migration was needed. No live document is read-empty today.
+5. The athlete login indicator on the roster and in View As has been live since B6 (PR #53); a law now holds both.
+6. The branch carrying 0078 (claude/stoic-hypatia-xhpoxf) is merged, so the repo holds what production has run since Nov 9: the migration, its proofs and down script, and the locked-document screens. The runner law now compares the migration list as a set, since 0078 is proved after the RLS suite by design and shares no object with 0079 to 0082.
+Enforced by src/laws/finishOrderLaws.test.ts and src/laws/b11ImportLaws.test.ts.

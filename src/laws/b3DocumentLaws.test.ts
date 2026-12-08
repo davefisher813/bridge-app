@@ -24,8 +24,10 @@ describe("LAW: one status per document, from one place (B3)", () => {
     expect(documentState(null)).toBe("needs_review");
   });
   it("the Documents page and the athlete page both read it", () => {
-    expect(src("src/app/org/[slug]/documents/page.tsx")).toContain("const stateOf = (r: DocRow): Lifecycle => documentState(r.lifecycle);");
-    expect(src("src/app/org/[slug]/roster/[id]/page.tsx")).toContain("LIFECYCLE_LABEL[documentState(d.lifecycle)]");
+    // Dec 4 finish order, item 3: the B8 verdict rides along, so a reading
+    // with nothing to use is in its own state on both.
+    expect(src("src/app/org/[slug]/documents/page.tsx")).toContain("const stateOf = (r: DocRow): DocState => documentState(r.lifecycle, outcomeOf(r.provenance));");
+    expect(src("src/app/org/[slug]/roster/[id]/page.tsx")).toContain("DOC_STATE_LABEL[documentState(d.lifecycle, outcomeOf(d.provenance))]");
   });
 });
 
