@@ -45,6 +45,11 @@ describe("LAW: the athlete login shows on the roster and in View As (item 5)", (
     expect(src("src/app/org/[slug]/roster/page.tsx")).toContain('hasLogin.has(a.id) ? "Has a login" : "No login yet"');
     expect(src("src/app/org/[slug]/view-as/[role]/page.tsx")).toContain("Login: ${r.name}");
   });
+  it("on the roster it comes before the placement line, which can be cut off", () => {
+    const page = src("src/app/org/[slug]/roster/page.tsx");
+    expect(page.indexOf('"No login yet"')).toBeGreaterThan(-1);
+    expect(page.indexOf('"No login yet"')).toBeLessThan(page.indexOf("placementLine(a.placement)"));
+  });
 });
 
 describe("LAW: the repo matches production for 0078 (item 6)", () => {
