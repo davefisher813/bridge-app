@@ -1,10 +1,17 @@
 # Current state
 
-Last updated: 2026-11-29. `main` is deployed to production on Vercel
-(commit-app-nu.vercel.app). Migrations through 0082 are applied on
-production (0078 is the unmerged branch claude/stoic-hypatia-xhpoxf's
-files_follow_the_real_user; this branch's match region went in as 0079).
+Last updated: 2026-12-08. `main` is deployed to production on Vercel
+(commit-app-nu.vercel.app). Migrations 0001 to 0082 are on disk and applied on production (0078,
+files follow the real user, merged into main Dec 5 from its branch).
 Replaced wholesale when this changes meaningfully, never appended to.
+
+**2026-12-05 to 08, the Dec 4 finish order.** 640 schools (Tulane,
+Alabama State, Bethune-Cookman, Grambling State and Tampa added; they are
+scored at the next Recalculate Every Match). The college-list import reads
+a full name as the short name on file (`src/lib/schools/names.ts`). A
+reading with nothing to use has its own state, Nothing to Use. The roster
+shows each athlete's login before the placement line. Waiting on a
+signed-in live session: the B6, B9, B3 and B10 live gates.
 
 **2026-11-28 to 29, Dave's finish order (B1 to B11), all merged.** Each
 step's decisions are in docs/DECISIONS.md and each has a law file

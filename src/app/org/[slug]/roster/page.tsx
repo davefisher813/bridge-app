@@ -197,7 +197,10 @@ export default async function RosterPage({
       select={canEdit ? <BulkCheck id={a.id} label={a.name} /> : undefined}
       leading={<Avatar name={a.name} />}
       title={a.name}
-      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""} · ${a.placement ? placementLine(a.placement) : (RECRUIT_TYPE_LABEL[a.recruit_type] ?? a.recruit_type)}${canEdit ? ` · ${hasLogin.has(a.id) ? "Has a login" : "No login yet"}` : ""}`}
+      // The login words come before the placement line, which can run long
+      // and be cut off ("Committed to ..."), so they always show (Dec 4
+      // finish order, item 5).
+      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""}${canEdit ? ` · ${hasLogin.has(a.id) ? "Has a login" : "No login yet"}` : ""} · ${a.placement ? placementLine(a.placement) : (RECRUIT_TYPE_LABEL[a.recruit_type] ?? a.recruit_type)}`}
       trailing={
         <>
           <Body weight="semibold" numeric>
