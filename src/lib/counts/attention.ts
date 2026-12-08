@@ -173,9 +173,9 @@ export const ATTENTION_COUNTS: CountEntry[] = [
   {
     key: "documents_needing_review",
     label: "Needs Review",
-    definition: "Documents whose lifecycle is Needs Review.",
+    definition: "Documents whose state is Needs Review. A reading that came back with nothing to use is in its own state, Nothing to Use, never here.",
     source: "documentState (src/lib/vault/lifecycle.ts)",
-    readers: [`${P}/documents/page.tsx`],
+    readers: [`${P}/documents/page.tsx`, `${P}/roster/[id]/page.tsx`],
   },
   {
     key: "follow_ups",

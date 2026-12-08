@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AddButton, Body, BulkAction, BulkCheck, BulkSelect, ConfirmButton, EmptyState, Form, Hidden, LinkButton, Notice, Row, Screen, Section, SelectField, Stat, StatRow } from "@/components/kit";
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { formatBytes, formatLabelOf } from "@/lib/vault/format";
-import { documentState, isLifecycle, isStaleProcessing, LIFECYCLE_LABEL, type Lifecycle } from "@/lib/vault/lifecycle";
+import { DOC_STATE_LABEL, documentState, isLifecycle, isStaleProcessing, LIFECYCLE_LABEL, outcomeOf, type DocState, type Lifecycle } from "@/lib/vault/lifecycle";
 import type { Role } from "@/components/statusHue";
 import { isStubbedModel } from "@/lib/actions/documents";
 import { SearchField } from "@/components/SearchField";
@@ -97,6 +97,7 @@ function athleteLabel(doc: DocRow, linkedNames?: Map<string, string>): string | 
 const VIEWS = [
   { id: "all", label: "All" },
   { id: "needs_review", label: "Needs Review" },
+  { id: "nothing_to_use", label: "Nothing to Use" },
   { id: "ready", label: "Ready" },
   { id: "archived", label: "Archived" },
 ] as const;
@@ -178,7 +179,7 @@ function groupNearDuplicates(list: DocRow[], names: Map<string, string>, searchi
 function stackLabel(files: DocRow[]): string {
   const by = new Map<string, number>();
   for (const f of files) {
-    const label = LIFECYCLE_LABEL[(isLifecycle(f.lifecycle) ? f.lifecycle : "needs_review") as Lifecycle];
+    const label = DOC_STATE_LABEL[documentState(f.lifecycle, outcomeOf(f.provenance))];
     by.set(label, (by.get(label) ?? 0) + 1);
   }
   const head = `${files.length} Files`;
@@ -226,7 +227,7 @@ function DocumentRow({ slug, doc, linkedNames, same = [], view = "all", stackQue
       select={<BulkCheck ids={[doc.id, ...same.map((x) => x.id)]} label={same.length > 0 ? `${title}, ${same.length + 1} files` : title} />}
       trailing={
         <>
-          {lifecycle !== "archived" && <LifecycleChip lifecycle={lifecycle} />}
+          {lifecycle !== "archived" && <LifecycleChip lifecycle={documentState(lifecycle, outcomeOf(doc.provenance))} />}
           {pct !== null && (
             <Body weight="bold" numeric tone={confidenceRole(pct)}>
               {pct}%
@@ -309,16 +310,16 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   // who it is about stays Ready and is listed under Ready only, with the
   // question on its row; it is never also listed under Needs Review.
   void awaitsWho;
-  const stateOf = (r: DocRow): Lifecycle => documentState(r.lifecycle);
+  const stateOf = (r: DocRow): DocState => documentState(r.lifecycle, outcomeOf(r.provenance));
   const inView = (v: View) => (v === "all" ? matched : matched.filter((r) => stateOf(r) === v));
   const rows = inView(view);
   // Every file of a state, counted. What is drawn is fewer rows when files
   // are stacked ("3 Files"), and the stack row says so.
-  const inState = (state: Lifecycle) => rows.filter((r) => stateOf(r) === state);
-  const drawnIn = (state: Lifecycle) => inState(state).filter((r) => !stacked.hidden.has(r.id));
+  const inState = (state: DocState) => rows.filter((r) => stateOf(r) === state);
+  const drawnIn = (state: DocState) => inState(state).filter((r) => !stacked.hidden.has(r.id));
   const lockedMatched = q ? [] : lockedAll;
   const lockedIn = (v: View) => (v === "all" ? lockedMatched : lockedMatched.filter((l) => lockedState(l) === v));
-  const lockedInState = (state: Lifecycle) => lockedIn(view).filter((l) => lockedState(l) === state);
+  const lockedInState = (state: DocState) => lockedIn(view).filter((l) => lockedState(l) === state);
   const inProgress = matched.filter((r) => stateOf(r) === "uploaded" || stateOf(r) === "processing").length + lockedMatched.filter((l) => lockedState(l) === "uploaded" || lockedState(l) === "processing").length;
   // An athlete's assignment files stack into one row across states; a
   // search lists each file on its own.
@@ -333,13 +334,13 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   };
   const viewLabel = VIEWS.find((v) => v.id === view)!.label;
 
-  const sections = (["uploaded", "processing", "needs_review", "ready", "archived"] as const).map((state) => {
+  const sections = (["uploaded", "processing", "needs_review", "nothing_to_use", "ready", "archived"] as const).map((state) => {
             const files = inState(state);
             const lockedHere = lockedInState(state);
             if (files.length === 0 && lockedHere.length === 0) return null;
             const list = drawnIn(state);
             return (
-              <Section key={state} label={LIFECYCLE_LABEL[state]} count={files.length + lockedHere.length} role={state === "needs_review" ? "offer" : state === "ready" ? "committed" : state === "processing" ? "contact" : "neutral"} kind={state === "needs_review" ? "warning" : state === "ready" ? "check" : state === "processing" ? "clock" : state === "archived" ? "note" : "document"}>
+              <Section key={state} label={DOC_STATE_LABEL[state]} count={files.length + lockedHere.length} role={state === "needs_review" ? "offer" : state === "ready" ? "committed" : state === "processing" ? "contact" : "neutral"} kind={state === "needs_review" ? "warning" : state === "ready" ? "check" : state === "processing" ? "clock" : state === "archived" ? "note" : state === "nothing_to_use" ? "info" : "document"}>
                 {carryHidden(groupNearDuplicates(list, linkedNames, !!q), stacked.behind).map(([d, same]) => (
                   <DocumentRow key={d.id} slug={slug} doc={d} linkedNames={linkedNames} same={same} view={view} stackQuery={stacked.behind.get(d.id)?.who} />
                 ))}

@@ -190,7 +190,7 @@ export interface ActivitySubjects {
   // document; the reason a file landed in Needs Review stays on the
   // document, never in the log (a reader's error can quote the page).
   document_reading: { name?: string | null; kind: string };
-  document_needs_review: { name?: string | null; kind: string };
+  document_needs_review: { name?: string | null; kind: string; nothingToUse?: boolean };
   document_ready: { name?: string | null; kind: string };
   document_archived: { name?: string | null; kind: string };
   document_unarchived: { name?: string | null; kind: string };
@@ -298,7 +298,10 @@ const TEMPLATES: { [A in ActivityAction]: (s: ActivitySubjects[A]) => string } =
   document_applied: (s) => `Applied ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to ${who(s.name)}`,
   document_discarded: (s) => (s.name ? `Discarded ${article(word(s.kind, "document"))} ${word(s.kind, "document")} for ${who(s.name)}` : `Discarded ${article(word(s.kind, "document"))} ${word(s.kind, "document")}`),
   document_reading: (s) => `Started reading ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}`,
-  document_needs_review: (s) => `Moved ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to Needs Review${s.name ? ` for ${who(s.name)}` : ""}`,
+  document_needs_review: (s) =>
+    s.nothingToUse
+      ? `Read ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}: nothing in it to use`
+      : `Moved ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to Needs Review${s.name ? ` for ${who(s.name)}` : ""}`,
   document_ready: (s) => `Marked ${article(word(s.kind, "document"))} ${word(s.kind, "document")} Ready${s.name ? ` for ${who(s.name)}` : ""}`,
   document_archived: (s) => `Archived ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}`,
   // The names only decide Linked or Unlinked and are never written (Tony's

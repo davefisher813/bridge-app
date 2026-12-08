@@ -34,6 +34,9 @@ export interface MoveArgs {
   reviewReason?: string | null;
   // The state the caller read. When given, the move happens only from it.
   expectedFrom?: Lifecycle;
+  // A reading with nothing in it to use lands in its own state, Nothing
+  // to Use, and its log line says that, never "moved to Needs Review".
+  nothingToUse?: boolean;
 }
 
 export async function moveLifecycle(client: Client, args: MoveArgs): Promise<MoveResult> {
@@ -81,7 +84,7 @@ export async function moveLifecycle(client: Client, args: MoveArgs): Promise<Mov
     action: t.action,
     subjectType: "document",
     subjectId: args.documentId,
-    summary: activitySummary(t.action, { name: args.athlete?.name ?? null, kind: args.kind }),
+    summary: activitySummary(t.action, { name: args.athlete?.name ?? null, kind: args.kind, ...(args.nothingToUse ? { nothingToUse: true } : {}) }),
   });
   return { ok: true, from };
 }

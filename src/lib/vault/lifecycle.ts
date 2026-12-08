@@ -89,6 +89,25 @@ export const LEGACY_STATUS_TO_LIFECYCLE: Record<string, Lifecycle> = {
 // stands (Documents, its own page, the athlete's page) reads it here, so
 // a document can never be Ready in one list and Needs Review in another.
 // An unknown value is Needs Review: a person looks.
-export function documentState(lifecycle: string | null | undefined): Lifecycle {
-  return isLifecycle(lifecycle) ? lifecycle : "needs_review";
+//
+// Dec 4, 2026 finish order, item 3: a reading that came back fine with
+// nothing in it to use (B8's read_empty) takes its own state, Nothing to
+// Use, and never sits in Needs Review. It is worked out from the
+// document's own verdict (provenance.outcome), so no screen or count can
+// disagree about it. The lifecycle column is left as the reader wrote it,
+// so Mark Ready and Archive work from this state exactly as they do from
+// Needs Review.
+export type DocState = Lifecycle | "nothing_to_use";
+
+export const DOC_STATE_LABEL: Record<DocState, string> = { ...LIFECYCLE_LABEL, nothing_to_use: "Nothing to Use" };
+
+export function documentState(lifecycle: string | null | undefined, outcome?: string | null): DocState {
+  const l = isLifecycle(lifecycle) ? lifecycle : "needs_review";
+  return l === "needs_review" && outcome === "read_empty" ? "nothing_to_use" : l;
+}
+
+// The B8 verdict stored on a document, or null.
+export function outcomeOf(provenance: unknown): string | null {
+  const o = (provenance as { outcome?: unknown } | null)?.outcome;
+  return typeof o === "string" ? o : null;
 }

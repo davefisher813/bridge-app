@@ -20,7 +20,7 @@ import { Avatar, Body, Button, Card, Chip, ConfirmButton, DownloadLink, Field, F
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { longDate } from "@/lib/copy/dates";
 import { formatBytes, formatLabelOf, readerCanRead, readerTextBlocker, type VaultFormat } from "@/lib/vault/format";
-import { isLifecycle, isStaleProcessing as isStaleLifecycle, type Lifecycle } from "@/lib/vault/lifecycle";
+import { documentState, isLifecycle, isStaleProcessing as isStaleLifecycle, outcomeOf, type Lifecycle } from "@/lib/vault/lifecycle";
 import { capPreviewText, pageFormatOf, previewKindOf, storedFormatOf } from "@/lib/vault/preview";
 import { readerText } from "@/lib/vault/textExtract";
 import { Note } from "@/components/EligibilityVerdict";
@@ -519,7 +519,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   // when it applied a reading.
   const chip = (
     <Stack gap={2}>
-      <LifecycleChip lifecycle={lifecycle} />
+      <LifecycleChip lifecycle={documentState(lifecycle, outcomeOf(doc.provenance))} />
       {isApplied && <Chip label="Applied" kind="check" role="committed" />}
     </Stack>
   );

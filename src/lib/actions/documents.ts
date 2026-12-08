@@ -41,7 +41,7 @@ import { readerText } from "@/lib/vault/textExtract";
 import { downloadAfterUpload } from "@/lib/vault/readBack";
 import { linkDocument, LINK_REFUSALS } from "@/lib/data/linkDocument";
 import { storedFormatOf } from "@/lib/vault/preview";
-import { didNotLookLike, isLifecycle, isStaleProcessing as isStaleLifecycle } from "@/lib/vault/lifecycle";
+import { didNotLookLike, isLifecycle, isStaleProcessing as isStaleLifecycle, outcomeOf } from "@/lib/vault/lifecycle";
 import { planFieldRestore, readableColumn } from "@/lib/data/undoPlan";
 import { applyAthleteProfile, applyFinancialAid, applyMetricsReport, applyOfferLetter, applyRecommendation, applyTestScores, fillHighSchoolFromTranscript, undoContact, undoDetail, undoMetrics, undoTarget, type FieldChange, type TargetChange } from "@/lib/data/applyExtraction";
 import { recomputeFitsForAthlete } from "@/lib/data/fits";
@@ -704,17 +704,30 @@ async function finishReading(
 ): Promise<void> {
   const { data } = await supabase
     .from("documents")
-    .select("status, failure_stage, failure_reason, lifecycle")
+    .select("status, failure_stage, failure_reason, lifecycle, provenance")
     .eq("id", args.documentId)
     .eq("org_id", args.orgId)
     .maybeSingle();
-  const row = data as { status: string; failure_stage: string | null; failure_reason: string | null; lifecycle: string } | null;
+  const row = data as { status: string; failure_stage: string | null; failure_reason: string | null; lifecycle: string; provenance?: unknown } | null;
   if (!row || row.lifecycle !== "processing") return;
   let reason: string | null = null;
   if (row.status === "failed") {
     reason = row.failure_stage === "triage_wrong_category" && args.category ? didNotLookLike(getCategory(args.category).label) : (row.failure_reason ?? "The reader could not use this file.");
   }
-  await moveLifecycle(supabase, { orgId: args.orgId, documentId: args.documentId, to: "needs_review", by: "system", actorId: args.actorId, kind: args.kind, athlete: args.athlete, reviewReason: reason });
+  // Read fine with nothing in it to use (B8): its own state, Nothing to
+  // Use (Dec 4 finish order, item 3), and a log line that says so.
+  const empty = outcomeOf(row.provenance) === "read_empty";
+  await moveLifecycle(supabase, {
+    orgId: args.orgId,
+    documentId: args.documentId,
+    to: "needs_review",
+    by: "system",
+    actorId: args.actorId,
+    kind: args.kind,
+    athlete: args.athlete,
+    reviewReason: empty ? "Read fine, nothing in it to use." : reason,
+    ...(empty ? { nothingToUse: true } : {}),
+  });
 }
 
 async function readAndFile(
