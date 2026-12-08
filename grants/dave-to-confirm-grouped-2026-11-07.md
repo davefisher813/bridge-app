@@ -11,8 +11,8 @@ Prepared Saturday, November 7, 2026, for Alfred. Dave answered the first four it
 
 ## A. Unblocks TD (first review date reported as Nov 13) and Citizens (Dec 1)
 
-5. Is Pathways Finance in person or online? This decides whether the food and venue budget lines make sense. Files: 01, 02.
-6. ANSWERED IN PART (Dave, Nov 7): a round is however many teens end up taking part, about 10 to 15. Still open: rounds per year (the eight week phases repeat) and ages or grades. Files: 01, 02.
+5. ANSWERED BY RECORD (Pathways program document and session guide, Oct 2026): online, on video, Wednesdays 8:00 PM, 45 minutes, recorded, two BFFSA adults on every call, free to Bridge athletes, season one Nov 4, 2026 to Jan 13, 2027, any gender, a parent signs off under 18. Applied to 01 and 02: the food and venue lines are marked not usable. Four presenters, not one: Kevin Valdovinos, Wei Chang, Byron Valverde, Sameer. Files: 01, 02.
+6. ANSWERED IN PART (Dave, Nov 7): a round is however many teens end up taking part, about 10 to 15. Record adds: under 18 needs parent sign-off, so minors take part. Still open: rounds per year and exact ages or grades. Files: 01, 02.
 7. How many rounds does $10,000 fund, and what are the start and end dates of the funded rounds? Files: 01, 02.
 8. What target numbers will Bridge commit to for the four measures (teens enrolled, completion rate, learning gain, attendance)? Files: 01, 02.
 9. Is there a confirmed partner for Pathways Finance (school, community organization, company), with name and role? None is claimed. Files: 01, 02.
@@ -23,14 +23,14 @@ Prepared Saturday, November 7, 2026, for Alfred. Dave answered the first four it
 14. Is a chartered mission statement on file in the incorporation or bylaws documents, to replace the drafted one? Files: 01, 02.
 15. Citizens publishes no award range. Keep the proposed ask at $10,000? Files: 02.
 16. Does Dave want TD's November 13 date confirmed with TD before treating it as real? The date is not printed on TD's own pages. Files: 01.
-17. Are the proposed Pathways Finance budget lines right? Basis for each, and any to remove or resize. They are Alfred's Nov 6 proposal, not quotes. Files: 01, 02.
+17. PARTLY ANSWERED: food ($1,200) and venue ($800) cannot stand because sessions are on video. Open: what the $2,000 becomes, and whether the presenters are paid at all (the $4,000 instruction line assumes yes). Are the other proposed Pathways Finance budget lines right? Basis for each, and any to remove or resize. They are Alfred's Nov 6 proposal, not quotes. Files: 01, 02.
 
 ## B. Unblocks FCCF (rolling, review about 10 to 12 weeks)
 
 18. Does an applicant account for dave@bffsa.org exist at FCCF's portal (grantinterface.com, urlkey fairfield), and is a partial or empty Capacity Building application open? Alfred's two attempts on the night of Nov 6 ended with the outcome unknown. Check before anyone enters anything. Files: 07.
 19. Quotes for the three paid pieces: the grant program contractor ($5,000), the HighLevel setup ($2,000), the board training ($1,500). The $10,000 split is Dave's September plan. Files: 07.
 20. Is the board list for upload right? The records disagree. The package uses the Oct 11 confirmed roster. Files: 07.
-21. What is the baseline count of institutional applications at the time of entry? The draft says one (NCCF) and was written before the MLB YDF letter went out on Nov 6. Files: 07.
+21. ANSWERED BY RECORD: two (NCCF Oct 16, MLB YDF Nov 6), none awarded; 07 note 8 updated. Original: what is the baseline count of institutional applications at the time of entry? The draft says one (NCCF) and was written before the MLB YDF letter went out on Nov 6. Files: 07.
 22. Is the 5,000 character description limit FCCF's? It comes from Bridge's September draft. Check in the exported question PDF inside the portal. Files: 07.
 23. The wording of FCCF's result-area choices, and any numeric targets the portal requires. Both are visible only inside the portal. Files: 07.
 
@@ -43,7 +43,7 @@ Prepared Saturday, November 7, 2026, for Alfred. Dave answered the first four it
 
 ## D. Unblocks Giants (Dec 31)
 
-28. Board titles. The packet lists Shawna as "Board Member" with the Chair unconfirmed, Byron as "Director of External Affairs" and Wei as "Treasurer and Development Chair." The Oct 11 roster says Shawna is Chair, Byron Vice Chair, Wei Treasurer, Linda Secretary and Governance. Which is right? Files: 08.
+28. ANSWERED BY RECORD: the Oct 11 confirmed roster governs (Shawna Chair, Byron Vice Chair, Wei Treasurer, Linda Secretary and Governance); the Giants packet titles are wrong and whoever owns that packet corrects them. Original question: board titles. The packet lists Shawna as "Board Member" with the Chair unconfirmed, Byron as "Director of External Affairs" and Wei as "Treasurer and Development Chair." The Oct 11 roster says Shawna is Chair, Byron Vice Chair, Wei Treasurer, Linda Secretary and Governance. Which is right? Files: 08.
 29. Are these packet facts true: 11 athletes signed with colleges in 2026, $14,800 paid toward athlete tuition in summer 2026, the Elite Squad Academy match of $500 per athlete per month (four athletes), events that raised more than $20,000 in 2026? None is in the fact base the other proposals use. Files: 08.
 30. Legal name: "Bridge Foundation For Student Athletes Inc" or with an "LLC" suffix? The packet asks to confirm against the IRS determination letter or the 2025 certificate of incorporation. This affects every proposal. Partial answer (Alfred's summary of the IRS letter, not read by Claude): the IRS letter names the organization "Bridge Foundation for Student Athletes Inc", with no LLC. The NCCF portal registration uses "For" in capitals. Confirm which capitalization to use. Files: 08, all.
 31. Board giving: four giving members at $10,000 each ($40,000 a year) or the five-member $50,000 figure the profile record also carries? Files: 08.
@@ -53,7 +53,7 @@ Prepared Saturday, November 7, 2026, for Alfred. Dave answered the first four it
 
 ## E. Unblocks Impact100 (portal Feb 8 to 26, 2027) and NCCF (if invited)
 
-35. What was Bridge's total annual revenue? Impact Boost requires under $250,000. The Giants packet gives the 2024 Form 990 (April 24 to December 31, 2024) as $20,965 revenue and $14,774 expenses; not checked against the 990. Files: 04.
+35. ANSWERED BY RECORD for the threshold: $20,965 in 2024 per the Giants packet's citation of the 2024 Form 990, far under $250,000, so Boost revenue eligibility holds on 2024. Still open: whether a 2025 return exists (see 11). Original: what was Bridge's total annual revenue? Impact Boost requires under $250,000. The Giants packet gives the 2024 Form 990 (April 24 to December 31, 2024) as $20,965 revenue and $14,774 expenses; not checked against the 990. Files: 04.
 36. How many of the 35 athletes live in or are served in Port Chester (Westchester County)? Does Impact100 count them as Westchester beneficiaries, and must Boost funds be spent in Westchester? Files: 04.
 37. Which project for the Boost award: the Access Fund for Port Chester athletes (drafted), Pathways Finance, or mission support? Is the $5,000 ask (matched to recent Boost awards) right? Files: 04.
 38. NCCF: how should the years-in-the-field wording read? The Oct 16 filing said "more than 15 years" and Dave withdrew that on Oct 17 (career start 2015). No proposal states a number of years. Files: 05.
@@ -61,5 +61,5 @@ Prepared Saturday, November 7, 2026, for Alfred. Dave answered the first four it
 
 ## F. Unblocks the Shawna board update (held send-ready; send is Dave's confirmation only)
 
-40. The board donation total. Linda $10,000 + Byron $4,854.40 + Wei $2,500 = $17,354.40, but the document says $22,354.40, a gap of $5,000. That equals Shawna's wire, which the document calls pending. Is the wire counted, or is there $5,000 from somewhere else? Files: board update.
+40. ANSWERED BY ARITHMETIC: the $5,000 gap equals Shawna's wire that the document itself calls pending, so $22,354.40 counts a wire not yet received. Safe wording until Alfred confirms it landed: $17,354.40 received plus $5,000 pending. Open: did the wire land. Original: the board donation total. Linda $10,000 + Byron $4,854.40 + Wei $2,500 = $17,354.40, but the document says $22,354.40, a gap of $5,000. That equals Shawna's wire, which the document calls pending. Is the wire counted, or is there $5,000 from somewhere else? Files: board update.
 41. The proposals use $32,666.77 "paid to date," which includes payments by Lear Beyer while he was on the board. Is that wording right for funders, given the update says $22,354.40 "in so far this year"? Files: 02, 05, 07.

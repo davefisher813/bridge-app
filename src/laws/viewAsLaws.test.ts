@@ -312,6 +312,15 @@ const PRIVATE_MAY_READ_REAL_UID = new Set([
   "documents_ready_by_approver",
   "activity_is_honest",
   "assignment_is_honest",
+  // Migration 0078 (Dave, 2026-11-03, "the real user decides files"): who
+  // may open a file is the real signed-in person, never the person being
+  // viewed. These answer for auth.uid() on purpose. src/laws/fileAccessLaws.test.ts
+  // pins what they may and may not do.
+  "_real_staff_org_ids",
+  "_real_entitled_to_athlete",
+  "_real_can_read_doc",
+  "_can_read_document_object",
+  "documents_insert_guard",
 ]);
 
 // Private helpers still reading auth.uid() directly, the nine access
@@ -369,7 +378,12 @@ describe("LAW: migration 0074 is applied by the runner and proved by the RLS sui
     expect(at46).toBeGreaterThan(-1);
     const listed = [...new Set([...runner.matchAll(/-f migrations\/(\d{4}_[\w]+\.sql)/g)].map((m) => m[1]))];
     const onDisk = migrationsOnDisk().map((m) => m.file);
-    expect(listed).toEqual(onDisk);
+    // Every file is in the runner. Compared as a set: 0078 is proved after
+    // the RLS suite on purpose (its proofs need the suite's rows left
+    // alone), so it runs after 0079 to 0082, none of which touches what
+    // 0078 defines (checked 2026-12-05 when the 0078 branch was merged).
+    expect([...listed].sort()).toEqual([...onDisk].sort());
+    expect(listed).toHaveLength(onDisk.length);
   });
 
   // Verified this law bites: renamed the exemption list's table in the
