@@ -30,7 +30,7 @@ export default async function ImportCollegeListPage({ params }: { params: Promis
       <Section label="The Columns" role="place" kind="document">
         <Stack gap={2}>
           <Label>The Assignment 3 tab as it is: School Name, Division, City, State, Conference or Region, Coach Name, Coach Role, Coach Email, Coach Phone, Status, Last Communication, Visit Date, Notes. Only School Name is required.</Label>
-          <Label>The school must be on file under its full official name. Status is one of Target, In Contact, Visit, Offer or Not Interested; blank is Target. A commitment is marked on the target itself.</Label>
+          <Label>The school is found by its full name or the shorter name it has on file (Columbia University finds Columbia); a name that could mean two schools is refused. Status is one of Target, In Contact, Visit, Offer or Not Interested; blank is Target. A commitment is marked on the target itself.</Label>
           <Label>A cell that is not a date or an email where one belongs is kept in the notes, with a warning.</Label>
           <Label>{`A row that cannot be used is listed with the reason, and the rest still import. Up to ${MAX_LIST_ROWS} schools per file.`}</Label>
         </Stack>
