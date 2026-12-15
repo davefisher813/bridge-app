@@ -176,10 +176,12 @@ describe("LAW: Today counts every follow-up, and shows the first few", () => {
       data.recruiting_targets!.push({ ...data.recruiting_targets!.find((t) => t.id === IDS.target)!, id: `t-extra-${i}`, school_id: `school-extra-${i}`, updated_at: `2026-08-0${(i % 9) + 1}` });
     }
     const html = await render("@/app/org/[slug]/page", { params: params({ slug: ORG_WITH_MODULES }) });
-    const m = html.match(/Needs Follow-Up<\/span><span[^>]*><\/span><span[^>]*>(\d+)<\/span>/);
+    // The Follow-Up count sits in its own tile since Today's Dec 15,
+    // 2026 redesign; no list is shown to cap at a handful any more.
+    const m = html.match(/tabular-nums[^"]*">(\d+)<\/div><\/div><div class="text-label font-bold text-muted">Follow-Up<\/div>/);
     expect(m).not.toBeNull();
     expect(Number(m![1])).toBeGreaterThanOrEqual(11);
-    expect(source("app/org/[slug]/page.tsx")).toMatch(/count=\{followUpCount\}/);
+    expect(source("app/org/[slug]/page.tsx")).toMatch(/value=\{followUpCount\}/);
   });
 });
 

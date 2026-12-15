@@ -191,6 +191,8 @@ describe("LAW: grey is for a status, not for decoration", () => {
     { file: "documents/[id]/page.tsx", near: 'label="Original File"', why: "the stored file's facts carry no status to signal" },
     { file: "documents/page.tsx", near: "LOCKED_TITLE", why: "a locked document has no colour of its own; the state chip beside it carries the state (migration 0078, design A)" },
     { file: "components/LockedDocument.tsx", near: 'label="What You Can See"', why: "a locked document's page: nothing about it has a status colour but the chip" },
+    { file: "[slug]/page.tsx", near: 'label="Needs You"', why: "Today's redesign (2026-12-15): a plain section header, not a status; its one Overdue tile still turns red on its own when it is actually overdue" },
+    { file: "[slug]/page.tsx", near: 'label="The Program"', why: "Today's redesign (2026-12-15): a plain section header with no status of its own" },
   ];
 
   it("a literal grey role appears only where the grey means something", () => {

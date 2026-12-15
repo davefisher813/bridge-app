@@ -27,7 +27,10 @@ export const p = (o: Record<string, string>) => Promise.resolve(o);
 // Keys stay in this order (name, path, props, expect, as, viewing):
 // scripts/live/routes.mjs reads them with one pattern.
 export const PAGES: Array<{ name: string; path: string; props: Record<string, unknown>; expect: RegExp; as?: string; viewing?: string }> = [
-  { name: "today", path: "@/app/org/[slug]/page", props: { params: p({ slug: ORG_WITH_MODULES }) }, expect: /Fixture/ },
+  // Today shows no athlete or school names since the Dec 15, 2026
+  // redesign (just counts); "Needs You" is its one section that always
+  // renders, data or none.
+  { name: "today", path: "@/app/org/[slug]/page", props: { params: p({ slug: ORG_WITH_MODULES }) }, expect: /Needs You/ },
   // Stage 3, 2026-09-26: the staff member's own athletes, the one never
   // checked in with first.
   { name: "mine", path: "@/app/org/[slug]/mine/page", props: { params: p({ slug: ORG_WITH_MODULES }) }, expect: /My Athletes[\s\S]*never checked in[\s\S]*Fixture Athlete/ },

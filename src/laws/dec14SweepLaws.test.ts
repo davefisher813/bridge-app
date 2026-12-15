@@ -39,10 +39,13 @@ describe("LAW: Home and Fundraising read the year's budget from one function (De
 });
 
 describe("LAW: a button never claims a destination it does not go to (Dec 14)", () => {
-  it("no screen says View Board; the one link to /targets says View Targets", () => {
+  it("no screen says View Board; the row that opens /targets is labeled Targets, not Board", () => {
+    // The Dec 15, 2026 redesign turned the old "View Targets" TextLink
+    // into a plain Row; what this law still protects is the dishonest
+    // label, not that one exact piece of markup.
     const home = src("src/app/org/[slug]/page.tsx");
     expect(home).not.toMatch(/View Board/);
-    expect(home).toContain("<TextLink href={`/org/${slug}/targets`}>View Targets</TextLink>");
+    expect(home).toContain('href={`/org/${slug}/targets`} title="Targets"');
   });
   it("there is no /board page on disk for the label to honestly point to", () => {
     expect(() => src("src/app/org/[slug]/board/page.tsx")).toThrow();
