@@ -15,7 +15,7 @@ import { daysSinceCheckin, latestByAthlete, sortByNeed } from "@/lib/checkins";
 import { advisingCounts, advisingLine, isDueForCheckin } from "@/lib/counts/attention";
 import { loadStaff } from "@/lib/data/staff";
 import { ATHLETE_STATUSES } from "@/lib/validation/athlete";
-import { formatMoneyShort, summarize } from "@/lib/fundraising/rollup";
+import { formatMoneyShort, resolveYearBudgetCents, summarize } from "@/lib/fundraising/rollup";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { STRONG_MATCH_DAYS } from "@/lib/fit/contract";
 import { rankFits } from "@/lib/fit/rank";
@@ -127,13 +127,19 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   let fundraising: ReturnType<typeof summarize> | null = null;
   if (org.modules.donor_fundraising) {
     const todayIso = orgToday();
-    const [{ data: giftRows }, { data: pledgeRows }, { data: budgetRows }] = await Promise.all([
+    const fiscalYear = Number(todayIso.slice(0, 4));
+    const [{ data: giftRows }, { data: pledgeRows }, { data: budgetRows }, { data: yearBudgetRow }] = await Promise.all([
       supabase
         .from("gifts")
         .select("id, amount, received_on, category, method, donor_id, campaign_id, pledge_id")
         .eq("org_id", org.id),
       supabase.from("pledges").select("id, amount, promised_on, due_on, status, donor_id, campaign_id").eq("org_id", org.id),
       supabase.from("fundraising_budget").select("fiscal_year, category, amount").eq("org_id", org.id),
+      // The year's one budget figure (B4, migration 0081), the same row
+      // Fundraising reads: resolveYearBudgetCents is the one place that
+      // decides it wins over the old category lines, so the two screens
+      // cannot disagree (2026-12-14 sweep: this query was missing here).
+      supabase.from("fundraising_year_budget").select("amount").eq("org_id", org.id).eq("fiscal_year", fiscalYear).maybeSingle(),
     ]);
     const gifts = toGifts(giftRows as GiftRow[] | null);
     const pledges = toPledges(pledgeRows as PledgeRow[] | null);
@@ -144,9 +150,10 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
         gifts,
         pledges,
         budget: toBudgetLines(budgetRows as BudgetRow[] | null),
-        fiscalYear: Number(todayIso.slice(0, 4)),
+        fiscalYear,
         today: todayIso,
       });
+      fundraising = { ...fundraising, totalBudgetCents: resolveYearBudgetCents((yearBudgetRow as { amount: number | string } | null)?.amount, fundraising.totalBudgetCents) };
     }
   }
 
@@ -309,7 +316,7 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
         </Section>
       )}
 
-      <Section label="Needs Follow-Up" count={followUpCount} action={needsFollowUp.length > 0 ? <TextLink href={`/org/${slug}/targets`}>View Board</TextLink> : undefined}>
+      <Section label="Needs Follow-Up" count={followUpCount} action={needsFollowUp.length > 0 ? <TextLink href={`/org/${slug}/targets`}>View Targets</TextLink> : undefined}>
         {checkinReminders.length === 0 && needsFollowUp.length === 0 ? (
           <EmptyState kind="check" role="committed" title="Nothing Needs a Follow-Up" action={<LinkButton href={`/org/${slug}/targets`}>Open Targets</LinkButton>}
           />

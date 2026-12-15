@@ -168,6 +168,19 @@ export function committedFromPledges(pledges: Pledge[]): number {
   return pledges.reduce((s, p) => s + p.amountCents, 0);
 }
 
+// The year's one budget figure (B4, 2026-11-28, migration 0081). A row in
+// fundraising_year_budget for the fiscal year wins; with none set, the
+// old per-category fundraising_budget lines (already summed into
+// FundraisingSummary.totalBudgetCents by summarize()) stand in. Home and
+// Fundraising both call this on the same inputs, so the two screens
+// cannot disagree about whether, or what, a year's budget is (the
+// 2026-12-14 sweep found Home reading only the category lines, never the
+// year row, which is why it said "No budget set" while Fundraising, which
+// already checked the year row, showed $32,750).
+export function resolveYearBudgetCents(yearBudgetAmount: number | string | null | undefined, categoryTotalBudgetCents: number): number {
+  return yearBudgetAmount != null ? Math.round(Number(yearBudgetAmount) * 100) : categoryTotalBudgetCents;
+}
+
 // What has been paid toward a pledge: the gifts linked to it, each
 // counted once (B4). A gift linked to a pledge is never also counted as
 // still owed.
