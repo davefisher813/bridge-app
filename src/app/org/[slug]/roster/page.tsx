@@ -21,8 +21,10 @@ import {
   Screen,
   Section,
   SelectField,
+  StatusCounts,
   TextLink,
 } from "@/components/kit";
+import { statusRole } from "@/components/statusHue";
 import {
   bulkAssignAdvisor,
   bulkChangeStatus,
@@ -160,6 +162,14 @@ export default async function RosterPage({
       ),
     };
   });
+  // One tile per status with anyone in it, moved here from Today
+  // (Dave's redesign, 2026-12-15): Today now shows only a count, this
+  // is the breakdown's one home. Counted the way the list below filters
+  // (effective status), so a tile and the list it opens agree.
+  const statusCounts = new Map<string, number>();
+  for (const a of all) statusCounts.set(a.effective, (statusCounts.get(a.effective) ?? 0) + 1);
+  const showBreakdown = !status && !mine && !unadvised && !q;
+
   // Name, sport or position, on top of the status. Filtered here rather
   // than in the query so the list, the count and the empty state agree
   // with each other, and with the tile on Today that opened this.
@@ -318,6 +328,16 @@ export default async function RosterPage({
             Undo
           </ConfirmButton>
         </Form>
+      )}
+      {showBreakdown && (
+        <StatusCounts
+          title="Athletes"
+          total={all.length}
+          href={`/org/${slug}/roster`}
+          items={[...statusCounts]
+            .filter(([, count]) => count > 0)
+            .map(([st, count]) => ({ label: st, count, href: `/org/${slug}/roster?status=${encodeURIComponent(st)}`, role: statusRole(st), emphasis: st === "Active" }))}
+        />
       )}
       {(status || mine || unadvised) && (
         <TextLink href={`/org/${slug}/roster`}>Show Every Athlete</TextLink>

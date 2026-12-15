@@ -236,19 +236,15 @@ describe("LAW: days and dates are the org's calendar, not the server's clock", (
     for (const f of files) expect(source(f)).not.toMatch(/longDate\([^)]*\.slice\(0,\s*10\)\)/);
   });
 
-  it("Today shows a window opening tomorrow as in 1 day, and no visit on a closed target", async () => {
-    const today = orgToday();
-    data.transfer_windows!.push({ id: "tw-soon", sport: "baseball", division: "D1", season_year: "2026-27", window_label: "Soon", opens_on: daysFrom(today, 1), closes_on: daysFrom(today, 10), source_url: "https://example.test", notes: null });
-    // A visit on a target still being worked, and one on a target closed
-    // to Not Interested by the enrollment.
-    data.recruiting_targets!.find((t) => t.id === IDS.target)!.visit_date = daysFrom(today, 3);
-    data.recruiting_targets!.find((t) => t.id === IDS.targetEnrolledClosed)!.visit_date = daysFrom(today, 2);
-    const html = await render("@/app/org/[slug]/page", { params: params({ slug: ORG_WITH_MODULES }) });
-    expect(html).toMatch(/Soon · in 1 day</);
-    expect(html).not.toMatch(/in 1 days/);
-    expect(html).toContain(`/targets/${IDS.target}`);
-    expect(html).not.toContain(`/targets/${IDS.targetEnrolledClosed}"`);
-  });
+  // Today's Upcoming section (the visit-date and transfer-window
+  // countdown this law used to watch there) is gone in the Dec 15, 2026
+  // redesign, by Dave's choice, not relocated: transfer windows are
+  // still reachable from More, and a scheduled visit date is still on
+  // the target itself, but neither prints an org-calendar "in N days"
+  // countdown anywhere any more. calendarDaysBetween and inDaysText
+  // keep their own direct proof above ("calendar days count dates, and
+  // a meta line says 1 day"); there is no screen left to watch render
+  // them.
 });
 
 // ---------------------------------------------------------------------------

@@ -27,6 +27,14 @@ import { createFakeClient, type Dataset } from "@/testing/fakeSupabase";
 const NOT_FOUND = "NEXT_NOT_FOUND";
 const REDIRECT = "NEXT_REDIRECT:";
 
+// Today's "Needs You" tiles (Dave's Dec 15, 2026 redesign) show a count
+// and a label, nothing else; this reads one tile's number by its label
+// so a law can watch it move without depending on the tile's markup.
+function statValue(html: string, label: string): number {
+  const m = html.match(new RegExp(`tabular-nums[^"]*">(\\d+)<\\/div><\\/div><div class="text-label font-bold text-muted">${label}<\\/div>`));
+  return Number(m?.[1] ?? NaN);
+}
+
 let currentUser: string | null = OWNER_ID;
 // Stage 5 Phase 5: the person the signed-in user is viewing as, or null.
 // Handed to the user's client only, as the database's own gate is; the
@@ -523,14 +531,16 @@ describe("LAW: a placed athlete has no score anywhere", () => {
   });
 });
 
-describe("LAW: Today counts every status, and each count opens the roster it counts", () => {
+describe("LAW: Roster counts every status, and each count opens the roster it counts", () => {
   // Stage 1, 2026-09-26, reformatted the same day (Dave: "way too much
   // vertical space and clutter"): one compact line, a count per status
   // with anyone in it, counted by effectiveStatus (src/lib/placement.ts)
   // exactly as the roster filters, so a count and the list it opens
-  // never disagree. Statuses with nobody are left out.
+  // never disagree. Statuses with nobody are left out. Moved from Today
+  // to Roster in the Dec 15, 2026 redesign: Today now shows a count
+  // only, this breakdown's one home is the screen it always opened.
   it("shows every status with anyone in it, each linking to the roster filtered by it", async () => {
-    const html = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const html = await render("@/app/org/[slug]/roster/page", { params: p({ slug: ORG_WITH_MODULES }) });
     const hrefs = [...html.matchAll(/href="([^"]*roster\?status=[^"]*)"/g)].map((m) => m[1]!);
     for (const s of ["Active", "Committed", "Enrolled", "Transferring", "Graduated", "Drafted"]) expect(hrefs).toContain(`/org/${ORG_WITH_MODULES}/roster?status=${s}`);
     expect(hrefs).not.toContain(`/org/${ORG_WITH_MODULES}/roster?status=Inactive`);
@@ -559,10 +569,10 @@ describe("LAW: Today counts every status, and each count opens the roster it cou
 
   it("the tile count and the narrowed roster agree for every status", async () => {
     const { ATHLETE_STATUSES } = await import("@/lib/validation/athlete");
-    const today = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const rosterHome = await render("@/app/org/[slug]/roster/page", { params: p({ slug: ORG_WITH_MODULES }) });
     for (const status of ATHLETE_STATUSES) {
-      // A status nobody holds is left off Today, so its count is 0.
-      const count = Number(today.match(new RegExp(`>(\\d+)<\\/span><span[^>]*>${status}<`))?.[1] ?? 0);
+      // A status nobody holds is left off the breakdown, so its count is 0.
+      const count = Number(rosterHome.match(new RegExp(`>(\\d+)<\\/span><span[^>]*>${status}<`))?.[1] ?? 0);
       const list = await render("@/app/org/[slug]/roster/page", { params: p({ slug: ORG_WITH_MODULES }), searchParams: p({ status }) });
       expect(list).toMatch(new RegExp(`${count} of \\d+, ${status}`));
     }
@@ -1090,22 +1100,27 @@ describe("LAW: an advisor and the family share one thread, the member never sees
   it("an athlete who is no longer being recruited is never counted as due", async () => {
     const before = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
     expect(before).toMatch(/2 athletes, all still being recruited · 1 due for a check-in/);
+    const todayBefore = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const followUpBefore = statValue(todayBefore, "Follow-Up");
     const row = data.athletes.find((a) => a.id === IDS.athleteNoGpa)!;
     row.status = "Graduated";
     const mine = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
     expect(mine).toMatch(/2 athletes, 1 still being recruited · 0 due for a check-in/);
-    const today = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(today).toMatch(/2 athletes, 1 still being recruited, 0 due for a check-in/);
-    expect(today).not.toContain(`/roster/${IDS.athleteNoGpa}/checkins`);
+    // Today's Follow-Up tile drops by exactly the one check-in that is no
+    // longer due; the planted bug (the status check dropped from the
+    // count) left it unchanged instead.
+    const todayAfter = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    expect(statValue(todayAfter, "Follow-Up")).toBe(followUpBefore - 1);
   });
 
-  it("Today opens My Athletes and reminds staff of the athlete never checked in with", async () => {
+  it("Today's Follow-Up tile opens Targets, and My Athletes still reminds staff of the athlete never checked in with", async () => {
     const html = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(html).toContain(`href="/org/${ORG_WITH_MODULES}/mine"`);
-    const href = `href="/org/${ORG_WITH_MODULES}/roster/${IDS.athleteNoGpa}/checkins"`;
-    const at = html.indexOf(href);
+    expect(html).toContain(`href="/org/${ORG_WITH_MODULES}/targets"`);
+    const mine = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const href = `href="/org/${ORG_WITH_MODULES}/roster/${IDS.athleteNoGpa}"`;
+    const at = mine.indexOf(href);
     expect(at).toBeGreaterThan(-1);
-    const row = html.slice(at, html.indexOf("</a>", at));
+    const row = mine.slice(at, mine.indexOf("</a>", at));
     expect(row).toMatch(/Fixture Unknown/);
     expect(row).toMatch(/never checked in/);
   });
@@ -1281,20 +1296,29 @@ describe("LAW: every record can be corrected and removed by the people who may, 
     });
   }
 
-  it("a removed athlete leaves the board, Today and the school page, and their targets stay on file", async () => {
+  it("a removed athlete leaves the board, Today's count and the school page, and their targets stay on file", async () => {
     // Remove Athlete is a soft delete (audit crud F1): the row keeps
     // deleted_at, its targets stay in the table for the record, and every
     // screen that lists targets has to skip them. Proven to bite by
-    // dropping each page's filter in turn.
-    const screens = ["@/app/org/[slug]/targets/page", "@/app/org/[slug]/page", "@/app/org/[slug]/schools/[id]/page"];
+    // dropping each page's filter in turn. Today shows no athlete names
+    // since the Dec 15, 2026 redesign, so it is checked by its Athletes
+    // count instead of by name.
+    const screens = ["@/app/org/[slug]/targets/page", "@/app/org/[slug]/schools/[id]/page"];
     for (const path of screens) {
       expect(await render(path, params({ id: IDS.school })), path).toMatch(/Fixture Athlete/);
     }
+    const athletesTotal = (html: string) => {
+      const at = html.indexOf(">Athletes<");
+      return Number(html.slice(at, html.indexOf("</a>", at)).match(/tabular-nums[^"]*">(\d+)</)?.[1]);
+    };
+    const totalBefore = athletesTotal(await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) }));
     data.athletes.find((a) => a.id === IDS.athlete)!.deleted_at = "2026-09-27T12:00:00.000Z";
     expect(data.recruiting_targets.some((t) => t.athlete_id === IDS.athlete)).toBe(true);
     for (const path of screens) {
       expect(await render(path, params({ id: IDS.school })), path).not.toMatch(/Fixture Athlete/);
     }
+    const totalAfter = athletesTotal(await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) }));
+    expect(totalAfter).toBe(totalBefore - 1);
   });
 
   it("a removed athlete leaves the Schools list's You Are Recruiting Here and a family member's Sees list", async () => {
@@ -1514,40 +1538,36 @@ describe("LAW: matches are ranked full before partial, searched, sorted, capped,
     expect(q).not.toMatch(/Fixture State University<\/div>/);
   });
 
-  it("Today's Strong Matches never headlines a partial Safety over a full one", async () => {
-    // The transfer's one stored fit is a full Safety (81) at Fixture
-    // State University and they have no targets. A partial Safety at 99
-    // for Fixture College lands in the same seven-day window.
+  it("Today's Strong Matches tile counts athletes, not qualifying schools", async () => {
+    // The full-before-partial headline ranking itself is proven in
+    // src/lib/fit/rank.test.ts and src/laws/matchingLaws.test.ts; what
+    // Today owns since the Dec 15, 2026 redesign is just the count, so
+    // that is what this law watches.
+    const before = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    const countBefore = statValue(before, "Strong Matches");
+    // The transfer already qualifies at Fixture State University (fit3)
+    // and has no targets. A second qualifying school for the same
+    // athlete must not inflate the count: it counts athletes, not rows.
     data.athlete_school_fits.push({
-      ...data.athlete_school_fits.find((f) => f.id === "fit4")!,
+      ...data.athlete_school_fits.find((f) => f.id === "fit3")!,
       id: "fit-plant",
-      athlete_id: IDS.athleteTransfer,
       school_id: IDS.schoolD3,
       score: 99,
-      tag: "Safety",
     });
-    // A second athlete whose only strong match is a partial Safety at
-    // 99: their headline is that row, and it still sits under the
-    // transfer's fully scored 81, because the rule between athletes is
-    // the same rule as within one. Reviewed 2026-09-27: before this the
-    // headlines were ordered by raw score.
+    const afterSameAthlete = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    expect(statValue(afterSameAthlete, "Strong Matches")).toBe(countBefore);
+    // A genuinely new athlete with a fresh qualifying fit, at a school
+    // not already on their board, does raise it by one.
     data.athlete_school_fits.push({
-      ...data.athlete_school_fits.find((f) => f.id === "fit4")!,
+      ...data.athlete_school_fits.find((f) => f.id === "fit3")!,
       id: "fit-plant-2",
       athlete_id: IDS.athleteNoGpa,
       school_id: IDS.school,
-      score: 99,
-      tag: "Safety",
+      score: 97,
       computed_at: new Date().toISOString(),
     });
-    const html = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    const row = rowAfter(html, "Fixture Transfer");
-    expect(row).toMatch(/Fixture State University/);
-    expect(row).not.toMatch(/Fixture College/);
-    expect(row).toMatch(/1 more not yet a target/);
-    const strong = html.slice(html.indexOf("Strong Matches"), html.indexOf("Needs Follow-Up"));
-    expect(strong).toMatch(/Fixture Unknown/);
-    expect(strong.indexOf("Fixture Transfer")).toBeLessThan(strong.indexOf("Fixture Unknown"));
+    const final = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
+    expect(statValue(final, "Strong Matches")).toBe(countBefore + 1);
   });
 
   it("changing a filter or clearing them keeps the search and the sort", async () => {
@@ -2061,48 +2081,41 @@ describe("LAW: assignments are the Admin's to give and review, the Athlete login
     data.athletes.find((a) => a.id === IDS.athlete)!.deleted_at = "2026-09-28T00:00:00.000Z";
     expect(await orgList()).not.toMatch(/Send Fall Transcript|Upload Test Scores/);
     const t = await today();
-    expect(t).not.toMatch(/>Submitted for Review<|>Overdue</);
+    expect(statValue(t, "Submitted")).toBe(0);
+    expect(statValue(t, "Overdue")).toBe(0);
   });
 
-  it("Today shows Submitted for Review and Overdue after Needs Follow-Up and before Upcoming, and each only when it has a row", async () => {
+  // Today shows no task titles or Section rows since the Dec 15, 2026
+  // redesign (they stayed on /assignments, unchanged); what Today owns
+  // now is the two tile counts, so that is what this law watches.
+  it("Today's Submitted and Overdue tiles count the same open work as the org list, and both link to Assignments", async () => {
     const html = await today();
-    const labels = sectionLabels(html);
-    const review = labels.indexOf("Submitted for Review");
-    const late = labels.indexOf("Overdue");
-    expect(review).toBeGreaterThan(-1);
-    expect(late).toBe(review + 1);
-    expect(labels.indexOf("Needs Follow-Up")).toBeLessThan(review);
-    expect(labels.indexOf("Upcoming")).toBe(late + 1);
-    expect(sectionOf(html, "Submitted for Review")).toMatch(/Upload Test Scores[\s\S]*Fixture Athlete[\s\S]*Submitted/);
-    expect(sectionOf(html, "Overdue")).toMatch(/Send Fall Transcript[\s\S]*Fixture Athlete/);
+    expect(statValue(html, "Submitted")).toBeGreaterThan(0);
+    expect(statValue(html, "Overdue")).toBeGreaterThan(0);
     expect(hrefs(html)).toContain(`/org/${slug}/assignments`);
-    expect(hrefs(html)).toContain(`${staffBase}/${IDS.assignmentSubmitted}`);
-    // Nothing waiting and nothing late: neither heading, no See All.
+    // Nothing waiting and nothing late: both tiles read zero.
     data.assignments = [];
     const none = await today();
-    expect(sectionLabels(none)).not.toContain("Submitted for Review");
-    expect(sectionLabels(none)).not.toContain("Overdue");
-    expect(hrefs(none)).not.toContain(`/org/${slug}/assignments`);
-    // Only a submitted row: the review section and no Overdue.
+    expect(statValue(none, "Submitted")).toBe(0);
+    expect(statValue(none, "Overdue")).toBe(0);
+    // Only a submitted row: Submitted reads one, Overdue reads zero.
     data = buildFixture();
     data.assignments = data.assignments.filter((a) => a.id === IDS.assignmentSubmitted);
-    const onlyReview = sectionLabels(await today());
-    expect(onlyReview).toContain("Submitted for Review");
-    expect(onlyReview).not.toContain("Overdue");
-    // Only a late row: Overdue and no review section.
+    const onlyReview = await today();
+    expect(statValue(onlyReview, "Submitted")).toBe(1);
+    expect(statValue(onlyReview, "Overdue")).toBe(0);
+    // Only a late row: Overdue reads one, Submitted reads zero.
     data = buildFixture();
     data.assignments = data.assignments.filter((a) => a.id === IDS.assignmentOverdue);
-    const onlyLate = sectionLabels(await today());
-    expect(onlyLate).toContain("Overdue");
-    expect(onlyLate).not.toContain("Submitted for Review");
+    const onlyLate = await today();
+    expect(statValue(onlyLate, "Submitted")).toBe(0);
+    expect(statValue(onlyLate, "Overdue")).toBe(1);
   });
 
-  it("Today lists five rows at most in a section and puts the whole count in its header", async () => {
+  it("Today's Overdue tile counts every overdue row, not just the few a list would cap", async () => {
     const late = data.assignments.find((a) => a.id === IDS.assignmentOverdue)!;
     for (let i = 0; i < 7; i++) data.assignments.push({ ...late, id: `late${i}`, title: `Late Task ${i}` });
-    const section = sectionOf(await today(), "Overdue");
-    expect((section.match(/data-kit="row"/g) ?? []).length).toBe(5);
-    expect(section).toMatch(/>8</);
+    expect(statValue(await today(), "Overdue")).toBe(8);
   });
 
   it("My Athletes says how many open, overdue and to review, only the counts above zero", async () => {
@@ -2307,11 +2320,12 @@ describe("LAW: assignments are the Admin's to give and review, the Athlete login
     const eliteList = await render("@/app/org/[slug]/assignments/page", { params: p({ slug: ORG_WITHOUT_MODULES }), searchParams: p({}) });
     expect(eliteList).toContain("Squad Only Task");
     for (const title of TITLES.slice(0, 6)) expect(eliteList).not.toContain(title);
+    // Today shows no task titles since the redesign; the count it owns
+    // must still be scoped to the one org. Elite has exactly the one
+    // overdue row (Squad Only Task); a leaked Bridge row would make it 2.
     const eliteToday = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITHOUT_MODULES }) });
-    expect(sectionOf(eliteToday, "Overdue")).toContain("Squad Only Task");
-    expect(eliteToday).not.toContain("Send Fall Transcript");
+    expect(statValue(eliteToday, "Overdue")).toBe(1);
     expect(await orgList()).not.toContain("Squad Only Task");
-    expect(await today()).not.toContain("Squad Only Task");
   });
 });
 

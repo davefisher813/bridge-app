@@ -133,7 +133,9 @@ export const ATTENTION_COUNTS: CountEntry[] = [
     label: "Still Being Recruited",
     definition: "Of a person's athletes, the ones still being recruited.",
     source: "advisingCounts().recruiting (src/lib/counts/attention.ts)",
-    readers: [`${P}/page.tsx`, `${P}/mine/page.tsx`, `${P}/advisors/page.tsx`],
+    // Today (Dec 15, 2026 redesign) shows advising_all alone, not the
+    // pair, so it is not a reader of this half.
+    readers: [`${P}/mine/page.tsx`, `${P}/advisors/page.tsx`],
   },
   {
     key: "no_advisor",

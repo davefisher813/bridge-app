@@ -99,8 +99,11 @@ describe("LAW: the three Nov 24 contradictions close (B10 section 2)", () => {
     expect(c.recruiting.get("dave")).toBe(3);
     expect(advisingLine(6, 3)).toBe("6 athletes, 3 still being recruited");
     expect(advisingLine(2, 2)).toBe("2 athletes, all still being recruited");
-    // Today, My Athletes and Advisors all print it.
-    for (const f of ["src/app/org/[slug]/page.tsx", "src/app/org/[slug]/mine/page.tsx", "src/app/org/[slug]/advisors/page.tsx"]) expect(src(f)).toContain("advisingLine(");
+    // My Athletes and Advisors print the full pair. Today (Dave's Dec
+    // 15, 2026 redesign) shows one quiet number instead of the pair, but
+    // still reads it through the one module, never its own filter.
+    for (const f of ["src/app/org/[slug]/mine/page.tsx", "src/app/org/[slug]/advisors/page.tsx"]) expect(src(f)).toContain("advisingLine(");
+    expect(src("src/app/org/[slug]/page.tsx")).toContain("advisingCounts(");
   });
   it("check-ins due is 3, and the other three are not listed as owed one", () => {
     const today = new Date("2026-11-29T12:00:00Z");
