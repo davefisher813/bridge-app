@@ -167,7 +167,15 @@ export function explainApiError(e: unknown): string {
   if (status === 400 && /credit|billing|balance/.test(msg)) return "The AI account is out of credit. An Admin needs to top it up.";
   if (err.name === "APIConnectionTimeoutError" || /timed? ?out/.test(msg)) return "The model took too long to answer. Try again, or upload fewer pages at once.";
   if (err.name === "APIConnectionError" || /econnreset|enotfound|network|fetch failed/.test(msg)) return "The model could not be reached. Check the connection and try again.";
-  return err.message ?? "The model returned an error.";
+  // Every pattern above is a known shape of the SDK's own message. What
+  // is left is an Anthropic API error this function does not recognize,
+  // whose `.message` is the status code and the raw JSON body
+  // (anthropicCaller.test.ts's fakes build errors exactly that way): a
+  // 2026-12-14 sweep found that raw body shown to the uploader as the
+  // failure reason. The console.error two lines above this function's
+  // one call site already wrote the same detail to the server log, so
+  // nothing is lost by never putting it in front of a person.
+  return "The model returned an error it did not explain. Try again, or upload a clearer copy of the file.";
 }
 
 export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelCaller {

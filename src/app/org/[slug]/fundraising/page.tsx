@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Body, Card, Chevron, Chip, EmptyState, Label, LinkButton, Meter, Notice, Row, Screen, Section, Stack, Stat, StatRow, TextLink } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
 import { CampaignCards } from "@/components/CampaignCards";
-import { campaignProgress, formatMoney, formatMoneyShort, summarize, yearlyRollup } from "@/lib/fundraising/rollup";
+import { campaignProgress, formatMoney, formatMoneyShort, resolveYearBudgetCents, summarize, yearlyRollup } from "@/lib/fundraising/rollup";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export default async function FundraisingPage({
   // Every year at once, and all of them together, so the top of the page
   // cannot read zero while an earlier year holds real money.
   const all = yearlyRollup(gifts, pledges, currentYear);
-  const budgetCents = yearBudget ? Math.round(Number(yearBudget.amount) * 100) : s.totalBudgetCents;
+  const budgetCents = resolveYearBudgetCents(yearBudget?.amount, s.totalBudgetCents);
   const budgetPercent = budgetCents > 0 ? Math.round((s.totalCashCents / budgetCents) * 100) : null;
 
   if (gifts.length === 0 && pledges.length === 0) {

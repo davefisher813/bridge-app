@@ -152,8 +152,15 @@ describe("what the API's errors mean to the person uploading", () => {
     expect(explainApiError({ name: "APIConnectionTimeoutError", message: "Request timed out." })).toMatch(/took too long/);
     expect(explainApiError({ name: "APIConnectionError", message: "Connection error." })).toMatch(/could not be reached/);
   });
-  it("keeps an unrecognised message so it can still be diagnosed", () => {
-    expect(explainApiError({ status: 500, message: "internal_server_error: xyz" })).toBe("internal_server_error: xyz");
+  // 2026-12-14 sweep: a real Anthropic API error's own .message is the
+  // status code plus the raw JSON body (built the same way just below),
+  // and an unmatched one used to reach the uploader as that raw text. It
+  // is diagnosed from the server log instead now (the console.error at
+  // this function's one call site), never shown to a person.
+  it("never hands an unrecognised message's raw JSON to a person", () => {
+    const raw = explainApiError({ status: 400, message: '400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.0.content.0.pdf.source.base64.data: The PDF specified was not valid."}}' });
+    expect(raw).not.toMatch(/\{|"type"|"error"/);
+    expect(raw).toBe("The model returned an error it did not explain. Try again, or upload a clearer copy of the file.");
   });
   it("a failing call reaches the pipeline as that sentence", async () => {
     const client: MessagesClient = {
