@@ -4645,3 +4645,25 @@ Enforced by `src/laws/finishOrderLaws.test.ts` and `src/laws/b11ImportLaws.test.
 2. "View Board" on Today's Needs Follow-Up section pointed at `/targets`, which is right (Board was renamed Targets in B5, with a redirect), but the label itself was missed in that rename sweep. Relabeled "View Targets"; no page named `/board` exists to send it to instead.
 3. An Anthropic API error `explainApiError` did not recognize fell through to the SDK's own `.message`, which for an API error is the status code followed by the raw JSON body (confirmed from this file's own test fixtures). A failed upload could show a person that raw body. The fallback is now a fixed, honest sentence; the raw detail was already written to the server log by the console.error two lines above this function's one call site, so nothing is lost.
 Enforced by `src/laws/dec14SweepLaws.test.ts` (3 plants, each failed, reverted).
+
+## 2026-12-15: Today redesigned, calm and minimalist (Dave's Direction B)
+
+Decision: Dave's own screenshots showed Today as a wall of cards: athlete tiles stamped with days since update, a repeated list of assignment cards, red overdue triangles everywhere. His order: one clean phone column, a few calm lines with counts, no full cards, no red triangles except where something is actually overdue, black and white with red as the one accent. Nothing removed; everything gets its proper home one tap away.
+
+Per the house rule for a new screen's visual design, two real-data-rendered directions were published as a tappable artifact before any code changed (https://claude.ai/artifact/PzDhChpeiuZUMGorJWcC5W): A, every topic as its own quiet line; B, a "Needs You" stat strip then a plain "The Program" nav list. Dave picked B.
+
+What Today shows now, top to bottom:
+- **Needs You**: four count tiles, Follow-Up, Submitted, Overdue, Strong Matches. Each but Strong Matches opens its home (Follow-Up and Submitted/Overdue all already pointed at Targets and Assignments respectively before this change). Overdue is the one tile that turns red, and only when it is actually nonzero; everything else is black and white.
+- **The Program**: four plain rows, Athletes, Targets, Schools, Fundraising (the last gated behind the fundraising module, as before).
+
+Where the rest of the old page went:
+- The athlete status breakdown (the tile grid of Active/Committed/Enrolled/etc.) moved to Roster, which had no other home for it; nowhere else in the app ever showed it.
+- My Athletes' own detail (who, how many, due for a check-in) stays exactly where it was, on `/mine`, already linked from Roster's "My Athletes" text link. Today's one number for it ("N are yours", folded into the Athletes row) now reads through `advisingCounts()`, the one counts module (B10), instead of its own filter, so it cannot drift from what My Athletes or Advisors show.
+- Submitted-for-review and Overdue assignment detail stays on `/assignments`, unchanged; Today only counts them now instead of listing rows.
+- Needs-Follow-Up detail (check-in reminders, stale targets) stays reachable from Targets and from each athlete's own check-in log; Today only counts it now.
+- **Upcoming (visit dates, transfer windows) has no line on Today any more, by this design, not relocated to one.** Transfer windows are still one tap away from More; a scheduled visit date is still on the target itself; but neither prints an "in N days" countdown anywhere now. Flagged plainly rather than left for Dave to notice missing.
+- **Strong Matches is a quiet count with no destination of its own.** No aggregate "every athlete's strong matches" page exists anywhere in the app (each one only ever had a home on the athlete's own Matches tab); the tile shows the real count and does not pretend to link somewhere. `qa/clickable-baseline.json` was updated to record this one deliberate exception (from 0 to 1 non-interactive surface on Today, mirrored on the View As rendering of it).
+
+Several law tests had encoded the old Today's exact markup (Section order, a five-row cap, athlete names in a rendered row, the old "advisingLine" sentence). They are rewritten to watch the same underlying counts and business rules against the new tiles, not deleted; one (the status-breakdown law) is relocated to watch Roster, where that feature now lives.
+
+Enforced by `src/laws/pageRender.test.ts`, `src/laws/b10CountLaws.test.ts`, `src/laws/dec14SweepLaws.test.ts`, `src/laws/sweep2AppLaws.test.ts`, `src/laws/kitLaws.test.ts` (grey-role allowlist for the two plain Section headers).
