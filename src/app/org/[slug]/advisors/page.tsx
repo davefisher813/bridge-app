@@ -10,7 +10,7 @@ import { managesAccess } from "@/lib/org/master";
 import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
 import { CHECKIN_KIND_LABEL, checkinAuthorName, daysSinceCheckin, latestByAthlete, sortByNeed, type CheckinKind } from "@/lib/checkins";
 import { advisingLine, isDueForCheckin, isRecruiting, splitBySignIn } from "@/lib/counts/attention";
-import { AddButton, Avatar, Chevron, EmptyState, Row, Screen, Section } from "@/components/kit";
+import { AddButton, Avatar, Chevron, EmptyState, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
 
 // Advisors, one page for the whole advising job (B5, 2026-11-28, audit
 // Findings 23, 24 and 47): who advises how many, who has nobody, who is
@@ -19,6 +19,11 @@ import { AddButton, Avatar, Chevron, EmptyState, Row, Screen, Section } from "@/
 // is of the same athletes: those still being recruited (Active or
 // Transferring, and not committed), the rule the check-in reminders use,
 // and the lede says so. Advisor Hub's address lands here.
+//
+// Calm redesign (Dave's Dec 16, 2026 order): a quiet "Needs You" stat
+// strip leads instead of a bold "No Advisor Yet" row, and Due for a
+// Check-In caps its visible rows at DUE_SHOWN, the same way Today caps
+// an assignment list, with the true total still in the Section header.
 
 interface AthleteRow {
   id: string;
@@ -48,6 +53,7 @@ interface CommittedRow {
 }
 
 const RECENT = 10;
+const DUE_SHOWN = 5;
 
 export default async function AdvisorsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -100,9 +106,12 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
 
   return (
     <Screen title="Advisors" back={{ href: `/org/${slug}/more`, label: "More" }} lede={lede} action={me.role === "owner" && managesAccess(org.masterUserId, me.id) ? <AddButton href={`/org/${slug}/members/new?role=owner`} label="Add" /> : undefined}>
-      {counts.unassigned > 0 && (
-        <Row href={`/org/${slug}/roster?advisor=none`} kind="athlete" role="time" title="No Advisor Yet" meta={`${athletesWord(counts.unassigned)} still being recruited`} trailing={<Chevron />} wrap />
-      )}
+      <Section label="Needs You" role="neutral">
+        <StatRow>
+          {counts.unassigned > 0 && <Stat value={counts.unassigned} label="No Advisor" href={`/org/${slug}/roster?advisor=none`} />}
+          <Stat value={due.length} label="Due" />
+        </StatRow>
+      </Section>
       <Row href={`/org/${slug}/mine`} kind="athlete" role="people" title="My Athletes" trailing={<Chevron />} wrap />
       <Section label="Admins" count={active.length} role="people" kind="people">
         {active.map(row)}
@@ -118,7 +127,7 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
         {due.length === 0 ? (
           <EmptyState kind="clock" role="time" title="Nobody Is Due" />
         ) : (
-          due.map((a) => (
+          due.slice(0, DUE_SHOWN).map((a) => (
             <Row
               key={a.id}
               href={`/org/${slug}/roster/${a.id}/checkins`}

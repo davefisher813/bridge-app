@@ -170,6 +170,14 @@ su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0082_docai_usage_
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0082_docai_usage_failures.sql"
 echo "==> 0082 is reversible"
 
+echo "==> 0083: member_giving learns the year's one budget figure"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0083_member_giving_year_budget.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/down/0083_member_giving_year_budget_down.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select pg_get_functiondef('public.member_giving(uuid)'::regprocedure) like '%year_budget%'\"" | grep -qx f
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f migrations/0083_member_giving_year_budget.sql"
+su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -tA -c \"select pg_get_functiondef('public.member_giving(uuid)'::regprocedure) like '%year_budget%'\"" | grep -qx t
+echo "==> 0083 is reversible"
+
 echo "==> Seeding data and running RLS assertions"
 su postgres -c "psql -d $DB -v ON_ERROR_STOP=1 -f scripts/rls_test.sql"
 

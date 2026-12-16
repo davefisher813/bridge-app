@@ -193,6 +193,15 @@ describe("LAW: grey is for a status, not for decoration", () => {
     { file: "components/LockedDocument.tsx", near: 'label="What You Can See"', why: "a locked document's page: nothing about it has a status colour but the chip" },
     { file: "[slug]/page.tsx", near: 'label="Needs You"', why: "Today's redesign (2026-12-15): a plain section header, not a status; its one Overdue tile still turns red on its own when it is actually overdue" },
     { file: "[slug]/page.tsx", near: 'label="The Program"', why: "Today's redesign (2026-12-15): a plain section header with no status of its own" },
+    { file: "advisors/page.tsx", near: 'label="Needs You"', why: "Dec 16, 2026 calm redesign: a plain stat-strip header, not a status" },
+    { file: "board-governance/page.tsx", near: 'label="Boards"', why: "Dec 16, 2026 calm redesign: the board list's own header is a plain count, each board's own percent is plain text now that the Meter is gone" },
+    { file: "fundraising/page.tsx", near: "label={`${fiscalYear}`}", why: "Dec 16, 2026 calm redesign: the current year's own header, no status of its own" },
+    { file: "fundraising/page.tsx", near: 'label="All Years"', why: "Dec 16, 2026 calm redesign: a plain header over the year-by-year rows, which carry no Meter or colour any more" },
+    { file: "fundraising/page.tsx", near: 'label="Records"', why: "Dec 16, 2026 calm redesign: plain nav rows into Campaigns, Donors, Grants and Budget" },
+    { file: "member/page.tsx", near: 'label="Where to Look"', why: "Dec 16, 2026 calm redesign: plain nav rows into the Program, Schools and Giving" },
+    { file: "member/page.tsx", near: 'label="Your Seat"', why: "Dec 16, 2026 calm redesign: the SeatCard beside it carries the real status colour, not the section header" },
+    { file: "doc-ai-spending/page.tsx", near: 'label="AI Health"', why: "Dec 16, 2026 calm redesign: a plain header; the Failing Chip on a row carries the real status now that the Card is gone" },
+    { file: "doc-ai-spending/page.tsx", near: 'label="Rate Limit"', why: "Dec 16, 2026 calm redesign: a plain header; the Limit Chip on a row carries the real status now that the Card is gone" },
   ];
 
   it("a literal grey role appears only where the grey means something", () => {

@@ -4,6 +4,11 @@
 // the list under it; and the AI's health is stated, driven by the record.
 // The Master Account only. The same numbers More summarizes in one line; an owner
 // still sets the cap there.
+//
+// Calm redesign (Dave's Dec 16, 2026 order): AI Health and Rate Limit
+// used to be a Card per line; both are quiet rows now, with a red
+// Chip carrying the one real status (a failing key, a limit actually
+// hit), never decorative colour elsewhere.
 
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -13,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isStubbedModel } from "@/lib/actions/documents";
 import { dollars, loadLastCalls, loadMonthCalls, loadMonthSpend, loadRecentCalls, RATE_LIMITS } from "@/lib/data/docaiUsage";
 import { FAILURES_RECORDED_FROM_LABEL, healthFrom, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
-import { Body, Card, Chevron, EmptyState, Label, Notice, Row, Screen, Section } from "@/components/kit";
+import { Body, Card, Chevron, Chip, EmptyState, Label, Notice, Row, Screen, Section, Stack } from "@/components/kit";
 
 export const dynamic = "force-dynamic";
 
@@ -70,32 +75,51 @@ export default async function DocAiSpendingPage({ params }: { params: Promise<{ 
         </Notice>
       )}
 
-      <Section label="AI Health" role="contact" kind="info">
+      <Section label="AI Health" role="neutral">
         <Notice tone={health.tone} title={health.title}>
           {`Last call of any kind: ${health.lastCall}.`}
         </Notice>
         <Card isStatic>
-          <Label>Last Successful Read</Label>
-          <Body>{health.lastWorked}</Body>
+          <Stack gap={2}>
+            <div>
+              <Label>Last Successful Read</Label>
+              <Body>{health.lastWorked}</Body>
+            </div>
+            <div>
+              <Label>Last Failure</Label>
+              <div className="flex items-start justify-between gap-3">
+                <Body>{health.lastFailure}</Body>
+                {health.state === "failing" && <Chip label="Failing" kind="warning" role="danger" />}
+              </div>
+            </div>
+            <div>
+              <Label>Key</Label>
+              <div className="flex items-start justify-between gap-3">
+                <Body>{health.key}</Body>
+                {health.state === "failing" && <Chip label="Failing" kind="warning" role="danger" />}
+              </div>
+            </div>
+            <Label>{`Failures recorded since ${FAILURES_RECORDED_FROM_LABEL}. A call that failed before then left no record.`}</Label>
+          </Stack>
         </Card>
-        <Card isStatic>
-          <Label>Last Failure</Label>
-          <Body tone={health.state === "failing" ? "danger" : undefined}>{health.lastFailure}</Body>
-        </Card>
-        <Card isStatic>
-          <Label>Key</Label>
-          <Body tone={health.state === "failing" ? "danger" : undefined}>{health.key}</Body>
-        </Card>
-        <Label>{`Failed calls are recorded from ${FAILURES_RECORDED_FROM_LABEL}. A call that failed before then left no record.`}</Label>
       </Section>
 
-      <Section label="Rate Limit" role="time" kind="clock">
-        {windows.map((w) => (
-          <Card key={w.minutes} isStatic>
-            <Body weight="semibold" tone={w.used >= w.max ? "danger" : undefined}>{`${w.used} of ${w.max} ${w.minutes === 60 ? "This Hour" : `in ${w.minutes} Minutes`}`}</Body>
-            {w.used >= w.max && <Label>At the Limit</Label>}
-          </Card>
-        ))}
+      <Section label="Rate Limit" role="neutral">
+        <Card isStatic>
+          <Stack gap={2}>
+            {windows.map((w) => (
+              <div key={w.minutes} className="flex items-center justify-between gap-3">
+                <Body weight="semibold">{w.minutes === 60 ? "This Hour" : `In ${w.minutes} Minutes`}</Body>
+                <div className="flex items-center gap-2">
+                  {w.used >= w.max && <Chip label="Limit" kind="warning" role="danger" />}
+                  <Body weight="semibold" numeric>
+                    {w.used} of {w.max}
+                  </Body>
+                </div>
+              </div>
+            ))}
+          </Stack>
+        </Card>
       </Section>
 
       <Section label="This Month" role="contact" kind="money">

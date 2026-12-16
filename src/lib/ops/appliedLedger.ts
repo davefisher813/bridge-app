@@ -94,4 +94,5 @@ export const APPLIED_LEDGER: LedgerRow[] = [
   { file: "0080_ready_by_master_or_advisor", recorded: "applied", versions: ["20261128213808"] },
   { file: "0081_fundraising_year_budget", recorded: "applied", versions: ["20261129000354"] },
   { file: "0082_docai_usage_failures", recorded: "applied", versions: ["20261129013249"] },
+  { file: "0083_member_giving_year_budget", recorded: "applied", versions: ["20261216055027"] },
 ];
