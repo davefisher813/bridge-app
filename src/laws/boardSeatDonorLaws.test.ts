@@ -134,12 +134,13 @@ describe("give/get screens can show another year", () => {
   it("the Fundraising overview shows every year and an all-time headline, and takes the year from the org's day", () => {
     const src = readFileSync("src/app/org/[slug]/fundraising/page.tsx", "utf8");
     expect(src).toContain("yearlyRollup(gifts, pledges, currentYear)");
-    expect(src).toContain('label="Raised, All Years"');
-    expect(src).toContain('<Section label="By Year"');
+    expect(src).toContain('title="Raised, All Years"');
+    expect(src).toContain('<Section label="All Years"');
     expect(src).toContain("fundraising?year=${y.year}");
     expect(src).not.toContain("new Date().getFullYear()");
-    // The headline and the year list come before any one year's detail.
-    expect(src.indexOf('label="Raised, All Years"')).toBeLessThan(src.indexOf("Detail`}"));
-    expect(src.indexOf('<Section label="By Year"')).toBeLessThan(src.indexOf("Detail`}"));
+    // Dec 16, 2026 calm redesign: the current fiscal year leads (the
+    // most relevant figure first), All Years follows as its own section
+    // further down the page; both still read from the same yearlyRollup.
+    expect(src.indexOf("label={`${fiscalYear}`}")).toBeLessThan(src.indexOf('<Section label="All Years"'));
   });
 });

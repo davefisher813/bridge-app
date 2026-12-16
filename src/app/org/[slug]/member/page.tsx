@@ -2,9 +2,9 @@ import { orgToday } from "@/lib/datetime/today";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireMember } from "@/lib/auth/guard";
-import { classOf, isPlaced, loadGiving, loadProgram, programPlacementLine, wentToCollege } from "@/lib/data/member";
-import { formatMoney, formatMoneyShort } from "@/lib/fundraising/rollup";
-import { Body, Card, Chevron, EmptyState, Label, Meter, Prose, Row, Screen, Section, Stack, Stat, StatRow } from "@/components/kit";
+import { isPlaced, loadGiving, loadProgram, wentToCollege } from "@/lib/data/member";
+import { formatMoneyShort } from "@/lib/fundraising/rollup";
+import { Body, Chevron, EmptyState, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
 import { SeatCard } from "@/components/SeatCard";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,13 @@ export const dynamic = "force-dynamic";
 // Home for a member login (Bridge: Board). The program first, then
 // their seat: Dave's pick in the Board Access catalog, 2026-09-21. The
 // numbers are the org's; the seat is the one thing about them.
+//
+// Calm redesign (Dave's Dec 16, 2026 order): The Program and The Year
+// used to show a Card or a short inline preview of names inline; both
+// are now one quiet nav row each, since /program and /giving already
+// show the full detail. Your Seat keeps its SeatCard, the same
+// component Giving uses, since it is the one thing about this person
+// and nowhere else shows it.
 
 export default async function MemberHomePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -42,41 +49,30 @@ export default async function MemberHomePage({ params }: { params: Promise<{ slu
         {budgetPercent !== null && <Stat value={`${budgetPercent}%`} label="Of Budget" role="high" kind="money" href={`${base}/giving`} />}
       </StatRow>
 
-      <Row href={`${base}/schools`} kind="school" role="place" title="Schools" trailing={<Chevron />} />
-
-      <Section label="The Program" count={program.length} role="people" kind="athlete">
-        {program.length === 0 ? (
-          <EmptyState kind="athlete" title="No Athletes Yet" />
-        ) : (
-          <>
-            {committed.slice(0, 3).map((a) => (
-              <Row key={a.id} href={`${base}/program/${a.id}`} kind="stage_committed" role="committed" title={a.name} meta={`${classOf(a)} · ${programPlacementLine(a)}`} trailing={<Chevron />} wrap />
-            ))}
-            {committed.length === 0 && <Prose>Nobody has committed yet.</Prose>}
-            <Row href={`${base}/program`} kind="athlete" role="people" title="Where Everyone Stands" meta={`${program.length} ${program.length === 1 ? "athlete" : "athletes"}, each with their stage`} trailing={<Chevron />} />
-          </>
+      <Section label="Where to Look" role="neutral">
+        <Row href={`${base}/schools`} title="Schools" trailing={<Chevron />} />
+        <Row
+          href={`${base}/program`}
+          title="The Program"
+          meta={program.length === 0 ? "No athletes yet" : `${program.length} ${program.length === 1 ? "athlete" : "athletes"}, each with their stage`}
+          trailing={<Chevron />}
+        />
+        {org.modules.donor_fundraising && giving && (
+          <Row
+            href={`${base}/giving`}
+            title="Giving"
+            meta={budgetPercent === null ? "No budget set" : `${budgetPercent}% of the ${formatMoneyShort(giving.summary.totalBudgetCents)} budget`}
+            trailing={
+              <Body weight="semibold" numeric>
+                {formatMoneyShort(giving.summary.totalCashCents)}
+              </Body>
+            }
+          />
         )}
       </Section>
 
-      {org.modules.donor_fundraising && giving && (
-        <Section label="The Year" role="high" kind="money">
-          <Card href={`${base}/giving`}>
-            <Stack gap={2}>
-              <div className="flex items-start justify-between gap-3">
-                <Body weight="bold">{formatMoney(giving.summary.totalCashCents)} raised</Body>
-                <Body weight="bold" numeric>
-                  {budgetPercent === null ? "no budget set" : `${budgetPercent}%`}
-                </Body>
-              </div>
-              {giving.summary.totalBudgetCents > 0 && <Label>{`Against a ${formatMoneyShort(giving.summary.totalBudgetCents)} budget for ${fiscalYear}.`}</Label>}
-              {budgetPercent !== null && <Meter parts={[{ role: budgetPercent >= 100 ? "high" : budgetPercent >= 50 ? "mid" : "low", fraction: budgetPercent / 100 }]} />}
-            </Stack>
-          </Card>
-        </Section>
-      )}
-
       {org.modules.board_governance && (
-        <Section label="Your Seat" role="high" kind="money">
+        <Section label="Your Seat" role="neutral">
           {seat ? (
             <SeatCard seat={seat} fiscalYear={fiscalYear} href={`${base}/giving`} />
           ) : (

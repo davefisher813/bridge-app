@@ -102,6 +102,7 @@ to be applied).
 | 0080_ready_by_master_or_advisor.sql | applied | 20261128213808 0080_ready_by_master_or_advisor |
 | 0081_fundraising_year_budget.sql | applied | 20261129000354 0081_fundraising_year_budget |
 | 0082_docai_usage_failures.sql | applied | 20261129013249 0082_docai_usage_failures |
+| 0083_member_giving_year_budget.sql | applied | 20261216055027 0083_member_giving_year_budget |
 
 ## Found on production, not in any migration file (2026-11-05)
 

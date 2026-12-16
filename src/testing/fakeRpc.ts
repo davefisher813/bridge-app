@@ -22,8 +22,9 @@ import { APPLIED_LEDGER } from "@/lib/ops/appliedLedger";
 //   member_program_schools: one athlete's targets as school, division
 //     and status, committed first.
 //   member_giving: the org's gifts, pledges, campaigns, budget lines,
-//     boards and seats, with every name stripped except the caller's
-//     own seat and the donors of gifts credited to it.
+//     the year's one budget figure (0083), boards and seats, with every
+//     name stripped except the caller's own seat and the donors of
+//     gifts credited to it.
 //
 // Both refuse anyone who is not owner, staff or member of the org.
 //
@@ -245,6 +246,7 @@ export function fakeRpc(data: Dataset, userId: string | null, name: string, args
         pledges: (data.pledges ?? []).filter((p) => p.org_id === orgId).map((p) => pick(p, ["id", "amount", "promised_on", "due_on", "status", "donor_id", "campaign_id", "solicited_by"])),
         campaigns: (data.campaigns ?? []).filter((c) => c.org_id === orgId).map((c) => pick(c, ["id", "name", "kind", "goal_amount", "ends_on"])),
         budget: (data.fundraising_budget ?? []).filter((b) => b.org_id === orgId).map((b) => pick(b, ["fiscal_year", "category", "amount"])),
+        year_budget: (data.fundraising_year_budget ?? []).filter((b) => b.org_id === orgId).map((b) => pick(b, ["fiscal_year", "amount", "source_note"])),
         boards: (data.boards ?? []).filter((b) => b.org_id === orgId).map((b) => pick(b, ["id", "name", "kind", "sport", "give_get_amount", "min_seats", "max_seats"])),
         seats: seats.map((m) => ({
           ...pick(m, ["id", "board_id", "donor_id", "status", "term_start", "term_end", "commitment_amount"]),

@@ -22,7 +22,7 @@ import { placementLine, type PlacementState } from "@/lib/placement";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { solicitedByMap, toBoardMembers, toBoards, type BoardMemberRow, type BoardRow } from "@/lib/data/governanceAdapters";
 import { creditedGifts, giveGetProgress, summarizeBoard, type Board, type BoardMember, type BoardSummary, type CreditedGift, type GiveGetProgress } from "@/lib/governance/giveGet";
-import { campaignProgress, summarize, toCents, type CampaignProgress, type FundraisingSummary } from "@/lib/fundraising/rollup";
+import { campaignProgress, resolveYearBudgetCents, summarize, toCents, type CampaignProgress, type FundraisingSummary } from "@/lib/fundraising/rollup";
 
 export interface ProgramAthlete {
   id: string;
@@ -123,6 +123,7 @@ interface GivingPayload {
   pledges: (PledgeRow & { solicited_by: string | null })[];
   campaigns: { id: string; name: string; kind: string; goal_amount: number | string | null; ends_on: string | null }[];
   budget: BudgetRow[];
+  year_budget: { fiscal_year: number; amount: number | string; source_note: string | null }[];
   boards: BoardRow[];
   seats: (Omit<BoardMemberRow, "name" | "role_title"> & { name: string | null; role_title: string | null })[];
 }
@@ -147,7 +148,13 @@ export async function loadGiving(orgId: string, fiscalYear: number, today: strin
   const gifts = toGifts(raw.gifts);
   const pledges = toPledges(raw.pledges);
   const budget = toBudgetLines(raw.budget);
-  const summary = summarize({ gifts, pledges, budget, fiscalYear, today });
+  let summary = summarize({ gifts, pledges, budget, fiscalYear, today });
+  // The year's one budget figure (B4, migration 0081), the same row
+  // Fundraising and Today read: found missing here in the Dec 16, 2026
+  // sweep, the same bug the Dec 14 sweep fixed on those two screens. A
+  // Viewer was told "no budget set" while an Admin saw the real figure.
+  const yearBudget = raw.year_budget.find((y) => y.fiscal_year === fiscalYear) ?? null;
+  summary = { ...summary, totalBudgetCents: resolveYearBudgetCents(yearBudget?.amount, summary.totalBudgetCents) };
   const campaigns = raw.campaigns.map((c) => ({
     id: c.id,
     name: c.name,

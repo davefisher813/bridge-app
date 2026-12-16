@@ -87,11 +87,17 @@ describe("Campaigns can be reached, listed and started", () => {
     expect(out).toContain(`href="/org/${ORG_WITH_MODULES}/fundraising/pledges"`);
   });
 
-  it("Fundraising with gifts shows the Campaigns section even when there are no campaigns", async () => {
+  it("Fundraising with gifts still links to Campaigns even when there are none yet, and Campaigns itself offers to start one", async () => {
     data.campaigns = [];
     const out = await html(OVERVIEW, { params: params(), searchParams: Promise.resolve({}) });
-    expect(out).toMatch(/Campaigns[\s\S]*No Campaigns Yet/);
-    expect(out).toContain(`href="${NEW}"`);
+    // Dec 16, 2026 calm redesign: Campaigns is a quiet nav row on the
+    // overview now, not an embedded empty state with its own button;
+    // the capability to start one is one tap further, on Campaigns itself.
+    expect(out).toMatch(/Campaigns[\s\S]*None yet/);
+    expect(out).toContain(`href="/org/${ORG_WITH_MODULES}/fundraising/campaigns"`);
+    const campaignsPage = await html("@/app/org/[slug]/fundraising/campaigns/page", { params: params(), searchParams: Promise.resolve({}) });
+    expect(campaignsPage).toMatch(/No Campaigns Yet/);
+    expect(campaignsPage).toContain(`href="${NEW}"`);
   });
 
   it("the short address /campaigns is redirected to the screen", () => {

@@ -14,7 +14,7 @@ import { notFound } from "next/navigation";
 import { YearSwitch } from "@/components/YearSwitch";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
-import { AddButton, Body, Card, Chevron, EmptyState, Label, LinkButton, Meter, Notice, Row, Screen, Section, Stack, Stat, StatRow } from "@/components/kit";
+import { AddButton, Body, Chevron, EmptyState, LinkButton, Notice, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
 import { formatMoneyShort } from "@/lib/fundraising/rollup";
 import { BOARD_KIND_LABEL } from "@/lib/governance/giveGet";
@@ -25,12 +25,12 @@ import { longDate } from "@/lib/copy/dates";
 
 export const dynamic = "force-dynamic";
 
-// Never red. A board behind on its give/get is behind, not broken, and
-// the locked catalog keeps red for the primary action.
-function roleFor(percent: number | null): "committed" | "offer" | "target" {
-  if (percent === null) return "target";
-  return percent >= 75 ? "committed" : "offer";
-}
+// Calm redesign (Dave's Dec 16, 2026 order): each board used to be a
+// Card with a progress Meter; now it is a quiet row with the same
+// percent as plain text, so a page of many boards reads as a list, not
+// a stack of bars. Never red either way. A board behind on its give/get
+// is behind, not broken, and the locked catalog keeps red for the
+// primary action.
 
 export default async function BoardGovernancePage({
   params,
@@ -98,42 +98,30 @@ export default async function BoardGovernancePage({
       ) : (
         <>
           <StatRow>
-            <Stat value={formatMoneyShort(totals.committed)} label="Committed" role="contact" kind="money" href={`/org/${slug}/fundraising/pledges`} />
-            <Stat value={formatMoneyShort(totals.raised)} label="Delivered" role={roleFor(overallPercent)} kind="check" href={`/org/${slug}/board-governance/members${yq}`} />
+            <Stat value={formatMoneyShort(totals.committed)} label="Committed" href={`/org/${slug}/fundraising/pledges`} />
+            <Stat value={formatMoneyShort(totals.raised)} label="Delivered" href={`/org/${slug}/board-governance/members${yq}`} />
           </StatRow>
 
           <Note title={overallPercent === null ? "No Commitments Set" : `${overallPercent}% delivered`}>
             Across {totals.seats} active {totals.seats === 1 ? "seat" : "seats"}, {totals.meeting} of {totals.seats} fully met.
           </Note>
 
-          <Section label="Boards" count={view.boards.length} role="committed" kind="governance">
+          <Section label="Boards" count={view.boards.length} role="neutral">
             {view.boards.map((b) => {
               const s = view.summaryByBoard.get(b.id)!;
-              const role = roleFor(s.percent);
               return (
-                <Card key={b.id} href={`/org/${slug}/board-governance/${b.id}${yq}`}>
-                  <Stack gap={2}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Body weight="bold" truncate>
-                          {b.name}
-                        </Body>
-                        <Label>
-                          {formatMoneyShort(b.giveGetCents)} give/get &middot; {s.seatsFilled} of {b.maxSeats} seats
-                        </Label>
-                      </div>
-                      <Body weight="bold" numeric>
-                        {s.percent === null ? "No Target" : `${s.percent}%`}
-                      </Body>
-                    </div>
-                    {s.belowMinimum && (
-                      <Label>
-                        Below the floor of {b.minSeats} {b.minSeats === 1 ? "seat" : "seats"} for {BOARD_KIND_LABEL[b.kind].toLowerCase()}.
-                      </Label>
-                    )}
-                    <Meter parts={[{ role, fraction: (s.percent ?? 0) / 100 }]} />
-                  </Stack>
-                </Card>
+                <Row
+                  key={b.id}
+                  href={`/org/${slug}/board-governance/${b.id}${yq}`}
+                  title={b.name}
+                  meta={`${formatMoneyShort(b.giveGetCents)} give/get · ${s.seatsFilled} of ${b.maxSeats} seats${s.belowMinimum ? ` · below the floor of ${b.minSeats} ${b.minSeats === 1 ? "seat" : "seats"} for ${BOARD_KIND_LABEL[b.kind].toLowerCase()}` : ""}`}
+                  trailing={
+                    <Body weight="semibold" numeric>
+                      {s.percent === null ? "No Target" : `${s.percent}%`}
+                    </Body>
+                  }
+                  wrap
+                />
               );
             })}
           </Section>

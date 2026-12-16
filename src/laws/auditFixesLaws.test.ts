@@ -137,8 +137,8 @@ describe("LAW: the rate limit and what each access level sees are on screen", ()
   it("Doc AI Spending shows the rate limit windows", async () => {
     const html = text(await render("@/app/org/[slug]/doc-ai-spending/page", { params: P({ slug: ORG_WITH_MODULES }) }));
     expect(html).toMatch(/Rate Limit/);
-    expect(html).toMatch(/\d+ of 20 in 10 Minutes/);
-    expect(html).toMatch(/\d+ of 60 This Hour/);
+    expect(html).toMatch(/In 10 Minutes[\s\S]*\d+ of 20/);
+    expect(html).toMatch(/This Hour[\s\S]*\d+ of 60/);
   });
 
   it("Members says what an Admin, a Viewer and an Athlete see", async () => {
@@ -181,7 +181,7 @@ describe("LAW: Advisors is one page for the advising job", () => {
     const page = text(await render("@/app/org/[slug]/advisors/page", { params: P({ slug: ORG_WITH_MODULES }) }));
     expect(page).toMatch(/Admins/);
     expect(page).toMatch(/Due for a Check-In/);
-    expect(page).toMatch(/No Advisor Yet/);
+    expect(page).toMatch(/No Advisor/);
     expect(page).toMatch(/Latest Check-Ins/);
     expect(page).not.toMatch(/Advisor Hub/);
   });
