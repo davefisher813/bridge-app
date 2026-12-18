@@ -30,7 +30,15 @@ export function BudgetForm({
   const [values, setValues] = useState<Record<string, string>>(current);
   const err = (key: string) => state.errors[key];
 
-  const totalCents = GIFT_CATEGORIES.reduce((sum, c) => sum + toCents(values[c] ?? ""), 0);
+  const categoryTotalCents = GIFT_CATEGORIES.reduce((sum, c) => sum + toCents(values[c] ?? ""), 0);
+  // The year's budget resolved the way Fundraising resolves it (B4,
+  // rollup's resolveYearBudgetCents): the one year figure when one is
+  // set, otherwise the category lines' total. This Total used to sum
+  // the categories alone, so a year whose budget lives in the year
+  // figure read $0.00 here while Fundraising showed the real figure
+  // for the same year.
+  const yearFigure = (values.year_total ?? "").trim();
+  const totalCents = yearFigure !== "" ? toCents(yearFigure) : categoryTotalCents;
 
   return (
     <Form action={formAction} error={state.errors.form}>
@@ -41,7 +49,8 @@ export function BudgetForm({
           hint="The one budget figure for the year, such as the board-approved operating budget. Leave blank for no figure."
           error={err("year_total")}
           inputMode="decimal"
-          defaultValue={current.year_total ?? ""}
+          value={values.year_total ?? ""}
+          onChange={(e) => setValues({ ...values, year_total: e.target.value })}
         />
         <Field name="year_source" label="Where It Comes From" hint="A sentence naming the record, shown beside the budget." error={err("year_source")} defaultValue={current.year_source ?? ""} />
       </Stack>
