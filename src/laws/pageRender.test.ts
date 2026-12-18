@@ -2088,11 +2088,14 @@ describe("LAW: assignments are the Admin's to give and review, the Athlete login
   // Today shows no task titles or Section rows since the Dec 15, 2026
   // redesign (they stayed on /assignments, unchanged); what Today owns
   // now is the two tile counts, so that is what this law watches.
-  it("Today's Submitted and Overdue tiles count the same open work as the org list, and both link to Assignments", async () => {
+  it("Today's Submitted and Overdue tiles count the same open work as the org list, and both link to Assignments narrowed to the work they count", async () => {
     const html = await today();
     expect(statValue(html, "Submitted")).toBeGreaterThan(0);
     expect(statValue(html, "Overdue")).toBeGreaterThan(0);
-    expect(hrefs(html)).toContain(`/org/${slug}/assignments`);
+    // The tiles land on the list narrowed to their own group (?show=,
+    // Dec 18, 2026 fix), not on the whole open list.
+    expect(hrefs(html)).toContain(`/org/${slug}/assignments?show=submitted`);
+    expect(hrefs(html)).toContain(`/org/${slug}/assignments?show=overdue`);
     // Nothing waiting and nothing late: both tiles read zero.
     data.assignments = [];
     const none = await today();

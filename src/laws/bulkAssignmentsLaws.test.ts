@@ -330,7 +330,9 @@ describe("LAW: the notice names the counts", () => {
 describe("LAW: the Assignments list offers the bar, the sheet names the count, delete is red and says there is no undo", () => {
   const page = read("src/app/org/[slug]/assignments/page.tsx");
   it("wraps the sections in one BulkSelect over every id on screen, and every row is selectable", () => {
-    expect(page).toContain('<BulkSelect ids={searched.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">');
+    // `visible` is every id on screen: the searched rows, narrowed to
+    // one group when the address asks (?show=, Dec 18, 2026 fix).
+    expect(page).toContain('<BulkSelect ids={visible.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">');
     expect((page.match(/<AssignmentRows selectable /g) ?? []).length).toBe(5);
     expect(read("src/components/AssignmentRows.tsx")).toContain("<BulkCheck id={row.id} label={row.title} />");
   });

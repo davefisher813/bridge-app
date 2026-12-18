@@ -182,8 +182,8 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
       <Section label="Needs You" role="neutral">
         <StatRow>
           <Stat value={followUpCount} label="Follow-Up" href={`/org/${slug}/targets`} />
-          <Stat value={toReview.length} label="Submitted" href={`/org/${slug}/assignments`} />
-          <Stat value={overdueWork.length} label="Overdue" role={overdueWork.length > 0 ? "danger" : "neutral"} href={`/org/${slug}/assignments`} />
+          <Stat value={toReview.length} label="Submitted" href={`/org/${slug}/assignments?show=submitted`} />
+          <Stat value={overdueWork.length} label="Overdue" role={overdueWork.length > 0 ? "danger" : "neutral"} href={`/org/${slug}/assignments?show=overdue`} />
           <Stat value={strongMatchCount} label="Strong Matches" />
         </StatRow>
       </Section>
