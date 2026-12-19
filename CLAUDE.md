@@ -47,7 +47,7 @@ Anything new that is pure logic belongs in the bench too, with real assertions, 
 
 ## Standing autonomy: keep building without per-step check-ins
 
-"I would like to push through code moving forward unless I say otherwise" - Dave, 2026-09 (clarified: means keep implementing without stopping for confirmation each step, not git push - no GitHub remote exists for this repo, see the top of this file). Default to proceeding through implementation - migrations, components, pages, docs, tests - the same way "Keep going" worked earlier in this project, rather than pausing to ask before each piece. Still applies: the visual-preview rule above before a new screen's real code, running the verification commands before calling something done, and never touching the actual "push"/"go" git rule without Dave using one of those words himself.
+"I would like to push through code moving forward unless I say otherwise" - Dave, 2026-09 (clarified: means keep implementing without stopping for confirmation each step, not git push - no GitHub remote exists for this repo, see the top of this file). Default to proceeding through implementation - migrations, components, pages, docs, tests - the same way "Keep going" worked earlier in this project, rather than pausing to ask before each piece. Still applies: the visual-preview rule above before a new screen's real code, and running the verification commands before calling something done. The git push/go gate this used to defer to is gone (see GIT, below, and the Dec 19, 2026 standing order in the repo-specific hard rules): pushing, merging to main and deploying once work is committed and verified is now part of this same standing autonomy, not an exception to it.
 
 ## Repo-specific hard rules
 
@@ -65,7 +65,7 @@ Anything new that is pure logic belongs in the bench too, with real assertions, 
 - No em dashes anywhere, including comments and strings. Enforced by `src/laws/laws.test.ts`.
 - Every authority decision is a setting an Admin sees, changes and undoes in the app (Dave, 2026-10-06, enforced 2026-10-10): who advises an athlete, who stewards a donor, a person's role and Title, a board seat's sign-in, the org's modules and Doc AI budget. No silent assignment, no hardcoded person, no one-tap change: each goes through a confirm, writes an activity_log row (side effects included, one row per athlete who loses an advisor), and an advisor or steward change offers Undo. Enforced by `src/laws/authorityLaws.test.ts`.
 - Never commit secrets. Supabase keys and any AI API keys live in environment config, never in the repo. **UNENFORCED**: no secret-scanner, pre-commit hook or CI workflow exists in this repo; this has relied entirely on review.
-- Never push unless Dave explicitly says "push" or "go" in that session (same rule as every other repo of his). **UNENFORCED**, and not checkable by a test in this repo: it governs the agent's own conduct between sessions, not the shipped application.
+- Dave's standing order, Dec 19, 2026, overriding the per-session approval rule this line used to state: no hold on anything, no more asking for approval to push, merge or deploy. Once work is committed and verified (the verification commands below, the preview build, the live check), pushing the branch, merging to main and deploying is the builder's own job, done without asking first; Dave's order to do the work is the approval. Still verify the result live afterward and report what shipped. **UNENFORCED**, and not checkable by a test in this repo: it governs the agent's own conduct between sessions, not the shipped application.
 
 The full registry (every standing rule listed above, plus the major rules settled during the B-order build, each with its checker, its kind, and whether that checker has a documented plant-fail-revert proof) is `src/laws/registry.ts`, held current by its own meta-law `src/laws/registryLaws.test.ts`. Read it before claiming a rule is enforced or proven; this section mirrors it but the registry is the one that is checked by a test.
 
@@ -186,7 +186,7 @@ Questions to Dave: as few as possible, multiple choice, recommendation first.
 
 ## GIT
 
-Commit locally with clear messages. Never push unless Dave explicitly says "push" or "go" in that session. Never force-push. Never rewrite history on main.
+Commit locally with clear messages. Dave's standing order, Dec 19, 2026: no hold on anything, no more asking for approval to push, merge or deploy. Once work is committed and verified, push, merge to main and deploy are the builder's own job; Dave's order to do the work is the approval. Verify the result live afterward and report what shipped. Never force-push. Never rewrite history on main.
 
 ## DEFINITION OF DONE
 
