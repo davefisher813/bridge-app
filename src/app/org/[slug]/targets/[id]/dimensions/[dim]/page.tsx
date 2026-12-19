@@ -19,6 +19,7 @@ import type { RowKind } from "@/components/RowGlyph";
 import { scoreRole } from "@/components/statusHue";
 import { loadTarget } from "@/lib/data/loadTarget";
 import { isPlacedStatus } from "@/lib/placement";
+import { partIsCounted } from "@/lib/fit/formula";
 import type { DimensionResult } from "@/lib/fit/types";
 
 export const dynamic = "force-dynamic";
@@ -83,13 +84,19 @@ export default async function DimensionPage({ params }: { params: Promise<{ slug
   // claim rather than an absence.
   if (!d) notFound();
 
-  const role = d.veto ? "offer" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
+  // Same rule the target summary page applies one level up (B1): an
+  // uncounted dimension (no data, confidence "unknown") reads as neutral,
+  // never as a real score's colour. Without this guard every "no data"
+  // default of 50 read as a committed-or-not-quite "mid" figure here,
+  // disagreeing with the plain "not scored" treatment one tap back.
+  const counted = partIsCounted(d);
+  const role = d.veto ? "offer" : !counted ? "target" : d.score >= 70 ? "committed" : d.score >= 40 ? "contact" : "target";
 
   return (
     <Screen
       title={meta.label}
       back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}
-      action={<Figure tone={scoreRole(d.score)}>{d.score}</Figure>}
+      action={<Figure tone={counted ? scoreRole(d.score) : "target"}>{d.score}</Figure>}
     >
       {/* A veto is not a low score, and the difference matters enough to
           say it above everything else. A veto means the blend was thrown

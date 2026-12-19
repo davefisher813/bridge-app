@@ -22,9 +22,20 @@ describe("LAW: one committed figure, from the pledges (B4)", () => {
   });
   it("Board and Fundraising both read it; the Board no longer sums seat give/get", () => {
     const board = src("src/app/org/[slug]/board-governance/page.tsx");
-    expect(board).toContain("committedFromPledges(toPledges(");
+    expect(board).toContain("committedFromPledges(yearPledges)");
     expect(board).toContain("totals.committed = committedCents;");
     expect(src("src/lib/fundraising/rollup.ts")).toContain("promisedCents: committedFromPledges(pledges),");
+  });
+
+  // Found 2026-12-19: Committed summed every pledge ever made for the
+  // org, with no year filter, while Delivered (view.summaryByBoard) was
+  // already scoped to the fiscal year. A year fully met at 100% read as
+  // under half delivered the moment a later year's pledges existed.
+  // Verified this bites: dropped the .filter(...) call and watched this
+  // fail, put it back.
+  it("Committed is filtered to the fiscal year before it reaches committedFromPledges", () => {
+    const board = src("src/app/org/[slug]/board-governance/page.tsx");
+    expect(board).toMatch(/const yearPledges = view\.pledges\.filter\(\(p\) => p\.promisedOn >= view\.periodStart && p\.promisedOn <= view\.periodEnd\);/);
   });
 });
 

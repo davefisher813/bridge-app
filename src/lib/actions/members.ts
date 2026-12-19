@@ -20,6 +20,7 @@ import { areasHeldBy } from "@/lib/data/docApprovers";
 import { checkPhoto, PHOTO_PATH_SHAPE } from "@/lib/people/photo";
 import { accessRefusal, managesAccess, masterName, MASTER_PROTECTED } from "@/lib/org/master";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { decodeAdvisorUndo, encodeAdvisorUndo, planAdvisorRestore } from "@/lib/data/undoPlan";
 
 // Who belongs to an org, and what they may do there. Owner only, and
 // every write goes through the service role on purpose: org_members has
@@ -107,11 +108,12 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
   // there, the members list otherwise. Only a path inside this org.
   const rawReturn = String(formData.get("returnTo") ?? "");
   const returnTo = rawReturn.startsWith(`/org/${slug}/`) && !rawReturn.includes("//") ? rawReturn : `/org/${slug}/members`;
-  const done = (notice: string): never => {
+  const done = (notice: string, undoAdvisor?: string | null): never => {
     revalidatePath(`/org/${slug}/members`);
     if (athleteId) revalidatePath(`/org/${slug}/roster/${athleteId}`);
     if (assignAthleteId) revalidatePath(`/org/${slug}/roster/${assignAthleteId}`);
-    redirect(`${returnTo}?notice=${encodeURIComponent(notice)}`);
+    const undo = undoAdvisor !== undefined ? `&undo=${encodeURIComponent(undoAdvisor ?? "none")}` : "";
+    redirect(`${returnTo}?notice=${encodeURIComponent(notice)}${undo}`);
   };
 
   // The caller's own client: every read below goes through it so RLS
@@ -129,14 +131,20 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
   }
 
   // The athlete the new Admin will advise must be this org's too, read
-  // the same way. Checked before any account is made.
-  let advisee: { id: string; name: string } | null = null;
+  // the same way. Checked before any account is made. Who advised them
+  // before is read here too (Dave's standing rule: an advisor change
+  // offers Undo), the same single-id form setAdvisorFromAthleteForm
+  // uses, so the roster page's own Undo button reads it unchanged if
+  // returnTo lands back there, which it does from the usual path (this
+  // form posted from the athlete's own page).
+  let advisee: { id: string; name: string; before: string | null } | null = null;
   if (assignAthleteId) {
-    const { data: found } = await supabase.from("athletes").select("id, name").eq("org_id", org.id).eq("id", assignAthleteId).is("deleted_at", null).maybeSingle();
+    const { data: found } = await supabase.from("athletes").select("id, name, advisor_id").eq("org_id", org.id).eq("id", assignAthleteId).is("deleted_at", null).maybeSingle();
     if (!found) {
       return { errors: { form: "That athlete is not on this organization's roster." }, values: Object.fromEntries(formData.entries()) };
     }
-    advisee = found as { id: string; name: string };
+    const row = found as { id: string; name: string; advisor_id: string | null };
+    advisee = { id: row.id, name: row.name, before: row.advisor_id ?? null };
   }
 
   // The assignment, through the caller's own client so RLS and the
@@ -224,7 +232,7 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
         const failed = await assign(userId);
         if (failed) return { errors: { form: `${email} is already an Admin here but could not be assigned to ${advisee.name}: ${failed}.` }, values: Object.fromEntries(formData.entries()) };
         await logAssigned(invitedName);
-        return done(`${email} was already an Admin here and is now ${advisee.name}'s advisor.`);
+        return done(`${email} was already an Admin here and is now ${advisee.name}'s advisor.`, advisee.before === userId ? undefined : advisee.before);
       }
       return { errors: { email: "Already a member of this organization." }, values: Object.fromEntries(formData.entries()) };
     }
@@ -281,6 +289,7 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
 
   // Written after the membership, because the database checks, in that
   // order, that the advisor is an Admin of the athlete's org.
+  let assignedUndo: string | null | undefined;
   if (advisee) {
     const failed = await assign(userId);
     if (failed) {
@@ -288,9 +297,10 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
     }
     await logAssigned(invitedName);
     notice = `${notice} They are ${advisee.name}'s advisor.`;
+    assignedUndo = advisee.before;
   }
 
-  return done(notice);
+  return done(notice, assignedUndo);
 }
 
 // A role change, in place. Moving a family login to an org-wide role, or
@@ -859,18 +869,68 @@ export async function setAthleteAdvisor(
 }
 
 // The member page's two forms: tick athletes and assign, or take one off.
+// Both read who advised before the change (Dave's standing rule: an
+// advisor change offers Undo), through the same encode/plan the roster
+// page's bulk Assign Advisor uses (src/lib/data/undoPlan.ts), so there is
+// one Undo mechanism for an advisor change, not a third. Found 2026-12-19:
+// these two offered none; the athlete-page sheet (setAdvisorFromAthleteForm,
+// below in advisor.ts) and the bulk roster action both already did.
 export async function assignAdvisorForm(slug: string, advisorId: string, formData: FormData): Promise<void> {
   await requireNotViewing();
   const ids = formData.getAll("athleteId").map((v) => String(v));
+  const supabase = await createClient();
+  const { data: beforeRows } = ids.length > 0 ? await supabase.from("athletes").select("id, advisor_id").in("id", ids) : { data: [] };
+  const before = new Map(((beforeRows ?? []) as { id: string; advisor_id: string | null }[]).map((a) => [a.id, a.advisor_id ?? null]));
   const r = await setAthleteAdvisor(slug, ids, advisorId);
   const n = r.count ?? 0;
-  redirect(`/org/${slug}/members/${advisorId}?${r.ok ? `notice=${q(`${n} ${n === 1 ? "athlete" : "athletes"} now advised here.`)}` : `error=${q(r.error ?? "Could not assign them.")}`}`);
+  const changed = ids.filter((id) => (before.get(id) ?? null) !== advisorId);
+  const undo = r.ok && changed.length > 0 ? `&undo=${encodeAdvisorUndo({ assigned: advisorId, entries: changed.map((id) => ({ athleteId: id, before: before.get(id) ?? null })) })}` : "";
+  redirect(`/org/${slug}/members/${advisorId}?${r.ok ? `notice=${q(`${n} ${n === 1 ? "athlete" : "athletes"} now advised here.`)}${undo}` : `error=${q(r.error ?? "Could not assign them.")}`}`);
 }
 
 export async function unassignAdvisorForm(slug: string, advisorId: string, athleteId: string): Promise<void> {
   await requireNotViewing();
   const r = await setAthleteAdvisor(slug, [athleteId], null, { onlyFrom: advisorId });
-  redirect(`/org/${slug}/members/${advisorId}?${r.ok ? `notice=${q(r.count ? "No longer their advisor." : "They were not advising that athlete.")}` : `error=${q(r.error ?? "Could not take them off.")}`}`);
+  // onlyFrom already means the only athlete this could have cleared was
+  // advised by advisorId, so that is what Undo puts back; nothing to
+  // read first.
+  const undo = r.ok && r.count ? `&undo=${encodeAdvisorUndo({ assigned: null, entries: [{ athleteId, before: advisorId }] })}` : "";
+  redirect(`/org/${slug}/members/${advisorId}?${r.ok ? `notice=${q(r.count ? "No longer their advisor." : "They were not advising that athlete.")}${undo}` : `error=${q(r.error ?? "Could not take them off.")}`}`);
+}
+
+// Undo for either form above. Restores each athlete's previous advisor,
+// but only while their advisor is still what the change just set
+// (planAdvisorRestore): if somebody changed it again since, that is the
+// current truth and is left alone. Like the roster page's bulk Undo,
+// this offers no Undo of its own.
+export async function undoAdvisorAssignment(slug: string, advisorId: string, formData: FormData): Promise<void> {
+  await requireNotViewing();
+  const org = await getOrgBySlug(slug);
+  if (!org) redirect(`/org/${slug}/members/${advisorId}?error=${q("Organization not found.")}`);
+  await requireRole(org.id, STAFF_ROLES);
+  const back = `/org/${slug}/members/${advisorId}`;
+  const undo = decodeAdvisorUndo(formData.get("undo"));
+  if (!undo) redirect(`${back}?error=${q("That Undo is not valid any more.")}`);
+
+  const supabase = await createClient();
+  const { data } = await supabase.from("athletes").select("id, advisor_id").eq("org_id", org.id).in("id", undo.entries.map((e) => e.athleteId)).is("deleted_at", null);
+  const current = new Map(((data ?? []) as { id: string; advisor_id: string | null }[]).map((a) => [a.id, a.advisor_id ?? null]));
+  const plan = planAdvisorRestore(undo, current);
+
+  let restored = 0;
+  let failed = 0;
+  let firstError = "";
+  for (const g of plan.groups) {
+    const r = await setAthleteAdvisor(slug, g.athleteIds, g.advisorId);
+    if (r.ok) restored += r.count ?? 0;
+    else {
+      failed += g.athleteIds.length;
+      firstError ||= r.error ?? "";
+    }
+  }
+  const left = plan.kept.length + failed;
+  const tail = left > 0 ? ` ${left} left as ${left === 1 ? "it was" : "they were"}${plan.kept.length ? ", their advisor changed since" : ""}${failed ? `. ${firstError}` : ""}.` : "";
+  redirect(`${back}?notice=${q(`Advisor restored for ${restored} ${restored === 1 ? "athlete" : "athletes"}.${tail}`)}`);
 }
 
 // ── A person's photo (migration 0049) ───────────────────────────────

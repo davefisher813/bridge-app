@@ -180,6 +180,44 @@ describe("LAW: a bulk advisor change logs every athlete and offers one Undo", ()
   });
 });
 
+// ── The member page's own assign/unassign ───────────────────────────
+// Found 2026-12-19: the blanket "every action that writes an authority
+// column also writes the log" check above passes for assignAdvisorForm
+// and unassignAdvisorForm because both do log, but neither carried
+// undo= at all, unlike the athlete page's own form and the bulk one
+// above. A file-level logActivity grep cannot catch "logs but offers no
+// Undo"; only calling the action and reading its redirect can.
+// Verified these bite: dropped the undo building from each function in
+// turn, watched its own check fail, restored it.
+describe("LAW: the member page's assign and unassign also offer Undo", () => {
+  it("assigning an advisor from the member page carries Undo back to no advisor", async () => {
+    const { assignAdvisorForm } = await import("@/lib/actions/members");
+    const fd = new FormData();
+    fd.append("athleteId", IDS.athleteTransfer);
+    const to = await run(() => assignAdvisorForm(ORG_WITH_MODULES, OWNER_ID, fd));
+    expect(to).toMatch(/&undo=[0-9a-f]{32}~none:/);
+  });
+
+  it("unassigning carries Undo back to the advisor just removed, and the member page offers it", async () => {
+    const { unassignAdvisorForm } = await import("@/lib/actions/members");
+    const to = await run(() => unassignAdvisorForm(ORG_WITH_MODULES, OWNER_ID, IDS.athlete));
+    expect(to).toMatch(new RegExp(`&undo=none~${OWNER_ID.replace(/-/g, "")}:`));
+    const token = new URLSearchParams(to!.split("?")[1]).get("undo")!;
+    const html = await render("@/app/org/[slug]/members/[userId]/page", { params: P({ slug: ORG_WITH_MODULES, userId: OWNER_ID }), searchParams: P({ notice: "No longer their advisor.", undo: token }) });
+    expect(text(html)).toMatch(/Undo/);
+  });
+
+  it("undoAdvisorAssignment restores the previous advisor", async () => {
+    const { unassignAdvisorForm, undoAdvisorAssignment } = await import("@/lib/actions/members");
+    const to = await run(() => unassignAdvisorForm(ORG_WITH_MODULES, OWNER_ID, IDS.athlete));
+    const token = new URLSearchParams(to!.split("?")[1]).get("undo")!;
+    const fd = new FormData();
+    fd.append("undo", token);
+    await run(() => undoAdvisorAssignment(ORG_WITH_MODULES, OWNER_ID, fd));
+    expect(logs("advisor_set").some((r) => r.athlete_id === IDS.athlete)).toBe(true);
+  });
+});
+
 // ── The steward ──────────────────────────────────────────────────────
 // Verified this law bites: removed the isEligibleAdvisor check from
 // setDonorSteward, watched "refuses a Viewer" fail; removed the

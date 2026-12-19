@@ -211,7 +211,8 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
     return list.length === 0 || list.includes(sport);
   });
   // Matches only: Reach or better, no veto (B1 bands).
-  const topFits = rankFits(evaluated.filter((f) => isMatchTag(f.tag)), "best").slice(0, 10);
+  const matchFits = evaluated.filter((f) => isMatchTag(f.tag));
+  const topFits = rankFits(matchFits, "best").slice(0, 10);
   // Schools scored for this one athlete, not the school total (B2).
   const evaluatedLabel = `${evaluated.length} ${evaluated.length === 1 ? "School" : "Schools"} Scored for This Athlete`;
   const goal = GOAL_LABEL[(athlete.goal ?? "balanced") as AthleteGoal] ?? GOAL_LABEL.balanced;
@@ -567,7 +568,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
               {topFits.some((f) => f.partial) && (
                 <Notice tone="info" title="Some Scores Are Partial" />
               )}
-              <TextLink href={`/org/${slug}/roster/${id}/matches`}>{`See All ${evaluated.length} Matches`}</TextLink>
+              <TextLink href={`/org/${slug}/roster/${id}/matches`}>{`See All ${matchFits.length} Matches`}</TextLink>
             </>
           )}
         </Section>
