@@ -184,8 +184,8 @@ export const STANDING_RULES: StandingRule[] = [
   },
   {
     id: "push_only_on_daves_word",
-    rule: 'Never push unless Dave explicitly says "push" or "go" in that session.',
-    source: "CLAUDE.md, Repo-specific hard rules",
+    rule: "Dave's standing order, Dec 19, 2026 (overriding the earlier per-session approval rule this id used to name): push, merge to main and deploy are the builder's own job once work is committed and verified, done without asking first.",
+    source: "CLAUDE.md, Repo-specific hard rules and GIT",
     enforcedBy: null,
     checkerKind: null,
     proven: false,
