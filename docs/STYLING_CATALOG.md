@@ -32,7 +32,8 @@ every pick is recorded here.
 | Spacing | One step: 12 / 16 / 24, 16px gutter, 56px rows, 12px is the one radius |
 | Surface | Paper with a hairline border in the line token. Dark paper is #202024 |
 | Subtext | The first fact on a meta line reads in ink, the rest muted |
-| Inputs | Filled paper, no border, red focus ring, 16px, no placeholders; the example goes in the hint below |
+| Inputs | Filled paper, no border, 16px, no placeholders; the example goes in the hint below |
+| Focus | Teal glow on every focusable control, tracing that control's own shape (a pill traces the pill, a box the box), never a rectangle inside a rounded field. Amended 2026-12-19, below; error stays its own red ring, unchanged |
 | Buttons | Primary solid accent, 12px radius. Secondary and destructive are outlined. The header add action is a 44px accent disc |
 | Colours | Apple red accent. Stages and scores keep their hues |
 | Sections | Dot, caps label, dotted rule, count. Stat labels in sentence case |
@@ -290,3 +291,27 @@ link and never inside it, so no tap target sits inside another. Below
 about 300px it wraps under the body the way the trailing does. Without
 it the row's markup is unchanged. Enforced by `src/laws/pageRender.test.ts`
 (the Matches row's Add Target) and measured by `scripts/live/clickable.mjs`.
+
+## Addendum, 2026-12-19: one focus style, shaped to the field it's on
+
+Dave's ruling, with a screenshot of another app's field: its teal focus
+outline drew a rectangle inside a pill-shaped input instead of tracing
+the pill's own perimeter. Never a rectangle inside a rounded field;
+bright teal glow, as already in the palette (ios-teal, the same hue
+behind the people and visit roles). Applies to every field and every
+other focusable control in the app, not inputs alone.
+
+The old per-field rule (`focus:ring-2 focus:ring-accent` in the kit's
+`FIELD_BASE`) was red and only on the four typed-into fields; anything
+else (a button, a link, the Fab disc) fell back to the browser's own
+outline, which does not reliably follow `border-radius` across browsers
+and is exactly what drew a rectangle inside a round control. Replaced
+with one global rule in `src/app/globals.css`: every `a`, `button`,
+`input`, `select`, `textarea` and `[tabindex]` gets `box-shadow` instead
+of `outline` on `:focus-visible`, in the new `--focus` alias (ios-teal,
+theme-invariant like accent/danger). box-shadow conforms to an
+element's own radius where outline does not, so a 12px-radius field
+gets a 12px-radius glow and the Fab's `rounded-full` disc gets a true
+circle, with no per-component shape handling. Error keeps its own red
+ring (`ring-danger`), a different signal from focus and untouched by
+this change. Enforced by `src/laws/kitLaws.test.ts`.

@@ -45,6 +45,11 @@
   --success: #34c759;
   --danger: #ff3b30;
   --info: #007aff;
+  /* The one focus colour, every field and every other focusable control
+     (Dave, 2026-12-19). ios-teal, already in the palette (the people and
+     visit roles are built from it); theme-invariant like accent/danger/
+     success/info, so it needs no dark-mode redefinition below. */
+  --focus: var(--ios-teal);
 
   /* BEGIN GENERATED TOKENS - scripts/gen_tokens.py */
   /* Primitives: Apple's iOS system colors, dark values. */
@@ -207,6 +212,22 @@ body {
 button, a, input, select, textarea {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The one focus style, every focusable element in the app (Dave,
+   2026-12-19, with a screenshot of another app's field ruled wrong: its
+   teal outline drew a rectangle inside a pill-shaped input instead of
+   tracing the pill). box-shadow, not outline: unlike outline it always
+   conforms to the element's own border-radius, so a 12px-radius field
+   gets a 12px-radius glow and a rounded-full control (the Fab) gets a
+   true circular one, with nothing to special-case per component. The
+   inner layer is a crisp ring at the element's own edge; the outer layer
+   is the soft glow. Error state (ring-danger, set elsewhere) is a
+   different signal from focus and keeps its own red. */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus), 0 0 10px 2px var(--focus);
 }
 
 /* Native controls take the theme too, so a date picker or a select

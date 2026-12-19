@@ -224,3 +224,52 @@ describe("LAW: grey is for a status, not for decoration", () => {
     expect(kit).toMatch(/role === "neutral" \? "text-ink" : TEXT_ON\[role\]/);
   });
 });
+
+describe("LAW: one focus style, shaped to the field it's on (Dave, 2026-12-19)", () => {
+  // Verified this law bites: reverted globals.css's focus-visible rule to
+  // use `outline: 2px solid var(--focus)` instead of box-shadow, watched
+  // this fail (outline does not conform to border-radius the way
+  // box-shadow does, which is the whole point), reverted back.
+  it("the global focus-visible rule uses box-shadow, not outline, so it conforms to every shape", () => {
+    const css = read(join(SRC, "app/globals.css"));
+    const rule = css.match(/a:focus-visible,[\s\S]*?\{([\s\S]*?)\}/);
+    expect(rule, "no global :focus-visible rule found").toBeTruthy();
+    const body = rule![1];
+    expect(body).toMatch(/outline:\s*none/);
+    expect(body).toMatch(/box-shadow:\s*0 0 0 \d+px var\(--focus\), 0 0 \d+px \d+px var\(--focus\)/);
+  });
+
+  // Verified this law bites: dropped `a` from the global rule's selector
+  // list, watched this fail, restored it. The Fab (components/kit/index.tsx)
+  // is a rounded-full <Link>; without `a` in the list it would fall back to
+  // the browser's own outline, a rectangle on a circle.
+  it("the rule covers every element the kit actually renders as focusable", () => {
+    const css = read(join(SRC, "app/globals.css"));
+    const selectors = css.match(/^(a:focus-visible,[\s\S]*?)\{/m)?.[1] ?? "";
+    for (const tag of ["a", "button", "input", "select", "textarea", "[tabindex]"]) {
+      expect(selectors, `missing ${tag}:focus-visible`).toContain(`${tag}:focus-visible`);
+    }
+  });
+
+  // Verified this law bites: put `focus:ring-2 focus:ring-accent` back on
+  // FIELD_BASE, watched this fail, took it back out. A per-component ring
+  // class is exactly the old mechanism this redesign retired; its colour
+  // was accent (red), not the new --focus, and it covered the four typed
+  // fields only, leaving every button, link and the Fab on the browser's
+  // own outline.
+  it("FIELD_BASE carries no focus ring of its own; the global rule is the only one", () => {
+    const kit = read(join(SRC, "components/kit/index.tsx"));
+    const fieldBase = kit.match(/const FIELD_BASE = "([^"]*)"/)?.[1] ?? "";
+    expect(fieldBase).not.toMatch(/focus:/);
+  });
+
+  it("--focus is ios-teal, theme-invariant like accent and danger", () => {
+    const css = read(join(SRC, "app/globals.css"));
+    const root = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(root).toMatch(/--focus:\s*var\(--ios-teal\)/);
+    // Not redefined in dark mode: a redefinition here would mean the two
+    // themes disagree on the one focus colour, which nothing asked for.
+    const dark = css.match(/\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(dark).not.toMatch(/--focus:/);
+  });
+});
