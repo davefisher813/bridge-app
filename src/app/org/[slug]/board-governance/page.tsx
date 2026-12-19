@@ -9,7 +9,6 @@
 // not misleading a board chair.
 
 import { committedFromPledges } from "@/lib/fundraising/rollup";
-import { toPledges, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { notFound } from "next/navigation";
 import { YearSwitch } from "@/components/YearSwitch";
 import { getOrgBySlug } from "@/lib/org/membership";
@@ -63,9 +62,16 @@ export default async function BoardGovernancePage({
   );
 
   // Committed is the pledges on file, the same figure Fundraising shows
-  // (B4, 2026-11-28): one source, no second copy to drift.
-  const { data: pledgeRows } = await supabase.from("pledges").select("id, amount, promised_on, due_on, status, donor_id, campaign_id").eq("org_id", org.id);
-  const committedCents = committedFromPledges(toPledges(pledgeRows as PledgeRow[] | null));
+  // (B4, 2026-11-28): one source, no second copy to drift. Scoped to the
+  // fiscal year the same way giveGetProgress scopes a seat's own pledges
+  // (promised_on inside the period, view.pledges is already the org's
+  // full unscoped set loadGovernance fetched), so it reads for the year
+  // this page says it's showing, the same year "Delivered" is already
+  // scoped to. Found 2026-12-19: before this, Committed summed every
+  // pledge ever made org-wide, so a year fully met at 100% read as "48%
+  // delivered" the moment a later year's pledges existed.
+  const yearPledges = view.pledges.filter((p) => p.promisedOn >= view.periodStart && p.promisedOn <= view.periodEnd);
+  const committedCents = committedFromPledges(yearPledges);
   const totals = view.boards.reduce(
     (acc, b) => {
       const s = view.summaryByBoard.get(b.id);

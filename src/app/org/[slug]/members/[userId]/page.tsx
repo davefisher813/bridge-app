@@ -6,7 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { cleanTitle, labelForRole, TITLE_MAX } from "@/lib/org/roleLabels";
 import { ASSIGNABLE_ROLES } from "@/lib/validation/member";
 import { RELATIONSHIPS, relationshipLabel } from "@/lib/copy/relationships";
-import { assignAdvisorForm, changeMemberRoleForm, removeMemberForm, removeMemberPhotoForm, renameMemberForm, setMemberTitleForm, setPendingMemberEmailForm, unassignAdvisorForm } from "@/lib/actions/members";
+import { assignAdvisorForm, changeMemberRoleForm, removeMemberForm, removeMemberPhotoForm, renameMemberForm, setMemberTitleForm, setPendingMemberEmailForm, unassignAdvisorForm, undoAdvisorAssignment } from "@/lib/actions/members";
+import { decodeAdvisorUndo } from "@/lib/data/undoPlan";
+import { countOf } from "@/lib/bulk/ids";
 import { MemberPhotoForm } from "@/components/MemberPhotoForm";
 import { photoUrl } from "@/lib/people/photo";
 import { linkGuardian, unlinkGuardian, updateGuardianRelationship } from "@/lib/actions/guardians";
@@ -61,10 +63,10 @@ export default async function MemberPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; userId: string }>;
-  searchParams: Promise<{ notice?: string; error?: string }>;
+  searchParams: Promise<{ notice?: string; error?: string; undo?: string }>;
 }) {
   const { slug, userId } = await params;
-  const { notice, error } = await searchParams;
+  const { notice, error, undo: undoParam } = await searchParams;
   const org = await getOrgBySlug(slug);
   if (!org) notFound();
   const me = await requireOwner(org.id);
@@ -119,6 +121,9 @@ export default async function MemberPage({
   const assignable = athletes.filter((a) => a.advisor_id !== member.user_id);
   // The one rule (src/lib/org/advisors.ts): only an Admin advises.
   const canAdvise = roleCanAdvise(role);
+  // One Undo for the last advisor assign/unassign on this page, read back
+  // from the query string; a value that does not decode offers nothing.
+  const undo = canAdvise && undoParam ? decodeAdvisorUndo(undoParam) : null;
   // The document areas they approve (migration 0067), named in every
   // confirm that would take them away.
   const approverMap = await loadDocApprovers(supabase, org.id);
@@ -142,6 +147,19 @@ export default async function MemberPage({
       <Row leading={<Avatar name={name} size="lg" photo={photo} />} title={`${name}${isMe ? " (you)" : ""}`} meta={[isMaster ? "Master Account" : null, title, labelForRole(role), visibleEmail(person?.email) || "No email on file", joined].filter(Boolean).join(" · ")} emphasis="bold" wrap />
 
       {(notice || error) && <Notice tone={error ? "danger" : "success"} title={error ?? notice} />}
+      {undo && (
+        <Form action={undoAdvisorAssignment.bind(null, slug, member.user_id)}>
+          <Hidden name="undo" value={undoParam!} />
+          <ConfirmButton
+            tone="change"
+            title="Undo the Advisor Change?"
+            body={`${countOf(undo.entries.length, "athlete")} go back to their previous advisor. Anyone whose advisor has changed since is left as they are.`}
+            confirmLabel="Undo"
+          >
+            Undo
+          </ConfirmButton>
+        </Form>
+      )}
 
       <Section label="Name" role="people" kind="people">
         <Form action={renameMemberForm.bind(null, slug, member.user_id)}>

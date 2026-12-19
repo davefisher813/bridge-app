@@ -12,6 +12,9 @@
 // piece. Ready is always a person's tap. Archived hides a document from
 // the default lists and never removes it.
 
+import { STALE_PROCESSING_MS } from "@/lib/data/documentState";
+export { STALE_PROCESSING_MS };
+
 export const LIFECYCLE_STATES = ["uploaded", "processing", "needs_review", "ready", "archived"] as const;
 export type Lifecycle = (typeof LIFECYCLE_STATES)[number];
 
@@ -57,8 +60,11 @@ export function canMove(from: Lifecycle, to: Lifecycle, by: Mover): boolean {
 
 // A reading that has run longer than this has not finished: the server
 // that started it is gone. Staff may move the row on to Needs Review.
-export const STALE_PROCESSING_MS = 10 * 60 * 1000;
-
+// STALE_PROCESSING_MS (imported above) is the same ten minutes
+// src/lib/data/documentState.ts uses for its own, differently-timed
+// staleness check (createdAt there, lifecycle_changed_at here, since a
+// retried reading's clock restarts but the document's creation time does
+// not): one constant, not two literals that could silently drift apart.
 export function isStaleProcessing(lifecycle: Lifecycle, changedAt: string | Date | null, now: Date = new Date()): boolean {
   if (lifecycle !== "processing" || !changedAt) return false;
   return now.getTime() - new Date(changedAt).getTime() > STALE_PROCESSING_MS;

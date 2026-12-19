@@ -27,6 +27,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { MATCH_REGION_LABEL, parseMatchRegion, regionOf, schoolState } from "@/lib/fit/regions";
 import { isMatchTag } from "@/lib/fit/bands";
+import { isD3 } from "@/lib/fit/benchmarks";
 import { canonicalConference } from "@/lib/schools/conference";
 import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import { standardScaleProblem } from "@/lib/fit/ncaa/gradingScale";
@@ -168,7 +169,10 @@ export default async function MatchesPage({
       const c = costFor(s);
       if (c === undefined || c > Number(filters.cost)) return false;
     }
-    if (filters.aid && (s?.financials?.athleticScholarship ?? "") !== filters.aid) return false;
+    // D3 categorically bans athletic scholarships, whatever a school's
+    // own record says (src/lib/fit/financial.ts, SchoolProfile): the
+    // filter reads a D3 school's aid type as "none", never what's stored.
+    if (filters.aid && (isD3(s?.division) ? "none" : (s?.financials?.athleticScholarship ?? "")) !== filters.aid) return false;
     if (filters.outlook && (s?.athletics?.playingTimeOutlook ?? "") !== filters.outlook) return false;
     return true;
   });
