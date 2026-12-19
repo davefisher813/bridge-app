@@ -22,8 +22,11 @@ export const dynamic = "force-dynamic";
 // the open rows after that. Admins only. Search runs over the title and
 // the athlete's name, kept in the address (?q=), and appears once there
 // are more than five to look through. Overdue and Due Soon are computed
-// from the due date on every load; nothing stored says so.
-export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; by?: string }> }) {
+// from the due date on every load; nothing stored says so. Home's
+// Submitted and Overdue tiles land here narrowed to the group they
+// count (?show=submitted / ?show=overdue), the way a year's total opens
+// that year's gifts; a search or the grouping applies on top of it.
+export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; by?: string; show?: string }> }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const org = await getOrgBySlug(slug);
@@ -40,19 +43,29 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
   const athletes = (athleteRows ?? []) as { id: string; name: string }[];
 
   const today = todayIso();
-  // Grouped by status (the default) or by athlete (B5, audit Finding 33).
-  const byAthlete = sp.by === "athlete";
-  const athleteGroups = byAthlete
-    ? [...searched.reduce((m, r) => m.set(r.athleteId, [...(m.get(r.athleteId) ?? []), r]), new Map<string, typeof searched>()).values()]
-        .map((rows) => ({ name: displayName(rows[0]!.athleteName), rows: sortByUrgency(rows, today) }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    : [];
   const { submitted, overdue, dueSoon } = partitionOrgAssignments(searched, today);
   // The open rows that are neither late nor soon: due later, or no date.
   const later = sortByUrgency(
     searched.filter((r) => isOpenStatus(r.status) && !computeOverdue(r.dueOn, r.status, today) && !computeDueSoon(r.dueOn, r.status, today)),
     today,
   );
+  // The narrowing Home's tiles ask for, when they ask for one. Every
+  // list below (the groups, the sections, the bulk selection) reads
+  // from `visible`, so the narrowed landing is the whole screen, not
+  // a highlight on the unnarrowed list.
+  const only = sp.show === "submitted" ? submitted : sp.show === "overdue" ? overdue : null;
+  const visible = only ?? searched;
+  const showSubmitted = only === null || sp.show === "submitted";
+  const showOverdue = only === null || sp.show === "overdue";
+  // Grouped by status (the default) or by athlete (B5, audit Finding 33).
+  const byAthlete = sp.by === "athlete";
+  const athleteGroups = byAthlete
+    ? [...visible.reduce((m, r) => m.set(r.athleteId, [...(m.get(r.athleteId) ?? []), r]), new Map<string, typeof visible>()).values()]
+        .map((rows) => ({ name: displayName(rows[0]!.athleteName), rows: sortByUrgency(rows, today) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  // What the Group By links keep in the address besides the grouping.
+  const tail = [only !== null ? `show=${sp.show}` : null, q ? `q=${encodeURIComponent(q)}` : null].filter(Boolean).join("&");
 
   const actions = (
     <>
@@ -119,14 +132,17 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
       {searched.length === 0 && (
         <EmptyState kind="checklist" role="contact" title={q ? "Nothing Matches" : "Nothing Open"} />
       )}
-      {searched.length > 0 && (
+      {searched.length > 0 && visible.length === 0 && (
+        <EmptyState kind="checklist" role="contact" title={sp.show === "submitted" ? "Nothing Submitted" : "Nothing Overdue"} />
+      )}
+      {visible.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <Label>Group By</Label>
-          {byAthlete ? <TextLink href={`/org/${slug}/assignments${q ? `?q=${encodeURIComponent(q)}` : ""}`}>Status</TextLink> : <Label tone="ink">Status</Label>}
-          {byAthlete ? <Label tone="ink">Athlete</Label> : <TextLink href={`/org/${slug}/assignments?by=athlete${q ? `&q=${encodeURIComponent(q)}` : ""}`}>Athlete</TextLink>}
+          {byAthlete ? <TextLink href={`/org/${slug}/assignments${tail ? `?${tail}` : ""}`}>Status</TextLink> : <Label tone="ink">Status</Label>}
+          {byAthlete ? <Label tone="ink">Athlete</Label> : <TextLink href={`/org/${slug}/assignments?by=athlete${tail ? `&${tail}` : ""}`}>Athlete</TextLink>}
         </div>
       )}
-      <BulkSelect ids={searched.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">
+      <BulkSelect ids={visible.map((r) => r.id)} noun="assignment" actions={actions} selectLabel="Select to Change Several">
         {byAthlete &&
           athleteGroups.map((g) => {
             const late = g.rows.filter((r) => computeOverdue(r.dueOn, r.status, today)).length;
@@ -136,22 +152,22 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
               </Section>
             );
           })}
-        {!byAthlete && submitted.length > 0 && (
+        {!byAthlete && showSubmitted && submitted.length > 0 && (
           <Section label="Submitted for Review" count={submitted.length} role="place" kind="document">
             <AssignmentRows selectable slug={slug} rows={submitted} today={today} showAthlete />
           </Section>
         )}
-        {!byAthlete && overdue.length > 0 && (
+        {!byAthlete && showOverdue && overdue.length > 0 && (
           <Section label="Overdue" count={overdue.length} role="danger" kind="warning">
             <AssignmentRows selectable slug={slug} rows={overdue} today={today} showAthlete />
           </Section>
         )}
-        {!byAthlete && dueSoon.length > 0 && (
+        {!byAthlete && only === null && dueSoon.length > 0 && (
           <Section label="Due Soon" count={dueSoon.length} role="time" kind="clock">
             <AssignmentRows selectable slug={slug} rows={dueSoon} today={today} showAthlete />
           </Section>
         )}
-        {!byAthlete && later.length > 0 && (
+        {!byAthlete && only === null && later.length > 0 && (
           <Section label="Open" count={later.length} role="contact" kind="checklist">
             <AssignmentRows selectable slug={slug} rows={later} today={today} showAthlete />
           </Section>
