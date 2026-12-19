@@ -527,10 +527,13 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
 
 // ── Fields ───────────────────────────────────────────────────────────
 // 16px, 48px tall, filled paper on the page (or the page colour when the
-// form itself sits on paper), a red ring for focus and for an error.
+// form itself sits on paper), a red ring for an error. Focus is not set
+// here: every focusable element in the app, these fields included, gets
+// its teal glow from the one global rule in globals.css, which traces
+// the element's own shape instead of a per-component ring class.
 // The label sits above, the error under. Every input in the app is one
 // of these; a raw <input> anywhere else fails the build.
-const FIELD_BASE = "w-full rounded border-0 px-4 text-body text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent";
+const FIELD_BASE = "w-full rounded border-0 px-4 text-body text-ink placeholder:text-muted";
 
 function fieldSurface(onPaper: boolean, error?: string): string {
   return `${onPaper ? "bg-bg" : "bg-paper"} ${error ? "ring-2 ring-danger" : ""}`;

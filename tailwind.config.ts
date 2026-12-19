@@ -114,6 +114,7 @@ const config: Config = {
         success: "var(--success)",
         danger: "var(--danger)",
         info: "var(--info)",
+        focus: "var(--focus)",
         ios: Object.fromEntries(IOS.map((n) => [n, `var(--ios-${n})`])),
         solid: pairs("solid"),
         tint: pairs("tint"),
