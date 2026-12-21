@@ -53,6 +53,22 @@ export function monthLine(sum: MonthSummary, capCents: number): string {
   return `${money(sum.totalCents)} of ${money(capCents)} this month: ${calls}, ${sum.worked} worked, ${sum.failed} failed.`;
 }
 
+// A stored failure reason as a person should see it. New failures are
+// stored already explained in plain words (explainApiError, at the one
+// call site). Older rows were stored as the API's raw body (a status
+// code followed by JSON, request id and all), and the 2026-12-13 sweep
+// found that raw body printed on this screen. A raw body is never shown:
+// it reads as the same unexplained-error sentence explainApiError ends
+// on. The detail is not lost; it stays in the stored row and the server
+// log.
+export function displayError(error: string | null | undefined): string {
+  if (!error) return "No reason was given.";
+  if (error.includes("{") && (error.includes('"error"') || error.includes('"type"') || error.includes("request_id"))) {
+    return "The model returned an error it did not explain. Try again, or upload a clearer copy of the file.";
+  }
+  return error;
+}
+
 // A failure that means the key itself (or the account behind it) is the
 // problem, by the sentences explainApiError writes.
 export function isKeyFailure(error: string | null | undefined): boolean {
@@ -79,7 +95,7 @@ type Last = Pick<LedgerCall, "createdAt" | "documentName" | "error"> | null;
 export function healthFrom(lastWorked: Last, lastFailed: Last, failedThisMonth: number, when: (iso: string) => string): Health {
   const reading = (c: NonNullable<Last>) => c.documentName ?? "A Document Since Deleted";
   const workedLine = lastWorked ? `${when(lastWorked.createdAt)}, ${reading(lastWorked)}` : "None on record";
-  const failureLine = lastFailed ? `${when(lastFailed.createdAt)}: ${lastFailed.error ?? "No reason was given."}` : `None since ${FAILURES_RECORDED_FROM_LABEL}`;
+  const failureLine = lastFailed ? `${when(lastFailed.createdAt)}: ${displayError(lastFailed.error)}` : `None since ${FAILURES_RECORDED_FROM_LABEL}`;
   const latestFailed = !!lastFailed && (!lastWorked || lastFailed.createdAt > lastWorked.createdAt);
   const latest = latestFailed ? lastFailed : lastWorked;
   const lastCall = latest ? when(latest.createdAt) : "No call on record";

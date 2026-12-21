@@ -17,7 +17,7 @@ import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { isStubbedModel } from "@/lib/actions/documents";
 import { dollars, loadLastCalls, loadMonthCalls, loadMonthSpend, loadRecentCalls, MONTH_CALLS_CEILING, RATE_LIMITS } from "@/lib/data/docaiUsage";
-import { FAILURES_RECORDED_FROM_LABEL, healthFrom, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
+import { displayError, FAILURES_RECORDED_FROM_LABEL, healthFrom, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
 import { Body, Card, Chevron, Chip, EmptyState, Label, Notice, Row, Screen, Section, Stack } from "@/components/kit";
 
 export const dynamic = "force-dynamic";
@@ -141,7 +141,7 @@ export default async function DocAiSpendingPage({ params }: { params: Promise<{ 
         ) : (
           calls.map((c) => {
             const failed = c.outcome === "failed";
-            const meta = `${shortDate(c.createdAt)} · ${readingKind(c.model)}${failed ? ` · Failed: ${c.error ?? "No reason was given."}` : ""}`;
+            const meta = `${shortDate(c.createdAt)} · ${readingKind(c.model)}${failed ? ` · Failed: ${displayError(c.error)}` : ""}`;
             const title = `${c.documentName ?? "A Document Since Deleted"} · ${dollars(listedCents(c.costCents))}${failed ? " · Failed" : ""}`;
             return c.documentId && c.documentName ? (
               <Row key={c.id} href={`/org/${slug}/documents/${c.documentId}`} kind="money" role="contact" title={title} meta={meta} trailing={<Chevron />} wrap />

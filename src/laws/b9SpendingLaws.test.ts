@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { createAnthropicCaller, type MessagesClient, type ModelUsage } from "@/lib/ai/anthropicCaller";
 import type { ModelCallOptions } from "@/lib/docai/pipeline";
-import { FAILURES_RECORDED_FROM, FAILURES_RECORDED_FROM_LABEL, healthFrom, isKeyFailure, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
+import { displayError, FAILURES_RECORDED_FROM, FAILURES_RECORDED_FROM_LABEL, healthFrom, isKeyFailure, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
 
 const src = (p: string) => readFileSync(p, "utf8");
 
@@ -157,6 +157,15 @@ describe("LAW: the AI's health is stated from the record (B9 section 3)", () => 
     expect(h.key).toBe("Not working as of 2026-11-21");
     expect(h.lastWorked).toBe("2026-11-20, transcript.pdf");
     expect(h.lastFailure).toMatch(/^2026-11-21: The server's AI key/);
+  });
+  it("a raw API body stored as the failure reason is never shown raw", () => {
+    const raw = '400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.0.content.0.pdf.source.base64.data: The PDF specified was not valid."},"request_id":"req_011ChzthvvHg8xYkNXwzZAQL"}';
+    expect(displayError(raw)).toBe("The model returned an error it did not explain. Try again, or upload a clearer copy of the file.");
+    expect(displayError("We could not read this file — it may be damaged.")).toBe("We could not read this file — it may be damaged.");
+    expect(displayError(null)).toBe("No reason was given.");
+    const h = healthFrom(ok, { ...bad, error: raw }, 1, when);
+    expect(h.lastFailure).not.toContain("request_id");
+    expect(h.lastFailure).toContain("The model returned an error it did not explain.");
   });
   it("a non-key failure leaves the key not confirmed, still failing", () => {
     const h = healthFrom(ok, { ...bad, error: "The model took too long to answer." }, 1, when);
