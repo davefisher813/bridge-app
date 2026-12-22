@@ -116,8 +116,17 @@ export function isD3(divStr: string | undefined): boolean {
   return d === "D3" || d === "NCAA D3" || d === "DIVISION 3" || d === "DIVISION III" || d.includes("D3");
 }
 
+// A junior college plays under the NJCAA or the CCCAA, which have a
+// Division I of their own. "JUCO D1" is not the NCAA's D1: no Eligibility
+// Center, no House roster limits. The two checks below read the "D1" in
+// it and said both (2026-12-22).
+export function isJuco(divStr: string | undefined): boolean {
+  return /JUCO|NJCAA|CCCAA|JUNIOR COLLEGE/.test((divStr || "").toUpperCase());
+}
+
 export function isD1D2(divStr: string | undefined): boolean {
   const d = (divStr || "").toUpperCase();
+  if (isJuco(d)) return false;
   return (
     d.includes("D1") ||
     d.includes("D2") ||
@@ -136,6 +145,7 @@ export function isD1D2(divStr: string | undefined): boolean {
 // scholarship rules untouched by the settlement. See docs/BUSINESS_RULES.md.
 export function isD1(divStr: string | undefined): boolean {
   const d = (divStr || "").toUpperCase();
+  if (isJuco(d)) return false;
   return (
     d === "D1" ||
     d === "NCAA D1" ||

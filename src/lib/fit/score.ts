@@ -20,7 +20,7 @@ import { estimateNetCost, scoreFinancial } from "./financial";
 import { scoreEligibility } from "./transfer";
 import { clampScore, scoreToTag } from "./bands";
 import { isD1D2 } from "./benchmarks";
-import { DEFAULT_PRESET, POSITIONAL_NEED_BOOST, STALE_PROFILE_DAYS, blendWeights, type AthleteGoal, type ScoringPreset } from "./contract";
+import { DEFAULT_PRESET, POSITIONAL_NEED_BOOST, blendWeights, type AthleteGoal, type ScoringPreset } from "./contract";
 
 export interface ScoreFitOptions {
   // True when the athlete is already placed at (or done recruiting) this
@@ -60,7 +60,9 @@ function needMatches(athlete: Athlete, need: PositionalNeed[] | undefined): Posi
     const np = (n.position || "").toUpperCase();
     const sameGroup = np === pos || (group !== null && baseballPositionGroup(np) === group);
     if (!sameGroup) continue;
-    if (n.gradYear && gradYear && n.gradYear !== gradYear) continue;
+    // A need for a class is for that class: an athlete with no class year,
+    // or a transfer, does not fill a dated one.
+    if (n.gradYear && n.gradYear !== gradYear) continue;
     return n;
   }
   return null;
@@ -142,11 +144,9 @@ export function scoreFit(athlete: Athlete, school: School, opts: ScoreFitOptions
 
   // Cross-cutting warnings that apply regardless of recruit type or
   // dimension, ported from calcCollegeFit's FIT-5/FIT-11/FIT-12 blocks.
-  if (school.profileDate) {
-    const ageDays = ((opts.today ?? new Date()).getTime() - new Date(school.profileDate).getTime()) / 86400000;
-    if (ageDays >= STALE_PROFILE_DAYS.recommend) warnings.push(`School profile is ${Math.round(ageDays)} days old: refresh recommended`);
-    else if (ageDays >= STALE_PROFILE_DAYS.consider) warnings.push(`School profile is ${Math.round(ageDays)} days old: consider refreshing`);
-  }
+  // A stale profile is not one of them: its age changes every day and a
+  // stored row does not, so it is said when the row is read
+  // (staleProfileWarning, src/lib/data/fits.ts).
   if (isD1D2(school.division)) {
     const status = (athlete.ncaaEligibilityStatus || "").toLowerCase();
     if (!status || status === "not registered" || status === "none") {

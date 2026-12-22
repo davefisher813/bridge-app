@@ -1199,8 +1199,9 @@ describe("LAW: every document type applies to the record and every apply can be 
     const { recomputeFitsForAthlete } = await import("@/lib/data/fits");
     const fake = createFakeClient(data, { userId: currentUser, recorded: writes }) as unknown as Parameters<typeof recomputeFitsForAthlete>[0];
     await recomputeFitsForAthlete(fake, orgId(), IDS.athlete);
-    const fits = writes.find((w) => w.table === "athlete_school_fits")!;
-    const row = fits.rows.find((x) => x.school_id === target.school_id)! as { reasons: string[]; dimensions: { financial: { reasons: string[]; confidence: string } } };
+    // The apply rescored already, so there is nothing new to write: the
+    // stored row is what every screen reads.
+    const row = data.athlete_school_fits!.find((x) => x.athlete_id === IDS.athlete && x.school_id === target.school_id)! as unknown as { reasons: string[]; dimensions: { financial: { reasons: string[]; confidence: string } } };
     expect(row.dimensions.financial.reasons[0]).toMatch(/award letter for 2027-28/);
     expect(row.dimensions.financial.confidence).toBe("high");
   });

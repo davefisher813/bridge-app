@@ -76,7 +76,8 @@ export function scoreAcademic(athlete: Athlete, school: School): DimensionResult
   const detail = athlete.detail;
   const rawGpa = detail?.kind === "transfer" ? detail.collegeGpa ?? athlete.gpa : athlete.gpa;
   const { boost, note: rigorNote } = courseRigorBoost(athlete);
-  const adjustedGpa = rawGpa ? Math.round((rawGpa + boost) * 100) / 100 : undefined;
+  // Zero is a GPA; only a missing one is not on file.
+  const adjustedGpa = typeof rawGpa === "number" && Number.isFinite(rawGpa) ? Math.round((rawGpa + boost) * 100) / 100 : undefined;
   const verifiedNote = athlete.gpaVerified ? "" : " (unverified)";
 
   if (adjustedGpa === undefined) {
@@ -126,9 +127,11 @@ export function scoreAcademic(athlete: Athlete, school: School): DimensionResult
   if (adjustedGpa < min) {
     return {
       score: clampScore(15 + (adjustedGpa - min) * 30),
-      confidence: "high",
+      // A school with an average and no minimum on file is held to its
+      // division's, and says so.
+      confidence: gpaMin !== undefined ? "high" : "low",
       veto: true,
-      reasons: [`GPA ${gpaDisplay} is below ${school.division}'s minimum of ${min}${rigorSuffix}`],
+      reasons: [gpaMin !== undefined ? `GPA ${gpaDisplay} is below the minimum of ${min} here${rigorSuffix}` : `GPA ${gpaDisplay} is below the typical ${div} minimum (${min})${rigorSuffix}: no minimum on file for this school`],
       warnings,
     };
   }

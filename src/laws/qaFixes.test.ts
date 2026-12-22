@@ -179,16 +179,18 @@ describe("one athlete and school show one fit score everywhere", () => {
     expect(out).toContain(`>${stored.score}<`);
   });
 
-  it("with nothing stored, the live compute reads the same inputs a recompute stores", async () => {
+  // A screen reads rows, it never scores (docs/MATCHING_CONTRACT.md): this
+  // used to score the pair on the spot, so a target outside the athlete's
+  // region had a score on its page and none on the board (2026-12-22).
+  it("with nothing stored there is no score; once stored, it is that score", async () => {
     const { loadFitForPair, recomputeFitsForAthlete } = await import("@/lib/data/fits");
     const client = createFakeClient(data, { userId: OWNER_ID });
     data.athlete_school_fits = (data.athlete_school_fits ?? []).filter((f) => !(f.athlete_id === IDS.athlete && f.school_id === IDS.school));
-    const live = await loadFitForPair(client as never, BRIDGE_ORG, IDS.athlete, IDS.school);
+    expect(await loadFitForPair(client as never, BRIDGE_ORG, IDS.athlete, IDS.school)).toBeNull();
     const re = await recomputeFitsForAthlete(client as never, BRIDGE_ORG, IDS.athlete);
     expect(re.error).toBeNull();
     const stored = (data.athlete_school_fits ?? []).find((f) => f.athlete_id === IDS.athlete && f.school_id === IDS.school)!;
-    expect(live).not.toBeNull();
-    expect(live!.score).toBe(stored.score);
+    expect((await loadFitForPair(client as never, BRIDGE_ORG, IDS.athlete, IDS.school))!.score).toBe(stored.score);
   });
 });
 

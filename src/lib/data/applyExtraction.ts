@@ -174,7 +174,8 @@ export async function applyAthleteProfile(client: Client, orgId: string, athlete
     warnings.push(`Could not write the profile to the athlete's record: ${error.message}`);
     return { warnings };
   }
-  return { warnings, detail: changes };
+  // Class year and major are both read by the engine.
+  return { warnings, detail: changes, recompute: true };
 }
 
 // What each athletes.detail key an apply can write is called on screen.

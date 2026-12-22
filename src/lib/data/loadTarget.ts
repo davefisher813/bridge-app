@@ -9,11 +9,10 @@
 // failing anywhere.
 //
 // The score comes from athlete_school_fits, stored and recomputed by the
-// action that changed an input (docs/MATCHING_CONTRACT.md). It is only
-// computed here when no row exists yet, which happens for data written
-// before the store existed; Recalculate All under More fills those. The
-// recruiting signals (offer, visits, messages) are attached for the
-// chips and never change the score.
+// action that changed an input (docs/MATCHING_CONTRACT.md), and is never
+// computed here: no row is Not Scored Yet, as on the board. The recruiting
+// signals (offer, visits, messages) are attached for the chips and never
+// change the score.
 
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -21,13 +20,10 @@ import {
   communicationsToSignals,
   schoolRowToFitSchool,
   targetOfferToSignal,
-  transferWindowRowToFit,
   visitsToVisitCount,
   type AthleteRow,
   type SchoolRow,
-  type TransferWindowRow,
 } from "@/lib/data/fitAdapters";
-import { scoreFit } from "@/lib/fit/score";
 import { loadFitForPair } from "@/lib/data/fits";
 import type { Athlete, FitResult, School } from "@/lib/fit/types";
 import { isScoredStatus } from "@/lib/placement";
@@ -68,9 +64,9 @@ export interface TargetBundle {
   athleteStatus: string;
   athlete: Athlete;
   school: School;
-  // Null when the athlete is not being recruited (placed or Inactive):
-  // nothing scores for them, so nothing is computed, even with no stored
-  // row to read. The target page and every list say the same.
+  // Null when the athlete is not being recruited (placed or Inactive), or
+  // when no score is stored for the pair: outside their matching region,
+  // or not rescored since. The target page and every list say the same.
   fit: FitResult | null;
   communications: CommunicationRow[];
   visits: VisitRow[];
@@ -85,7 +81,7 @@ type LoadedAthleteRow = AthleteRow & { status: string; first_full_time_enrollmen
 export async function loadTarget(orgId: string, targetId: string): Promise<TargetBundle | null> {
   const supabase = await createClient();
 
-  const [{ data: target }, { data: windowRows }, { data: commRows }, { data: visitRows }] = await Promise.all([
+  const [{ data: target }, { data: commRows }, { data: visitRows }] = await Promise.all([
     supabase
       .from("recruiting_targets")
       .select(
@@ -94,7 +90,6 @@ export async function loadTarget(orgId: string, targetId: string): Promise<Targe
       .eq("id", targetId)
       .eq("org_id", orgId)
       .single(),
-    supabase.from("transfer_windows").select("sport, division, season_year, window_label, opens_on, closes_on"),
     supabase
       .from("target_communications")
       .select("target_id, kind, notes, occurred_on")
@@ -141,16 +136,7 @@ export async function loadTarget(orgId: string, targetId: string): Promise<Targe
   };
 
   const athleteStatus = await statusOf(supabase, orgId, athleteRow);
-  const fit: FitResult | null = !isScoredStatus(athleteStatus)
-    ? null
-    : (await loadFitForPair(supabase, orgId, athlete.id, school.id, signals)) ??
-    // Nothing stored and nothing loadable (a row that vanished between
-    // the two reads): the bare engine with what this screen has.
-    scoreFit(athlete, school, {
-      isPlaced: row.status === "Committed",
-      transferWindows: ((windowRows ?? []) as TransferWindowRow[]).map(transferWindowRowToFit),
-      signals,
-    });
+  const fit: FitResult | null = !isScoredStatus(athleteStatus) ? null : await loadFitForPair(supabase, orgId, athlete.id, school.id, signals);
 
   return {
     target: {

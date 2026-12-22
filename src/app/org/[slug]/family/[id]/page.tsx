@@ -23,6 +23,7 @@ import { formatMetricValue, metricsFor, partialLabelFor, positionGroupOf, rankFi
 import { GOAL_LABEL, type AthleteGoal } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
 import { readAll } from "@/lib/data/readAll";
+import { sponsorsSport } from "@/lib/fit/athletic";
 
 // One athlete, as their family sees them: the same record staff keep,
 // read only, with nothing from the rest of the org on it. Dave's picks
@@ -146,12 +147,10 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
   // scored first, then partial, each by score, src/lib/fit/rank.ts),
   // counted over the schools that sponsor the sport, the same as the
   // staff profile and the Matches screen. Amended 2026-09-27.
-  const sport = (athlete.sport ?? "").toLowerCase();
-  const sponsorsSport = new Map(((schoolRows ?? []) as { id: string; sports_sponsored: string[] | null }[]).map((s) => [s.id, (s.sports_sponsored ?? []).map((x) => x.toLowerCase())]));
-  const evaluated = fits.filter((f) => {
-    const list = sponsorsSport.get(f.school_id) ?? [];
-    return list.length === 0 || list.includes(sport);
-  });
+  const sportsOf = new Map(((schoolRows ?? []) as { id: string; sports_sponsored: string[] | null }[]).map((s) => [s.id, s.sports_sponsored]));
+  // Scored means there was something to score on: a school with no overall
+  // is counted as not enough data on Matches, never as scored.
+  const evaluated = fits.filter((f) => f.tag !== "Unknown" && sponsorsSport(sportsOf.get(f.school_id), athlete.sport));
   // Matches only: Reach or better, no veto (B1 bands). See All opens a
   // list of these, so it is these it counts.
   const matchFits = evaluated.filter((f) => isMatchTag(f.tag));

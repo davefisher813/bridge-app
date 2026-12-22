@@ -45,6 +45,7 @@ import { didNotLookLike, isLifecycle, isStaleProcessing as isStaleLifecycle, out
 import { planFieldRestore, readableColumn } from "@/lib/data/undoPlan";
 import { applyAthleteProfile, applyFinancialAid, applyMetricsReport, applyOfferLetter, applyRecommendation, applyTestScores, fillHighSchoolFromTranscript, undoContact, undoDetail, undoMetrics, undoTarget, type FieldChange, type TargetChange } from "@/lib/data/applyExtraction";
 import { recomputeFitsForAthlete } from "@/lib/data/fits";
+import { isFitInput } from "@/lib/data/fitAdapters";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { applyRefusal, isStubReading, readerFor } from "@/lib/data/readBy";
 import { applyExtractedEdits } from "@/lib/data/extractedEdit";
@@ -1138,10 +1139,9 @@ async function applyExtractionToAthlete(
     changes.athleteFields = {};
     return { warnings, changes };
   }
-  // The GPA is an academic input, so the stored matches are stale the
-  // moment it changes. The other document types rescored on apply from
-  // the start; the transcript, built first, did not.
-  if ("gpa" in patch) {
+  // Any column the engine reads makes the stored matches stale the moment
+  // it changes: a transcript's GPA, a profile's position.
+  if (Object.keys(patch).some(isFitInput)) {
     const { error: fitError } = await recomputeFitsForAthlete(supabase, orgId, athleteId);
     if (fitError) warnings.push(`Applied, but the matches could not be rescored: ${fitError}`);
   }
@@ -1679,7 +1679,7 @@ async function undoApply(orgId: string, documentId: string, changes: AppliedChan
       const { error } = await supabase.from("athletes").update(restore).eq("id", changes.athleteId).eq("org_id", orgId);
       if (error) done.push(`Could not restore the athlete's previous values: ${error.message}`);
       else done.push(`Put back the athlete's previous ${Object.keys(restore).map(readableColumn).join(" and ")}.`);
-      if (!error && "gpa" in restore) {
+      if (!error && Object.keys(restore).some(isFitInput)) {
         const { error: fitError } = await recomputeFitsForAthlete(supabase, orgId, changes.athleteId);
         if (fitError) done.push(`The matches could not be rescored afterwards: ${fitError}`);
       }

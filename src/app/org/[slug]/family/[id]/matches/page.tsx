@@ -14,6 +14,8 @@ import { PROGRAM_TIERS } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
 import { Body, EmptyState, Label, LinkButton, Notice, Row, Score, Screen, Section, Stack } from "@/components/kit";
 import { readAll } from "@/lib/data/readAll";
+import { sponsorsSport } from "@/lib/fit/athletic";
+import { schoolState } from "@/lib/fit/regions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
 interface SchoolFacts {
   id: string;
   state: string | null;
+  location: string | null;
   program_tier: string | null;
   sports_sponsored: string[] | null;
 }
@@ -70,18 +73,13 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
 
   const [fits, { data: schoolRows }] = await Promise.all([
     loadFitsForAthlete(supabase, org.id, id),
-    readAll((from, to) => supabase.from("schools").select("id, state, program_tier, sports_sponsored").order("id").range(from, to)),
+    readAll((from, to) => supabase.from("schools").select("id, state, location, program_tier, sports_sponsored").order("id").range(from, to)),
   ]);
 
-  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, s]));
+  const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, { ...s, state: schoolState(s.state, s.location) }]));
   const targetBySchool = new Map(((targetRows ?? []) as { id: string; school_id: string; status: string }[]).map((t) => [t.school_id, t]));
-  const sport = athlete.sport.toLowerCase();
-  const sponsors = (s: SchoolFacts | undefined) => {
-    const list = (s?.sports_sponsored ?? []).map((x) => x.toLowerCase());
-    return list.length === 0 || list.includes(sport);
-  };
   // Matches only: Reach or better, no veto (B1 bands, 2026-11-28).
-  const all = fits.filter((f) => sponsors(facts.get(f.school_id)) && isMatchTag(f.tag));
+  const all = fits.filter((f) => sponsorsSport(facts.get(f.school_id)?.sports_sponsored, athlete.sport) && isMatchTag(f.tag));
 
   // Search by school name and the sort both live in the address. The
   // rows are ranked here, after the search, so the order is the helper's

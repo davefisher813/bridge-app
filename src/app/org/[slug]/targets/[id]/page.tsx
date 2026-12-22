@@ -133,8 +133,10 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
             <Figure tone={scoreRole(fit.score)}>{fit.score}</Figure>
             <Label>{fit.tag}</Label>
           </div>
-        ) : (
+        ) : quiet ? (
           <StatusPill status={athleteStatus} />
+        ) : (
+          <Label>Not Scored Yet</Label>
         )
       }
     >

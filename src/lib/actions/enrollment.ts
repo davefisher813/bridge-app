@@ -14,6 +14,7 @@ import { statusOf } from "@/lib/data/athleteStatus";
 import { addAthleteNote, NOTE_MAX_LENGTH, type AthleteNoteContext } from "@/lib/data/athleteNotes";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { recomputeFitsForSchools } from "@/lib/data/fits";
 
 export interface EnrollActionState {
   errors: Record<string, string>;
@@ -136,6 +137,8 @@ async function ensureSchool(supabase: any, orgId: string, athleteId: string, det
       const { data: created, error } = await admin.from("schools").insert({ name: typed, division }).select("id").single();
       if (error || !created) return "That school couldn't be added. Try again.";
       schoolId = (created as { id: string }).id;
+      // A new school is a changed input for every athlete still recruiting.
+      await recomputeFitsForSchools(admin, [schoolId]);
     }
   } else {
     const { data: school } = await supabase.from("schools").select("id").eq("id", schoolId).maybeSingle();

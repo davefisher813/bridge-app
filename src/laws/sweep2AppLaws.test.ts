@@ -92,11 +92,16 @@ describe("LAW: a fit dimension opened by URL never scores a placed or Inactive a
     expect(html).not.toMatch(/How Sure/);
   });
 
-  it("loadTarget returns no fit for them, and still scores an Active athlete", async () => {
-    data.athlete_school_fits = [];
+  it("loadTarget returns no fit for them, and the stored one for an Active athlete", async () => {
+    const target = data.recruiting_targets!.find((t) => t.id === IDS.target)!;
+    const base = data.athlete_school_fits![0]!;
+    data.athlete_school_fits = [IDS.target, IDS.targetCommitted].map((id, i) => {
+      const t = id === IDS.target ? target : data.recruiting_targets!.find((x) => x.id === id)!;
+      return { ...base, id: `f${i}`, athlete_id: t.athlete_id, school_id: t.school_id, score: 61, tag: "Target" };
+    });
     const { loadTarget } = await import("@/lib/data/loadTarget");
     expect((await loadTarget(bridgeId(), IDS.targetCommitted))?.fit).toBeNull();
-    expect((await loadTarget(bridgeId(), IDS.target))?.fit?.score).toEqual(expect.any(Number));
+    expect((await loadTarget(bridgeId(), IDS.target))?.fit?.score).toBe(61);
   });
 });
 

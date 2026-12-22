@@ -39,6 +39,7 @@ import { athleteInfoRows } from "@/lib/athleteInfo";
 import { documentTypeLabel, READER_TYPES } from "@/lib/documents/fileTypes";
 import { DOC_STATE_LABEL, documentState, isLifecycle, LIFECYCLE_LABEL, outcomeOf } from "@/lib/vault/lifecycle";
 import { readAll } from "@/lib/data/readAll";
+import { sponsorsSport } from "@/lib/fit/athletic";
 
 // The score above the tag already says how good the fit is, so the tag
 // is low-weight text. Same map as the board.
@@ -199,12 +200,10 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   // school that sponsors the sport, the same rule the Matches screen
   // applies before its filters. A partial row says so in plain words,
   // where a full row says its first reason.
-  const sport = (athlete.sport ?? "").toLowerCase();
-  const sponsorsSport = new Map(((schoolRows ?? []) as SchoolRow[]).map((s) => [s.id, (s.sports_sponsored ?? []).map((x) => x.toLowerCase())]));
-  const evaluated = fits.filter((f) => {
-    const list = sponsorsSport.get(f.school_id) ?? [];
-    return list.length === 0 || list.includes(sport);
-  });
+  const sportsOf = new Map(((schoolRows ?? []) as { id: string; sports_sponsored: string[] | null }[]).map((s) => [s.id, s.sports_sponsored]));
+  // Scored means there was something to score on: a school with no overall
+  // is counted as not enough data on Matches, never as scored.
+  const evaluated = fits.filter((f) => f.tag !== "Unknown" && sponsorsSport(sportsOf.get(f.school_id), athlete.sport));
   // Matches only: Reach or better, no veto (B1 bands).
   const matchFits = evaluated.filter((f) => isMatchTag(f.tag));
   const topFits = rankFits(matchFits, "best").slice(0, 10);

@@ -10,12 +10,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { scoreFit } from "@/lib/fit/score";
-import { inMatchRegion } from "@/lib/fit/regions";
+import { inMatchRegion, schoolState } from "@/lib/fit/regions";
 import { bandForStored } from "@/lib/fit/bands";
 import { rankFits } from "@/lib/fit/rank";
 import { SCORED_STATUSES, isScoredStatus } from "@/lib/placement";
 import type { Athlete, FitResult, KnownAid, School, TransferWindow } from "@/lib/fit/types";
-import { DEFAULT_PRESET, type AthleteGoal, type ScoringPreset } from "@/lib/fit/contract";
+import { DEFAULT_PRESET, staleProfileWarning, type AthleteGoal, type ScoringPreset } from "@/lib/fit/contract";
 import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import {
   ATHLETE_FIT_COLUMNS,
@@ -31,13 +31,16 @@ import {
   type SchoolRow,
   type TransferWindowRow,
 } from "@/lib/data/fitAdapters";
-import { chunks, readAll } from "@/lib/data/readAll";
+import { ID_CHUNK, chunks, readAll } from "@/lib/data/readAll";
+import { todayIso } from "@/lib/datetime/today";
 
 // Bumped when the engine's meaning changes so old rows recompute.
 // 3: net_cost stored on the row (migration 0042), 2026-09-27.
 // 4: B1 bands, region scope, no flat 50 when nothing is scored, school
 // state read from location (2026-11-28).
-export const FIT_ENGINE_VERSION = 4;
+// 5: the logic sweep (2026-12-22): junior colleges are not NCAA, the
+// scholarship flag and in-state cost are read, near is 8% for every number.
+export const FIT_ENGINE_VERSION = 5;
 
 // Any client: the user's (RLS-scoped) for one org, the admin client for
 // a shared school across every org.
@@ -107,6 +110,9 @@ export function tidyFitText(lines: string[] | null | undefined): string[] {
   for (const raw of lines ?? []) {
     if (/^D3 school: athletic scholarships are not allowed/i.test(raw)) continue;
     if (/^No cost or aid data for this D3 school$/i.test(raw)) continue;
+    // A stored age stopped counting the day it was stored; staleProfile()
+    // below says today's.
+    if (/^School profile is \d+ days old/i.test(raw)) continue;
     // "Scored on only: no ..." is what a fit with nothing scored stored
     // (an empty list between the words); there is nothing to say then.
     const scored = raw.match(/^Scored on\s*(.*?)\s*only: no (.+) data yet$/i);
@@ -131,9 +137,15 @@ export function tidyFitRow<T extends FitRow>(row: T): T {
   // The band is derived from the score on every read, so rows stored
   // under the old cutoffs show the B1 bands without a recompute.
   const vetoed = Object.values(d).some((v) => !!v && typeof v === "object" && !Array.isArray(v) && (v as { veto?: boolean }).veto === true);
-  const nothing = row.tag === "Unknown" || ["academic", "athletic", "financial"].every((k) => ((d[k] as { confidence?: string } | undefined)?.confidence ?? "unknown") === "unknown");
+  const nothing = row.tag === "Unknown" || ["academic", "athletic", "financial", "eligibility"].every((k) => ((d[k] as { confidence?: string } | undefined)?.confidence ?? "unknown") === "unknown");
   const tag = nothing && !vetoed ? "Unknown" : bandForStored(row.score, vetoed);
   return { ...row, tag, dimensions, reasons: tidyFitText(row.reasons), warnings: tidyFitText(row.warnings) };
+}
+
+// How old the school's numbers are, as of now, after everything else.
+function withProfileAge<T extends FitRow>(row: T, profileDate: string | null | undefined, now: Date): T {
+  const stale = staleProfileWarning(profileDate, now);
+  return stale ? { ...row, warnings: [...row.warnings, stale] } : row;
 }
 
 // A stored row back into the shape the screens already render.
@@ -189,15 +201,26 @@ async function loadOrgContext(client: Client, orgId: string): Promise<OrgContext
 // Transferring, src/lib/placement.ts). A placed or inactive athlete is
 // left out of every recompute here and has their stored rows deleted by
 // clearFitsForAthlete, so no screen needs its own rule to go quiet.
+// A read that failed throws: scoring against an empty list would look like
+// "no schools" and take every stored row with it. The recompute that asked
+// turns it into its error.
 async function loadAthletes(client: Client, orgId: string, athleteId?: string): Promise<Athlete[]> {
   let q = client.from("athletes").select(ATHLETE_FIT_COLUMNS).eq("org_id", orgId).is("deleted_at", null).in("status", [...SCORED_STATUSES]);
   if (athleteId) q = q.eq("id", athleteId);
-  const { data: rows } = await q;
+  const { data: rows, error } = await q;
+  if (error) throw new Error(error.message);
   const ids = ((rows ?? []) as AthleteRow[]).map((r) => r.id);
   if (ids.length === 0) return [];
-  const { data: metricRows } = await client.from("athlete_metrics").select("id, athlete_id, metric, value, measured_on, source").in("athlete_id", ids);
+  const metricRows: (MetricRow & { athlete_id: string })[] = [];
+  for (const some of chunks(ids)) {
+    const { data, error: metricError } = await readAll<MetricRow & { athlete_id: string }>((from, to) =>
+      client.from("athlete_metrics").select("id, athlete_id, metric, value, measured_on, source").in("athlete_id", some).order("id").range(from, to),
+    );
+    if (metricError) throw new Error(metricError.message);
+    metricRows.push(...(data ?? []));
+  }
   const byAthlete = new Map<string, MetricRow[]>();
-  for (const m of (metricRows ?? []) as (MetricRow & { athlete_id: string })[]) {
+  for (const m of metricRows) {
     const list = byAthlete.get(m.athlete_id) ?? [];
     list.push(m);
     byAthlete.set(m.athlete_id, list);
@@ -206,10 +229,11 @@ async function loadAthletes(client: Client, orgId: string, athleteId?: string): 
 }
 
 async function loadSchools(client: Client, schoolId?: string): Promise<School[]> {
-  const { data: rows } = await readAll<SchoolRow>((from, to) => {
+  const { data: rows, error } = await readAll<SchoolRow>((from, to) => {
     const q = client.from("schools").select(SCHOOL_FIT_COLUMNS).order("id").range(from, to);
     return schoolId ? q.eq("id", schoolId) : q;
   });
+  if (error) throw new Error(error.message);
   return ((rows ?? []) as SchoolRow[]).map(schoolRowToFitSchool);
 }
 
@@ -224,7 +248,10 @@ function computeRows(ctx: OrgContext, athletes: Athlete[], schools: School[], no
       const positionalNeed = ctx.needBySchool.get(school.id) ?? [];
       const status = ctx.targetStatusByPair.get(`${athlete.id}:${school.id}`);
       const aid = ctx.aidByPair.get(`${athlete.id}:${school.id}`);
-      const inputs = { athlete, school, positionalNeed, preset: ctx.preset, windows: ctx.windows, isPlaced: status === "Committed", aid };
+      // A transfer's timing is judged against the day, so the day is one of
+      // their inputs.
+      const day = athlete.recruitType === "hs" ? undefined : todayIso(now);
+      const inputs = { athlete, school, positionalNeed, preset: ctx.preset, windows: ctx.windows, isPlaced: status === "Committed", aid, day };
       const fit = scoreFit(athlete, school, { preset: ctx.preset, positionalNeed, transferWindows: ctx.windows, isPlaced: status === "Committed", today: now, aid });
       out.push(fitToRow(ctx.orgId, athlete, school, fit, inputsHash(inputs), now));
     }
@@ -232,8 +259,28 @@ function computeRows(ctx: OrgContext, athletes: Athlete[], schools: School[], no
   return out;
 }
 
-async function store(client: Client, rows: FitRow[]): Promise<{ error: string | null }> {
-  if (rows.length === 0) return { error: null };
+// Only what changed is written. A rewrite of the same answer gave every
+// row a new computed_at, and Today counts a match computed this week as
+// new, so logging one metric made all of an athlete's matches news.
+async function changedOnly(client: Client, rows: FitRow[]): Promise<{ rows: FitRow[]; error: string | null }> {
+  const athleteIds = [...new Set(rows.map((r) => r.athlete_id))];
+  const schoolIds = [...new Set(rows.map((r) => r.school_id))];
+  const stored = new Map<string, string>();
+  for (const some of chunks(athleteIds)) {
+    const { data, error } = await readAll<{ athlete_id: string; school_id: string; inputs_hash: string }>((from, to) => {
+      const q = client.from("athlete_school_fits").select("id, athlete_id, school_id, inputs_hash").in("athlete_id", some).order("id").range(from, to);
+      return schoolIds.length <= ID_CHUNK ? q.in("school_id", schoolIds) : q;
+    });
+    if (error) return { rows: [], error: error.message };
+    for (const r of data ?? []) stored.set(`${r.athlete_id}:${r.school_id}`, r.inputs_hash);
+  }
+  return { rows: rows.filter((r) => stored.get(`${r.athlete_id}:${r.school_id}`) !== r.inputs_hash), error: null };
+}
+
+async function store(client: Client, all: FitRow[]): Promise<{ error: string | null }> {
+  if (all.length === 0) return { error: null };
+  const { rows, error: readError } = await changedOnly(client, all);
+  if (readError) return { error: readError };
   // Batches, so a big import never sends one giant statement.
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await client.from("athlete_school_fits").upsert(rows.slice(i, i + 500), { onConflict: "athlete_id,school_id" });
@@ -251,11 +298,34 @@ export async function clearFitsForAthlete(client: Client, orgId: string, athlete
   return { error: error ? error.message : null };
 }
 
+export interface Recomputed {
+  error: string | null;
+  count: number;
+}
+
+// Every recompute runs in here. A read or a write that failed comes back as
+// the error, and is in the server log either way: most callers finish the
+// save that asked for it whether or not the scores could follow.
+async function recompute(what: string, run: () => Promise<Recomputed>): Promise<Recomputed> {
+  let result: Recomputed;
+  try {
+    result = await run();
+  } catch (e) {
+    result = { error: (e as Error).message, count: 0 };
+  }
+  if (result.error) console.error(`Matches could not be rescored (${what}): ${result.error}`);
+  return result;
+}
+
 // One athlete against every school. After an athlete's profile, goal,
 // budget, grades or a metric changes. For an athlete who is no longer
 // scored this clears instead, whatever order the caller ran the status
 // change and the recompute in.
-export async function recomputeFitsForAthlete(client: Client, orgId: string, athleteId: string, now = new Date()): Promise<{ error: string | null; count: number }> {
+export async function recomputeFitsForAthlete(client: Client, orgId: string, athleteId: string, now = new Date()): Promise<Recomputed> {
+  return recompute("athlete", () => athleteFits(client, orgId, athleteId, now));
+}
+
+async function athleteFits(client: Client, orgId: string, athleteId: string, now: Date): Promise<Recomputed> {
   const { data: athleteRow } = await client.from("athletes").select("status").eq("id", athleteId).eq("org_id", orgId).maybeSingle();
   const status = (athleteRow as { status?: string } | null)?.status;
   if (typeof status === "string" && !isScoredStatus(status)) {
@@ -273,7 +343,10 @@ export async function recomputeFitsForAthlete(client: Client, orgId: string, ath
 // A region change leaves stored rows for schools now outside it; they
 // go, so no screen lists a school the athlete is no longer scored
 // against. Only athletes with a region other than National can have any.
-async function clearOutsideRegion(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[]): Promise<{ error: string | null }> {
+// `scope` narrows it to the schools just recomputed: a school edited into
+// another state leaves the region it was in the same way.
+async function clearOutsideRegion(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[], scope?: string[]): Promise<{ error: string | null }> {
+  const inScope = scope ? new Set(scope) : null;
   for (const a of athletes) {
     if ((a.matchRegion ?? "national") === "national") continue;
     // Named by the rows to drop, a few at a time. Listing the ones to keep
@@ -284,7 +357,7 @@ async function clearOutsideRegion(client: Client, orgId: string, athletes: Athle
       client.from("athlete_school_fits").select("id, school_id").eq("org_id", orgId).eq("athlete_id", a.id).order("id").range(from, to),
     );
     if (readError) return { error: readError.message };
-    for (const drop of chunks((stored ?? []).map((r) => r.school_id).filter((s) => !keep.has(s)))) {
+    for (const drop of chunks((stored ?? []).map((r) => r.school_id).filter((s) => !keep.has(s) && (!inScope || inScope.has(s))))) {
       const { error } = await client.from("athlete_school_fits").delete().eq("org_id", orgId).eq("athlete_id", a.id).in("school_id", drop);
       if (error) return { error: error.message };
     }
@@ -296,7 +369,11 @@ async function clearOutsideRegion(client: Client, orgId: string, athletes: Athle
 // changes, on Recalculate All, and after an import for the importing org.
 // Also the self-heal: any stored row left on an athlete who is not scored
 // any more is deleted first.
-export async function recomputeFitsForOrg(client: Client, orgId: string, now = new Date()): Promise<{ error: string | null; count: number }> {
+export async function recomputeFitsForOrg(client: Client, orgId: string, now = new Date()): Promise<Recomputed> {
+  return recompute("org", () => orgFits(client, orgId, now));
+}
+
+async function orgFits(client: Client, orgId: string, now: Date): Promise<Recomputed> {
   const { data: statusRows } = await client.from("athletes").select("id, status, deleted_at").eq("org_id", orgId);
   // A removed athlete is never scored either (loadAthletes skips them).
   const stale = ((statusRows ?? []) as { id: string; status: string; deleted_at?: string | null }[]).filter((a) => a.deleted_at || !isScoredStatus(a.status)).map((a) => a.id);
@@ -314,24 +391,33 @@ export async function recomputeFitsForOrg(client: Client, orgId: string, now = n
 
 // Every athlete in one org against one school. After the org's overlay
 // on that school changes (needs, notes).
-export async function recomputeFitsForOrgSchool(client: Client, orgId: string, schoolId: string, now = new Date()): Promise<{ error: string | null; count: number }> {
-  const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client, schoolId)]);
-  const rows = computeRows(ctx, athletes, schools, now);
-  const { error } = await store(client, rows);
-  return { error, count: rows.length };
+export async function recomputeFitsForOrgSchool(client: Client, orgId: string, schoolId: string, now = new Date()): Promise<Recomputed> {
+  return recompute("org school", async () => {
+    const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client, schoolId)]);
+    const rows = computeRows(ctx, athletes, schools, now);
+    const { error } = await store(client, rows);
+    return { error, count: rows.length };
+  });
 }
 
 // Every athlete in every org against the given schools. After a shared
 // school's facts change or an import lands. Needs the admin client,
 // since one org's owner cannot write another org's rows.
-export async function recomputeFitsForSchools(admin: Client, schoolIds: string[], now = new Date()): Promise<{ error: string | null; count: number }> {
+export async function recomputeFitsForSchools(admin: Client, schoolIds: string[], now = new Date()): Promise<Recomputed> {
   if (schoolIds.length === 0) return { error: null, count: 0 };
+  return recompute("schools", () => schoolFits(admin, schoolIds, now));
+}
+
+async function schoolFits(admin: Client, schoolIds: string[], now: Date): Promise<Recomputed> {
   const { data: orgRows } = await admin.from("orgs").select("id");
   let count = 0;
   for (const org of (orgRows ?? []) as { id: string }[]) {
     const [ctx, athletes, schoolsAll] = await Promise.all([loadOrgContext(admin, org.id), loadAthletes(admin, org.id), loadSchools(admin)]);
-    const schools = schoolsAll.filter((s) => schoolIds.includes(s.id));
+    const wanted = new Set(schoolIds);
+    const schools = schoolsAll.filter((s) => wanted.has(s.id));
     const rows = computeRows(ctx, athletes, schools, now);
+    const cleared = await clearOutsideRegion(admin, org.id, athletes, rows, schoolIds);
+    if (cleared.error) return { error: cleared.error, count };
     const { error } = await store(admin, rows);
     if (error) return { error, count };
     count += rows.length;
@@ -344,7 +430,7 @@ export async function recomputeFitsForSchools(admin: Client, schoolIds: string[]
 // data and every stored eligibility answer was computed from them.
 // Needs the admin client, for the same reason as the shared-school
 // recompute above.
-export async function recomputeFitsForAllOrgs(admin: Client, now = new Date()): Promise<{ error: string | null; count: number }> {
+export async function recomputeFitsForAllOrgs(admin: Client, now = new Date()): Promise<Recomputed> {
   const { data: orgRows } = await admin.from("orgs").select("id");
   let count = 0;
   for (const org of (orgRows ?? []) as { id: string }[]) {
@@ -362,11 +448,11 @@ export type LoadedFit = FitRow & { school: { id: string; name: string; division:
 // (src/lib/fit/rank.ts). The database is not asked to order, so a
 // screen cannot get an order the helper did not give it; a screen that
 // offers another sort runs the same rows through rankFits with its key.
-export async function loadFitsForAthlete(client: Client, orgId: string, athleteId: string): Promise<LoadedFit[]> {
+export async function loadFitsForAthlete(client: Client, orgId: string, athleteId: string, now = new Date()): Promise<LoadedFit[]> {
   const { data } = await readAll((from, to) =>
     client
       .from("athlete_school_fits")
-      .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at, schools(id, name, division, conference, state)")
+      .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at, schools(id, name, division, conference, state, location, profile_date)")
       .eq("org_id", orgId)
       .eq("athlete_id", athleteId)
       .order("id")
@@ -378,14 +464,15 @@ export async function loadFitsForAthlete(client: Client, orgId: string, athleteI
       if (!s) return null;
       const { schools: _drop, ...rest } = r;
       void _drop;
-      return { ...tidyFitRow(rest), net_cost: rest.net_cost ?? null, school: s as LoadedFit["school"] };
+      const { location, profile_date, ...school } = s as LoadedFit["school"] & { location?: string | null; profile_date?: string | null };
+      return { ...withProfileAge(tidyFitRow(rest), profile_date, now), net_cost: rest.net_cost ?? null, school: { ...school, state: schoolState(school.state, location ?? null) } };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
   return rankFits(rows, "best");
 }
 
 // Stored rows for a set of athlete and school pairs, for the board.
-export async function loadFitsForPairs(client: Client, orgId: string, pairs: { athleteId: string; schoolId: string }[]): Promise<Map<string, FitRow>> {
+export async function loadFitsForPairs(client: Client, orgId: string, pairs: { athleteId: string; schoolId: string }[], now = new Date()): Promise<Map<string, FitRow>> {
   const out = new Map<string, FitRow>();
   const athleteIds = [...new Set(pairs.map((p) => p.athleteId))];
   if (athleteIds.length === 0) return out;
@@ -396,52 +483,32 @@ export async function loadFitsForPairs(client: Client, orgId: string, pairs: { a
     const { data } = await readAll((from, to) =>
       client
         .from("athlete_school_fits")
-        .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at")
+        .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at, schools(profile_date)")
         .eq("org_id", orgId)
         .in("athlete_id", athleteIds)
         .in("school_id", schoolIds)
         .order("id")
         .range(from, to),
     );
-    for (const r of (data ?? []) as FitRow[]) {
+    for (const { schools, ...r } of (data ?? []) as (FitRow & { schools?: { profile_date: string | null } | { profile_date: string | null }[] | null })[]) {
       const key = `${r.athlete_id}:${r.school_id}`;
-      if (wanted.has(key)) out.set(key, tidyFitRow(r));
+      if (!wanted.has(key)) continue;
+      const school = Array.isArray(schools) ? schools[0] : schools;
+      out.set(key, withProfileAge(tidyFitRow(r), school?.profile_date, now));
     }
   }
   return out;
 }
 
-// The one fit a target screen shows for one athlete and school: the
-// stored row when there is one (what the lists, Matches and the
-// dimension pages read), else a compute with the SAME inputs the stored
-// rows are built from (logged metrics, grades, goal, the org's preset,
-// positional need, an applied award letter, transfer windows). A screen
-// that scored with fewer inputs showed 68 for a pair every list showed
-// as 78. `signals` (offers, visits, comms) ride along either way; they
-// are shown, never blended into the score.
+// The one fit a target screen shows for one athlete and school: the stored
+// row every list reads, or null, which the screen says as Not Scored Yet.
+// A screen reads rows; it never scores (docs/MATCHING_CONTRACT.md). This
+// used to score the pair on the spot when no row was stored, so a target
+// outside the athlete's region had a score here and none on the board.
+// `signals` (offers, visits, comms) are shown, never blended in.
 export async function loadFitForPair(client: Client, orgId: string, athleteId: string, schoolId: string, signals?: FitResult["signals"], now = new Date()): Promise<FitResult | null> {
-  const stored = (await loadFitsForPairs(client, orgId, [{ athleteId, schoolId }])).get(`${athleteId}:${schoolId}`);
-  if (stored) return { ...rowToFit(stored), signals };
-  const [ctx, { data: athleteRow }, schools] = await Promise.all([
-    loadOrgContext(client, orgId),
-    client.from("athletes").select(ATHLETE_FIT_COLUMNS).eq("id", athleteId).eq("org_id", orgId).maybeSingle(),
-    loadSchools(client, schoolId),
-  ]);
-  const school = schools[0];
-  if (!athleteRow || !school) return null;
-  const { data: metricRows } = await client.from("athlete_metrics").select("id, athlete_id, metric, value, measured_on, source").eq("athlete_id", athleteId);
-  const athlete = athleteRowToFitAthlete(athleteRow as AthleteRow, (metricRows ?? []) as MetricRow[]);
-  const status = ctx.targetStatusByPair.get(`${athleteId}:${schoolId}`);
-  const fit = scoreFit(athlete, school, {
-    preset: ctx.preset,
-    positionalNeed: ctx.needBySchool.get(school.id) ?? [],
-    transferWindows: ctx.windows,
-    isPlaced: status === "Committed",
-    today: now,
-    aid: ctx.aidByPair.get(`${athleteId}:${schoolId}`),
-    signals,
-  });
-  return fit;
+  const stored = (await loadFitsForPairs(client, orgId, [{ athleteId, schoolId }], now)).get(`${athleteId}:${schoolId}`);
+  return stored ? { ...rowToFit(stored), signals } : null;
 }
 
 // The overall written out for one athlete's fit (B1, 2026-11-28): the
