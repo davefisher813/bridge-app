@@ -19,6 +19,8 @@ import { recomputeFitsForAthlete } from "@/lib/data/fits";
 import { syncCommitment } from "@/lib/data/commitment";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { effectiveStatus, placementAthlete, type StatusRow } from "@/lib/placement";
+import { loadCommittedTargets } from "@/lib/data/athleteStatus";
 
 interface BulkTarget {
   id: string;
@@ -33,25 +35,28 @@ function one<T>(v: T | T[] | null | undefined): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
 }
 
+type BulkAthlete = StatusRow & { id: string; name: string; deleted_at: string | null };
+
 // The selected targets that are this org's and whose athlete is still on
 // the roster. Anything else is not returned, so it is never written.
 async function loadBulkTargets(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, ids: string[]): Promise<BulkTarget[]> {
   const { data } = await supabase
     .from("recruiting_targets")
-    .select("id, status, athlete_id, athletes(name, status, deleted_at), schools(name)")
+    .select("id, status, athlete_id, athletes(id, name, status, recruit_type, first_full_time_enrollment, deleted_at), schools(name)")
     .eq("org_id", orgId)
     .in("id", ids);
+  const committed = await loadCommittedTargets(supabase, orgId, ((data ?? []) as { athlete_id: string }[]).map((r) => r.athlete_id));
   const out: BulkTarget[] = [];
   for (const r of (data ?? []) as {
     id: string;
     status: string;
     athlete_id: string;
-    athletes: { name: string; status: string; deleted_at: string | null } | { name: string; status: string; deleted_at: string | null }[] | null;
+    athletes: BulkAthlete | BulkAthlete[] | null;
     schools: { name: string } | { name: string }[] | null;
   }[]) {
     const a = one(r.athletes);
     if (!a || a.deleted_at) continue;
-    out.push({ id: r.id, status: r.status, athleteId: r.athlete_id, athleteName: a.name, athleteStatus: a.status, schoolName: one(r.schools)?.name ?? "" });
+    out.push({ id: r.id, status: r.status, athleteId: r.athlete_id, athleteName: a.name, athleteStatus: effectiveStatus(placementAthlete(a), committed.get(r.athlete_id) ?? []), schoolName: one(r.schools)?.name ?? "" });
   }
   return out;
 }

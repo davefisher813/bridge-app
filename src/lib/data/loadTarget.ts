@@ -31,6 +31,7 @@ import { scoreFit } from "@/lib/fit/score";
 import { loadFitForPair } from "@/lib/data/fits";
 import type { Athlete, FitResult, School } from "@/lib/fit/types";
 import { isScoredStatus } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 
 export interface CommunicationRow {
   target_id: string;
@@ -62,7 +63,7 @@ export interface TargetBundle {
     athleteId: string;
     schoolId: string;
   };
-  // The athlete's own status, so a screen can tell a placed athlete
+  // The athlete's effective status, so a screen can tell a placed athlete
   // (isPlacedStatus) apart and show their status instead of the fit.
   athleteStatus: string;
   athlete: Athlete;
@@ -79,7 +80,7 @@ function unwrap<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
-type LoadedAthleteRow = AthleteRow & { status: string; deleted_at?: string | null };
+type LoadedAthleteRow = AthleteRow & { status: string; first_full_time_enrollment: string | null; deleted_at?: string | null };
 
 export async function loadTarget(orgId: string, targetId: string): Promise<TargetBundle | null> {
   const supabase = await createClient();
@@ -88,7 +89,7 @@ export async function loadTarget(orgId: string, targetId: string): Promise<Targe
     supabase
       .from("recruiting_targets")
       .select(
-        "id, status, coach_name, offer_type, offer_scholarship_percent, athlete_id, school_id, athletes(id, org_id, recruit_type, name, sport, position, status, deleted_at, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)",
+        "id, status, coach_name, offer_type, offer_scholarship_percent, athlete_id, school_id, athletes(id, org_id, recruit_type, name, sport, position, status, first_full_time_enrollment, deleted_at, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)",
       )
       .eq("id", targetId)
       .eq("org_id", orgId)
@@ -139,7 +140,8 @@ export async function loadTarget(orgId: string, targetId: string): Promise<Targe
     offer: targetOfferToSignal(row),
   };
 
-  const fit: FitResult | null = !isScoredStatus(athleteRow.status)
+  const athleteStatus = await statusOf(supabase, orgId, athleteRow);
+  const fit: FitResult | null = !isScoredStatus(athleteStatus)
     ? null
     : (await loadFitForPair(supabase, orgId, athlete.id, school.id, signals)) ??
     // Nothing stored and nothing loadable (a row that vanished between
@@ -160,7 +162,7 @@ export async function loadTarget(orgId: string, targetId: string): Promise<Targe
       athleteId: row.athlete_id,
       schoolId: row.school_id,
     },
-    athleteStatus: athleteRow.status,
+    athleteStatus,
     athlete,
     school,
     fit,
@@ -187,16 +189,19 @@ export interface LiveTarget {
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 export async function loadLiveTarget(supabase: Supabase, orgId: string, targetId: string): Promise<LiveTarget | null> {
-  const { data } = await supabase.from("recruiting_targets").select("id, status, athlete_id, school_id, aid, athletes(status, deleted_at)").eq("id", targetId).eq("org_id", orgId).maybeSingle();
+  const { data } = await supabase.from("recruiting_targets").select("id, status, athlete_id, school_id, aid, athletes(id, status, recruit_type, first_full_time_enrollment, deleted_at)").eq("id", targetId).eq("org_id", orgId).maybeSingle();
   const row = data as { id: string; status: string; athlete_id: string; school_id: string; aid: unknown; athletes: AthleteLife | AthleteLife[] | null } | null;
   if (!row) return null;
   const athlete = unwrap(row.athletes);
   if (!athlete || athlete.deleted_at) return null;
-  return { id: row.id, status: row.status, athleteId: row.athlete_id, schoolId: row.school_id, athleteStatus: athlete.status, aid: row.aid };
+  return { id: row.id, status: row.status, athleteId: row.athlete_id, schoolId: row.school_id, athleteStatus: await statusOf(supabase, orgId, athlete), aid: row.aid };
 }
 
 interface AthleteLife {
+  id: string;
   status: string;
+  recruit_type: string;
+  first_full_time_enrollment: string | null;
   deleted_at: string | null;
 }
 

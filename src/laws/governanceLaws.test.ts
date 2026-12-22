@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { giveGetProgress, summarizeBoard, type Board, type BoardMember } from "../lib/governance/giveGet";
-import type { Gift } from "../lib/fundraising/rollup";
+import { giveGetProgress, seatMoney, summarizeBoard, type Board, type BoardMember } from "../lib/governance/giveGet";
+import type { Gift, Pledge } from "../lib/fundraising/rollup";
 
 const SRC = join(process.cwd(), "src");
 
@@ -95,19 +95,25 @@ describe("LAW: a promise does not discharge a commitment", () => {
   });
 });
 
-describe("LAW: only an active seat carries a commitment", () => {
-  it("a prospect or an emeritus member is not counted against the board", () => {
+describe("LAW: a board's committed is its pledges, and only active seats deliver against it", () => {
+  // Dave, 2026-11-28 (B4): the Board no longer adds up each seat's
+  // give/get. Verified this bites: summed commitmentCents again, watched
+  // the $50,000 shape come back here, reverted.
+  it("no seat's give/get is ever added into committed, and a prospect or emeritus gift is not delivered", () => {
     // Counting them makes the board look further behind than it is,
     // which is the mirror of overstating and just as wrong.
     const board: Board = { id: "b1", kind: "sport", name: "B", sport: "baseball", giveGetCents: 5_000_00, minSeats: 3, maxSeats: 5 };
     const members = [
-      member({ id: "m1", status: "active", commitmentCents: 5_000_00 }),
-      member({ id: "m2", status: "prospect", commitmentCents: 5_000_00 }),
-      member({ id: "m3", status: "emeritus", commitmentCents: 5_000_00 }),
+      member({ id: "m1", status: "active", donorId: "d1", commitmentCents: 5_000_00 }),
+      member({ id: "m2", status: "prospect", donorId: "d2", commitmentCents: 5_000_00 }),
+      member({ id: "m3", status: "emeritus", donorId: "d3", commitmentCents: 5_000_00 }),
     ];
-    const s = summarizeBoard(board, members, []);
+    const gifts = ["d1", "d2", "d3"].map((d) => gift({ id: `g-${d}`, donorId: d, amountCents: 1_000_00 }));
+    const pledges: Pledge[] = [{ id: "p1", amountCents: 1_500_00, promisedOn: "2026-02-01", dueOn: null, status: "open", donorId: "d1", campaignId: null }];
+    const s = summarizeBoard(board, members, [], seatMoney(members, { gifts, pledges, solicitedBy: {}, ...period }));
     expect(s.seatsFilled).toBe(1);
-    expect(s.committedCents).toBe(5_000_00);
+    expect(s.committedCents).toBe(1_500_00);
+    expect(s.raisedCents).toBe(1_000_00);
   });
 });
 

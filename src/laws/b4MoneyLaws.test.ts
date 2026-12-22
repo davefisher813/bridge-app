@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { campaignYearsLine, committedFromPledges, outstandingOn, paidOn, type Gift, type Pledge } from "@/lib/fundraising/rollup";
+import { campaignYearsLine, committedFromPledges, outstandingOn, paidOn, pledgesPromisedIn, type Gift, type Pledge } from "@/lib/fundraising/rollup";
 
 const src = (p: string) => readFileSync(p, "utf8");
 const pledge = (id: string, dollars: number, status = "open"): Pledge => ({ id, amountCents: dollars * 100, promisedOn: "2026-10-11", dueOn: null, status, donorId: id, campaignId: null }) as unknown as Pledge;
@@ -21,9 +21,11 @@ describe("LAW: one committed figure, from the pledges (B4)", () => {
     expect(committedFromPledges(ps)).toBe(4_150_000);
   });
   it("Board and Fundraising both read it; the Board no longer sums seat give/get", () => {
-    const board = src("src/app/org/[slug]/board-governance/page.tsx");
-    expect(board).toContain("committedFromPledges(yearPledges)");
-    expect(board).toContain("totals.committed = committedCents;");
+    // One place works it out for the Boards header, Every Seat and each
+    // board (2026-12-22); src/laws/moneyTiesLaws.test.ts holds the screens
+    // to the same figure.
+    expect(src("src/lib/data/governanceView.ts")).toContain("committedFromPledges(pledgesPromisedIn(pledges, fiscalYear))");
+    expect(src("src/lib/governance/giveGet.ts")).not.toMatch(/reduce\(\(s, m\) => s \+ m\.commitmentCents/);
     expect(src("src/lib/fundraising/rollup.ts")).toContain("promisedCents: committedFromPledges(pledges),");
   });
 
@@ -31,11 +33,11 @@ describe("LAW: one committed figure, from the pledges (B4)", () => {
   // org, with no year filter, while Delivered (view.summaryByBoard) was
   // already scoped to the fiscal year. A year fully met at 100% read as
   // under half delivered the moment a later year's pledges existed.
-  // Verified this bites: dropped the .filter(...) call and watched this
-  // fail, put it back.
-  it("Committed is filtered to the fiscal year before it reaches committedFromPledges", () => {
-    const board = src("src/app/org/[slug]/board-governance/page.tsx");
-    expect(board).toMatch(/const yearPledges = view\.pledges\.filter\(\(p\) => p\.promisedOn >= view\.periodStart && p\.promisedOn <= view\.periodEnd\);/);
+  it("a pledge belongs to the year it was promised, and to no other", () => {
+    const ps = [pledge("a", 100), { ...pledge("b", 200), promisedOn: "2025-12-31" }];
+    expect(committedFromPledges(pledgesPromisedIn(ps, 2026))).toBe(10_000);
+    expect(committedFromPledges(pledgesPromisedIn(ps, 2025))).toBe(20_000);
+    expect(committedFromPledges(pledgesPromisedIn(ps, 2024))).toBe(0);
   });
 });
 

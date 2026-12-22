@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 const TYPE_LABEL: Record<string, string> = {
   individual: "Individual",
-  board_member: "Board member",
+  board_member: "Board Member",
   corporate: "Corporate",
   foundation: "Foundation",
   other: "Other",

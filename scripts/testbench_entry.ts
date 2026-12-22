@@ -30,7 +30,7 @@ import { parseApprovedListPaste, parseIsSaveable } from "../src/lib/fit/ncaa/app
 import { letterFromScale } from "../src/lib/fit/ncaa/fromTranscript";
 import { checkIngestedRecord } from "../src/lib/docai/acceptance";
 import { summarize as summarizeFundraising, toCents as moneyToCents, campaignProgress } from "../src/lib/fundraising/rollup";
-import { creditedGifts, giveGetProgress, summarizeBoard } from "../src/lib/governance/giveGet";
+import { creditedGifts, giveGetProgress, seatMoney, summarizeBoard } from "../src/lib/governance/giveGet";
 import { MAX_INGEST_BYTES } from "../src/lib/docai/limits";
 import { selectScoringMetrics } from "../src/lib/fit/metrics";
 import { BANDS, DEFAULT_PRESET, GOAL_SHIFT, NET_COST_BANDS, POSITIONAL_NEED_BOOST, PRESETS, blendWeights } from "../src/lib/fit/contract";
@@ -648,9 +648,13 @@ function runSuite(): Check[] {
     const seat = (id: string, status: "active" | "prospect" | "emeritus") => ({
       id, boardId: "b1", name: id, donorId: null, roleTitle: null, status, termStart: null, termEnd: null, commitmentCents: 500000,
     });
-    const s = summarizeBoard(board, [seat("m1", "active"), seat("m2", "prospect"), seat("m3", "emeritus")], []);
+    const seats = [{ ...seat("m1", "active"), donorId: "d1" }, seat("m2", "prospect"), { ...seat("m3", "emeritus"), donorId: "d3" }];
+    const gift = (id: string, donorId: string) => ({ id, amountCents: 100000, receivedOn: "2026-05-01", category: "board" as const, method: "check" as const, donorId, campaignId: null, pledgeId: null });
+    const money = seatMoney(seats, { gifts: [gift("g1", "d1"), gift("g3", "d3")], pledges: [], solicitedBy: {}, periodStart: "2026-01-01", periodEnd: "2026-12-31" });
+    const s = summarizeBoard(board, seats, [], money);
     if (s.seatsFilled !== 1) return `counted ${s.seatsFilled} filled seats, expected 1`;
-    if (s.committedCents !== 500000) return `committed ${s.committedCents}, expected 500000`;
+    if (s.raisedCents !== 100000) return `delivered ${s.raisedCents}, expected 100000 from the one active seat`;
+    if (s.committedCents !== 0) return `committed ${s.committedCents} with no pledge on file`;
     return null;
   });
 

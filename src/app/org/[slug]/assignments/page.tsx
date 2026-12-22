@@ -168,7 +168,7 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
           </Section>
         )}
         {!byAthlete && only === null && later.length > 0 && (
-          <Section label="Open" count={later.length} role="contact" kind="checklist">
+          <Section label="Due Later or No Date" count={later.length} role="contact" kind="checklist">
             <AssignmentRows selectable slug={slug} rows={later} today={today} showAthlete />
           </Section>
         )}

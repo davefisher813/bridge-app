@@ -14,6 +14,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DIRECTORY_COLUMNS } from "@/lib/data/schoolDirectory";
 import { escapeIlike, nameKey, pickUnique } from "@/lib/lookup/nameKey";
+import { ID_CHUNK, readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -87,8 +88,10 @@ export async function loadHighSchoolOptions(supabase: Client, orgId: string): Pr
   const athletes = (athleteRows ?? []) as { home_state: string | null; detail: unknown }[];
   const states = [...new Set(athletes.map((a) => (a.home_state ?? "").trim().toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)))].sort();
 
-  const directoryQuery = supabase.from("high_schools").select("id, name, city, state, ceeb_code");
-  const { data: directoryRows } = await (states.length ? directoryQuery.in("state", states) : directoryQuery).order("name_key", { ascending: true }).limit(MAX_OPTIONS);
+  const { data: directoryRows } = await readAll<HighSchoolRow>((from, to) => {
+    const q = supabase.from("high_schools").select("id, name, city, state, ceeb_code").order("name_key").order("id").range(from, to);
+    return states.length ? q.in("state", states) : q;
+  });
   const directory = (directoryRows ?? []) as HighSchoolRow[];
 
   const own = new Map<string, HighSchoolOption>();
@@ -149,7 +152,7 @@ function collegeOption(r: CollegeRow): CollegeOption {
 
 // Every college on file, A to Z.
 export async function loadCollegeOptions(supabase: Client): Promise<CollegeOption[]> {
-  const { data } = await supabase.from("schools").select(DIRECTORY_COLUMNS).order("name", { ascending: true }).limit(MAX_OPTIONS);
+  const { data } = await readAll<CollegeRow>((from, to) => supabase.from("schools").select(DIRECTORY_COLUMNS).order("name").order("id").range(from, to));
   return ((data ?? []) as CollegeRow[]).map(collegeOption);
 }
 
@@ -168,9 +171,17 @@ export async function resolveCollege(supabase: Client, name: string): Promise<Co
 export async function loadCoachOptions(supabase: Client, schoolIds: readonly string[]): Promise<Record<string, CoachOption[]>> {
   const ids = [...new Set(schoolIds.filter(Boolean))];
   if (ids.length === 0) return {};
-  const { data } = await supabase.from("college_coaches").select("id, school_id, name, title, email, phone").in("school_id", ids);
+  // The ids travel in the URL, so a form offering every school on file
+  // reads the coaches and picks from them here instead.
+  const read = (from: number, to: number) => {
+    const q = supabase.from("college_coaches").select("id, school_id, name, title, email, phone").order("id").range(from, to);
+    return ids.length <= ID_CHUNK ? q.in("school_id", ids) : q;
+  };
+  const wanted = new Set(ids);
+  const { data } = await readAll<{ id: string; school_id: string; name: string; title: string | null; email: string | null; phone: string | null }>(read);
   const out: Record<string, CoachOption[]> = {};
-  for (const r of (data ?? []) as { id: string; school_id: string; name: string; title: string | null; email: string | null; phone: string | null }[]) {
+  for (const r of data ?? []) {
+    if (!wanted.has(r.school_id)) continue;
     (out[r.school_id] ??= []).push({
       value: r.name,
       label: r.title?.trim() || undefined,

@@ -66,11 +66,11 @@ export function countByAdvisor(rows: { advisor_id: string | null; status: string
   return { byAdvisor: c.recruiting, allByAdvisor: c.all, unassigned: c.unassignedRecruiting };
 }
 
-type CountRow = { id: string; advisor_id: string | null; status: string; detail?: unknown; draft_team?: string | null; draft_round?: number | null; draft_year?: number | null };
+type CountRow = { id: string; advisor_id: string | null; status: string; recruit_type: string; first_full_time_enrollment: string | null; detail?: unknown; draft_team?: string | null; draft_round?: number | null; draft_year?: number | null };
 
 export async function loadAdvisorCounts(supabase: Client, orgId: string): Promise<AdvisorCounts> {
   const [{ data }, { data: committedRows }] = await Promise.all([
-    supabase.from("athletes").select("id, advisor_id, status, detail, draft_team, draft_round, draft_year").eq("org_id", orgId).is("deleted_at", null),
+    supabase.from("athletes").select("id, advisor_id, status, recruit_type, first_full_time_enrollment, detail, draft_team, draft_round, draft_year").eq("org_id", orgId).is("deleted_at", null),
     supabase.from("recruiting_targets").select("id, athlete_id, status").eq("org_id", orgId).eq("status", "Committed"),
   ]);
   const committedByAthlete = new Map<string, PlacementTarget[]>();

@@ -19,10 +19,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { placementLine, type PlacementState } from "@/lib/placement";
+import { classLine, levelOf } from "@/lib/standing";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { solicitedByMap, toBoardMembers, toBoards, type BoardMemberRow, type BoardRow } from "@/lib/data/governanceAdapters";
-import { creditedGifts, giveGetProgress, summarizeBoard, type Board, type BoardMember, type BoardSummary, type CreditedGift, type GiveGetProgress } from "@/lib/governance/giveGet";
-import { campaignProgress, resolveYearBudgetCents, summarize, toCents, type CampaignProgress, type FundraisingSummary } from "@/lib/fundraising/rollup";
+import { creditedGifts, giveGetProgress, seatMoney, summarizeBoard, type Board, type BoardMember, type BoardSummary, type CreditedGift, type GiveGetProgress } from "@/lib/governance/giveGet";
+import { campaignProgress, campaignYearsLine, resolveYearBudgetCents, summarize, toCents, type CampaignProgress, type FundraisingSummary } from "@/lib/fundraising/rollup";
 
 export interface ProgramAthlete {
   id: string;
@@ -105,16 +106,27 @@ export function isPlaced(a: ProgramAthlete): boolean {
   return PLACED.includes(a.stage);
 }
 
-// Went to college: every placed stage but Drafted. What the Committed
-// count on the member screens counts.
+// Went to college: every placed stage but Drafted. What the To College
+// count on the member screens counts. Committed alone is one of the three
+// (the roster's own Committed count is only that one).
 export function wentToCollege(a: ProgramAthlete): boolean {
   return isPlaced(a) && a.stage !== "Drafted";
 }
 
-// A class, or the kind of transfer, in a member's words.
-export function classOf(a: { recruitType: string; gradYear: number | null }): string {
-  if (a.recruitType === "hs") return a.gradYear ? `Class of ${a.gradYear}` : "High school";
-  return "Transfer";
+// A class, or the kind of recruit, in a member's words: the same level and
+// class every other screen says (src/lib/standing.ts), except that a
+// member is not told which kind of transfer.
+export function classOf(a: { recruitType: string; gradYear: number | null; stage: string }): string {
+  if (a.recruitType !== "hs" && !PLACED.includes(a.stage)) return "Transfer";
+  return classLine(a, a.stage) ?? levelOf(a, a.stage);
+}
+
+// The line under an athlete's name: class, position, where they went. A
+// Drafted athlete with no class on file is not told so twice.
+export function programMeta(a: ProgramAthlete): string {
+  const placed = programPlacementLine(a);
+  const who = classOf(a);
+  return [placed && who === a.stage ? null : who, a.position, placed].filter(Boolean).join(" · ");
 }
 
 interface GivingPayload {
@@ -131,7 +143,8 @@ interface GivingPayload {
 export interface GivingView {
   fiscalYear: number;
   summary: FundraisingSummary;
-  campaigns: { id: string; name: string; endsOn: string | null; progress: CampaignProgress }[];
+  // `years` says how the total splits when its gifts span more than one.
+  campaigns: { id: string; name: string; endsOn: string | null; progress: CampaignProgress; years: string | null }[];
   // The caller's own seat, with its progress and every gift credited to
   // it. Null when no seat is linked to this sign-in.
   seat: { member: BoardMember; board: Board | null; progress: GiveGetProgress; credited: CreditedGift[]; donorNames: Map<string, string> } | null;
@@ -160,6 +173,7 @@ export async function loadGiving(orgId: string, fiscalYear: number, today: strin
     name: c.name,
     endsOn: c.ends_on,
     progress: campaignProgress(c.id, toCents(c.goal_amount ?? 0), gifts, pledges),
+    years: campaignYearsLine(c.id, gifts),
   }));
 
   // Other seats carry no name. They still count toward the board's
@@ -175,7 +189,7 @@ export async function loadGiving(orgId: string, fiscalYear: number, today: strin
 
   const boardViews = boards.map((board) => {
     const members = seats.filter((m) => m.boardId === board.id);
-    return { board, summary: summarizeBoard(board, members, members.map(progressOf)) };
+    return { board, summary: summarizeBoard(board, members, members.map(progressOf), seatMoney(members, { gifts, pledges, solicitedBy, pledgeSolicitedBy, periodStart, periodEnd })) };
   });
 
   const mine = raw.my_seat_id ? seats.find((m) => m.id === raw.my_seat_id) ?? null : null;

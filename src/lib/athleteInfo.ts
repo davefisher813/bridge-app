@@ -41,7 +41,10 @@ export interface InfoExtras {
   // Committed even when the stored status still says otherwise).
   status?: string | null;
   advisorName?: string | null;
-  recruitTypeLabel?: string | null;
+  // High School, College and so on, and the class in words, both from
+  // src/lib/standing.ts, never worked out here.
+  level?: string | null;
+  classLine?: string | null;
   goalLabel?: string | null;
   // The newest logged value of each metric, by metric key.
   latestMetrics?: Map<string, number>;
@@ -59,8 +62,8 @@ export function athleteInfoRows(a: AthleteRecord, x: InfoExtras): InfoRow[] {
     ["Advised By", x.advisorName],
     ["Sport", a.sport],
     ["Position", a.position],
-    ["Level", x.recruitTypeLabel ?? a.recruit_type],
-    ["Class", d.gradYear, (v) => `Class of ${v}`],
+    ["Level", x.level],
+    ["Class", x.classLine],
     ["High School", d.highSchool],
     ["Current School", d.currentSchool],
     ["Current Division", d.currentDivision],

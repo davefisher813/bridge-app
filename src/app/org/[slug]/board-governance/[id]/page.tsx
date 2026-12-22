@@ -95,10 +95,10 @@ export default async function BoardPage({
         <Stack gap={2}>
           <div className="flex items-start justify-between gap-3">
             <Body weight="bold">
-              {formatMoneyShort(summary.raisedCents)} of {formatMoneyShort(summary.committedCents)}
+              {summary.committedCents > 0 ? `${formatMoneyShort(summary.raisedCents)} of ${formatMoneyShort(summary.committedCents)}` : `${formatMoneyShort(summary.raisedCents)} delivered`}
             </Body>
             <Body weight="bold" numeric>
-              {summary.percent === null ? "No Target" : `${summary.percent}%`}
+              {summary.percent === null ? "No Pledges" : `${summary.percent}%`}
             </Body>
           </div>
           <Label>

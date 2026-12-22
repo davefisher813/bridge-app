@@ -20,6 +20,7 @@ import { metricPlausible } from "@/lib/docai/plausibility";
 import { daysAhead, isRealDate } from "@/lib/docai/lenient";
 import { resolveHighSchool } from "@/lib/data/lookups";
 import { sameJsonValue } from "@/lib/data/undoPlan";
+import { readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -60,7 +61,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace
 export async function matchSchool(client: Client, name: string): Promise<{ id: string; name: string } | null> {
   const wanted = norm(name);
   if (!wanted) return null;
-  const { data } = await client.from("schools").select("id, name");
+  const { data } = await readAll((from, to) => client.from("schools").select("id, name").order("id").range(from, to));
   const rows = (data ?? []) as { id: string; name: string }[];
   const exact = rows.find((s) => norm(s.name) === wanted);
   if (exact) return exact;

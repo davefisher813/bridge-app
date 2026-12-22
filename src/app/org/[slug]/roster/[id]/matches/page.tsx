@@ -13,6 +13,7 @@
 // list the store returned.
 
 import { closedSentence, isScoredStatus } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
@@ -33,6 +34,7 @@ import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import { standardScaleProblem } from "@/lib/fit/ncaa/gradingScale";
 import type { AthleteGoal, ScoringPreset } from "@/lib/fit/contract";
 import { Body, Button, EmptyState, Form, Inline, Label, LinkButton, Notice, Row, Screen, Section, TextLink } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 export const dynamic = "force-dynamic";
 
@@ -87,21 +89,22 @@ export default async function MatchesPage({
 
   const supabase = await createClient();
   const [{ data: athlete }, fits, { data: schoolRows }, { data: targetRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, sport, position, home_state, status, goal, recruit_type, match_region").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
+    supabase.from("athletes").select("id, name, sport, position, home_state, status, first_full_time_enrollment, goal, recruit_type, match_region").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
     loadFitsForAthlete(supabase, org.id, id),
-    supabase.from("schools").select("id, division, conference, state, location, majors, sports_sponsored, financials, athletics"),
+    readAll((from, to) => supabase.from("schools").select("id, division, conference, state, location, majors, sports_sponsored, financials, athletics").order("id").range(from, to)),
     supabase.from("recruiting_targets").select("id, school_id, status").eq("athlete_id", id).eq("org_id", org.id),
   ]);
   if (!athlete) notFound();
 
-  if (!isScoredStatus(athlete.status)) {
+  const status = await statusOf(supabase, org.id, athlete);
+  if (!isScoredStatus(status)) {
     // Only an athlete who is actively recruiting is scored. Placed or
     // inactive, there is nothing to rank against, and the profile hides
     // Matches for the same reason. Dave, 2026-09-26.
     return (
       <Screen title={athlete.name} back={{ href: `/org/${slug}/roster/${id}`, label: "Back" }}>
-        <EmptyState kind="target" title={athlete.status} action={<LinkButton href={`/org/${slug}/roster/${id}`}>Back to Athlete</LinkButton>}>
-          {closedSentence(athlete.status, athlete.name)}
+        <EmptyState kind="target" title={status} action={<LinkButton href={`/org/${slug}/roster/${id}`}>Back to Athlete</LinkButton>}>
+          {closedSentence(status, athlete.name)}
         </EmptyState>
       </Screen>
     );

@@ -13,6 +13,7 @@ import { TargetAidForm } from "@/components/TargetAidForm";
 import { CommunicationForm } from "@/components/CommunicationForm";
 import { VisitForm } from "@/components/VisitForm";
 import { ConfirmButton, Form, Label, Notice, Prose, Row, Screen, Section } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 const KIND_LABEL: Record<string, string> = { call: "Call", text: "Text", email: "Email", visit: "Visit", other: "Other" };
 const VISIT_TYPE_LABEL: Record<string, string> = { official: "Official", unofficial: "Unofficial", junior_day: "Junior Day", camp: "Camp", other: "Other" };
@@ -38,7 +39,7 @@ export default async function EditTargetPage({ params, searchParams }: { params:
       .eq("org_id", org.id)
       .single(),
     supabase.from("athletes").select("id, name").eq("org_id", org.id).is("deleted_at", null).order("name"),
-    supabase.from("schools").select("id, name, division").order("name"),
+    readAll((from, to) => supabase.from("schools").select("id, name, division").order("name").order("id").range(from, to)),
     supabase
       .from("target_communications")
       .select("id, kind, occurred_on, notes")

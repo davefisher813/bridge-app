@@ -7,6 +7,7 @@ import { ReopenForm } from "@/components/ReopenForm";
 import { StatusPill } from "@/components/StatusPill";
 import { statusRole, stageKind } from "@/components/statusHue";
 import { canReopen, currentSchoolOf } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { RECRUIT_TYPES } from "@/lib/validation/athlete";
 import { loadCollegeOptions } from "@/lib/data/lookups";
 import { Notice, Row, Screen, Section } from "@/components/kit";
@@ -35,9 +36,10 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
   await requireRole(org.id, STAFF_ROLES);
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status, detail").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) notFound();
-  if (!canReopen(athlete.status) || athlete.status === "Committed") notFound();
+  const status = await statusOf(supabase, org.id, athlete);
+  if (!canReopen(status) || status === "Committed") notFound();
 
   const [{ data: targetRows }, colleges] = await Promise.all([
     supabase.from("recruiting_targets").select("id, status, closed_from, schools(name, division)").eq("athlete_id", id).eq("org_id", org.id),
@@ -55,10 +57,10 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
     <Screen title="Reopen Recruiting" back={{ href: `/org/${slug}/roster/${id}`, label: athlete.name }}>
       <Row
         href={placementHref}
-        kind={stageKind(athlete.status)}
-        role={statusRole(athlete.status)}
+        kind={stageKind(status)}
+        role={statusRole(status)}
         title={currentSchool || "School Not on File"}
-        trailing={<StatusPill status={athlete.status} />}
+        trailing={<StatusPill status={status} />}
       />
 
       {reopening.length > 0 ? (
@@ -102,7 +104,7 @@ export default async function ReopenRecruitingPage({ params }: { params: Promise
       <ReopenForm
         action={reopenRecruiting.bind(null, slug, id)}
         kinds={kinds}
-        defaults={{ transferKind: athlete.status === "Graduated" ? "transfer_grad" : "transfer_4to4", currentSchool, transferCount: 1 }}
+        defaults={{ transferKind: status === "Graduated" ? "transfer_grad" : "transfer_4to4", currentSchool, transferCount: 1 }}
         colleges={colleges}
       />
     </Screen>

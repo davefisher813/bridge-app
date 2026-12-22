@@ -17,7 +17,7 @@ import {
 } from "@/lib/data/fitAdapters";
 import { loadFitsForPairs, rowToFit } from "@/lib/data/fits";
 import type { FitTag } from "@/lib/fit/types";
-import { isPlacedStatus, isScoredStatus } from "@/lib/placement";
+import { committedByAthlete, effectiveStatus, isPlacedStatus, isScoredStatus, placementAthlete } from "@/lib/placement";
 import { AddButton, BulkAction, BulkCheck, BulkSelect, EmptyState, Label, LinkButton, Row, Score, Screen, Section, SelectField, TextLink } from "@/components/kit";
 import { bulkChangeTargetStatus, bulkRemoveTargets } from "@/lib/actions/targetsBulk";
 import { BULK_STATUSES } from "@/lib/bulk/targets";
@@ -25,13 +25,15 @@ import { SearchField } from "@/components/SearchField";
 import { StatusPill } from "@/components/StatusPill";
 import { stageKind, statusRole } from "@/components/statusHue";
 
+type BoardAthlete = AthleteRow & { status: string; first_full_time_enrollment: string | null; deleted_at?: string | null };
+
 interface TargetRow {
   id: string;
   status: string;
   coach_name: string | null;
   offer_type: string | null;
   offer_scholarship_percent: number | null;
-  athletes: (AthleteRow & { status: string; deleted_at?: string | null }) | (AthleteRow & { status: string; deleted_at?: string | null })[] | null;
+  athletes: BoardAthlete | BoardAthlete[] | null;
   schools: SchoolRow | SchoolRow[] | null;
 }
 
@@ -83,7 +85,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
     supabase
       .from("recruiting_targets")
       .select(
-        "id, status, coach_name, offer_type, offer_scholarship_percent, athletes(id, org_id, recruit_type, name, sport, position, status, deleted_at, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)"
+        "id, status, coach_name, offer_type, offer_scholarship_percent, athletes(id, org_id, recruit_type, name, sport, position, status, first_full_time_enrollment, deleted_at, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)"
       )
       .eq("org_id", org.id)
       .order("created_at", { ascending: false }),
@@ -99,10 +101,14 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   // their commitment: every other target is recruiting history, on the
   // athlete's Recruiting History screen, not work on the board (Dave,
   // 2026-09-27, on Derek's Yale and Bucknell under Not Interested).
+  // Placed by the same rule as the roster: the board holds every one of
+  // the org's targets, so the commitments are read from it.
+  const committed = committedByAthlete(((targets ?? []) as TargetRow[]).map((t) => ({ id: t.id, athlete_id: unwrap(t.athletes)?.id ?? "", status: t.status })));
+  const statusFor = (a: BoardAthlete) => effectiveStatus(placementAthlete(a), committed.get(a.id) ?? []);
   const targetRows = ((targets ?? []) as TargetRow[]).filter((t) => {
     const a = unwrap(t.athletes);
     if (!a || a.deleted_at) return false;
-    return !isPlacedStatus(a.status) || t.status === "Committed";
+    return !isPlacedStatus(statusFor(a)) || t.status === "Committed";
   });
   const fits = await loadFitsForPairs(
     supabase,
@@ -145,7 +151,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
 
       const last = lastCommunication(commsByTarget.get(t.id) ?? []);
 
-      return { last, id: t.id, athleteId: athlete.id, athleteStatus: athleteRow.status, status: t.status, coachName: t.coach_name, athleteName: athlete.name, athleteSport: athlete.sport, schoolName: school.name, schoolDivision: school.division, fit };
+      return { last, id: t.id, athleteId: athlete.id, athleteStatus: statusFor(athleteRow), status: t.status, coachName: t.coach_name, athleteName: athlete.name, athleteSport: athlete.sport, schoolName: school.name, schoolDivision: school.division, fit };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
 

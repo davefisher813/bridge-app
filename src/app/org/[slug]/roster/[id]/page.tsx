@@ -10,7 +10,8 @@ import { ContactForm } from "@/components/ContactForm";
 import { JourneyStepper } from "@/components/JourneyStepper";
 import { StatusPill } from "@/components/StatusPill";
 import { deriveJourneyStage } from "@/lib/journey";
-import { canReopen, isScoredStatus, nextOutcomes, placementAthlete, placementMeta, placementOf, type Outcome } from "@/lib/placement";
+import { canReopen, effectiveStatus, isScoredStatus, nextOutcomes, placementAthlete, placementMeta, placementOf, type Outcome } from "@/lib/placement";
+import { classLine, gradYearOf, levelOf } from "@/lib/standing";
 import { reopenRecruiting } from "@/lib/actions/reopen";
 import { addNote, removeAthlete, removeNote } from "@/lib/actions/athletes";
 import { AthleteNoteForm } from "@/components/AthleteNoteForm";
@@ -37,6 +38,7 @@ import type { FitTag } from "@/lib/fit/types";
 import { athleteInfoRows } from "@/lib/athleteInfo";
 import { documentTypeLabel, READER_TYPES } from "@/lib/documents/fileTypes";
 import { DOC_STATE_LABEL, documentState, isLifecycle, LIFECYCLE_LABEL, outcomeOf } from "@/lib/vault/lifecycle";
+import { readAll } from "@/lib/data/readAll";
 
 // The score above the tag already says how good the fit is, so the tag
 // is low-weight text. Same map as the board.
@@ -52,13 +54,6 @@ const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
 function money(dollars: number): string {
   return `$${Math.round(dollars).toLocaleString("en-US")}`;
 }
-
-const RECRUIT_TYPE_LABEL: Record<string, string> = {
-  hs: "High School",
-  transfer_4to4: "Transfer (4-to-4)",
-  transfer_juco: "Transfer (JUCO)",
-  transfer_grad: "Transfer (Grad)",
-};
 
 const CONTACT_ROLE_LABEL: Record<string, string> = {
   hs_coach: "HS Coach",
@@ -136,7 +131,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
       .eq("org_id", org.id)
       .order("created_at", { ascending: false }),
     supabase.from("contacts").select("id, name, role, email, phone, notes, school_id").eq("athlete_id", id).eq("org_id", org.id).order("name"),
-    supabase.from("schools").select("id, name, division, sports_sponsored").order("name"),
+    readAll((from, to) => supabase.from("schools").select("id, name, division, sports_sponsored").order("name").order("id").range(from, to)),
     supabase.from("athlete_metrics").select("id, metric, value, measured_on, source").eq("athlete_id", id).eq("org_id", org.id).order("measured_on", { ascending: false }),
     loadFitsForAthlete(supabase, org.id, id),
     // Stage 3 (migration 0039): the advisor comes from the Admin list,
@@ -229,17 +224,20 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   const targets = ((targetRows ?? []) as TargetRow[]).map((t) => ({ ...t, school: unwrap(t.schools), last: lastByTarget.get(t.id) ?? null }));
   const openTargets = targets.filter((t) => t.status !== "Not Interested");
 
-  const journey = deriveJourneyStage(targets.map((t) => ({ status: t.status, schoolName: t.school?.name ?? "" })));
-  const placement = placementOf(
-    placementAthlete(athlete),
-    targets.map((t) => ({ id: t.id, status: t.status, schoolName: t.school?.name ?? null })),
-  );
-  const meta = placement ? placementMeta(placement, { firstEnrollment: athlete.first_full_time_enrollment, graduatedOn: athlete.graduated_on }) : undefined;
-  const outcomes = canEdit ? nextOutcomes(athlete.status) : [];
+  const placementTargets = targets.map((t) => ({ id: t.id, status: t.status, schoolName: t.school?.name ?? null }));
+  const placement = placementOf(placementAthlete(athlete), placementTargets);
+  // The one status this screen reads, never the column on its own.
+  const status = effectiveStatus(placementAthlete(athlete), placementTargets);
+  const levelFacts = { recruitType: athlete.recruit_type as string, gradYear: gradYearOf(athlete.detail) };
+  // The stepper shows only while nothing is placed, so a Committed row
+  // left on the board by an earlier recruitment is not a stage of this one.
+  const journey = deriveJourneyStage(targets.filter((t) => t.status !== "Committed").map((t) => ({ status: t.status, schoolName: t.school?.name ?? "" })));
+  const meta = placement ? placementMeta(placement, { recruitType: athlete.recruit_type, firstEnrollment: athlete.first_full_time_enrollment, graduatedOn: athlete.graduated_on }) : undefined;
+  const outcomes = canEdit ? nextOutcomes(status) : [];
   // Reopen sits beside the outcomes. A withdrawn commitment needs no
   // facts, so it is one confirm; leaving college needs the transfer
   // facts, so it is a screen.
-  const reopen = canEdit && canReopen(athlete.status) ? (athlete.status === "Committed" ? "confirm" : "screen") : null;
+  const reopen = canEdit && canReopen(status) ? (status === "Committed" ? "confirm" : "screen") : null;
   // Opens the target that names the school; otherwise wherever the
   // name gets recorded (the board for a commitment, the record for the
   // Current School or the draft).
@@ -269,9 +267,10 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   const latestMetrics = new Map<string, number>();
   for (const m of metrics) if (!latestMetrics.has(m.metric)) latestMetrics.set(m.metric, Number(m.value));
   const info = athleteInfoRows(athlete, {
-    status: placement?.state ?? athlete.status,
+    status,
     advisorName: advisor?.name ?? null,
-    recruitTypeLabel: RECRUIT_TYPE_LABEL[athlete.recruit_type] ?? athlete.recruit_type,
+    level: levelOf(levelFacts, status),
+    classLine: classLine(levelFacts, status),
     goalLabel: athlete.goal ? goal : null,
     latestMetrics,
     date: (iso) => longDate(iso),
@@ -279,7 +278,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   const thread = threads.get(id);
   const lastCheckinOn = ((lastCheckinRows ?? []) as { occurred_on: string | null }[])[0]?.occurred_on ?? null;
   // The one due rule (B10): a placed athlete is never due.
-  const checkinIsDue = isDueForCheckin(athlete.status, lastCheckinOn, new Date());
+  const checkinIsDue = isDueForCheckin(status, lastCheckinOn, new Date());
 
   // Assignments: what still needs doing (open or waiting on a review),
   // most urgent first, so overdue and due soon lead. Done and cancelled
@@ -328,7 +327,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
     <Screen
       title={athlete.name}
       back={{ href: `/org/${slug}/roster`, label: "Athletes" }}
-      lede={`${athlete.sport}${athlete.position ? ` · ${athlete.position}` : ""} · ${RECRUIT_TYPE_LABEL[athlete.recruit_type] ?? athlete.recruit_type}${athlete.gpa != null ? ` · ${Number(athlete.gpa).toFixed(2)} school GPA` : ""}`}
+      lede={`${athlete.sport}${athlete.position ? ` · ${athlete.position}` : ""} · ${levelOf(levelFacts, status)}${athlete.gpa != null ? ` · ${Number(athlete.gpa).toFixed(2)} school GPA` : ""}`}
       action={canEdit ? <TextLink href={`/org/${slug}/roster/${id}/edit`}>Edit</TextLink> : undefined}
     >
       {notice && (
@@ -523,7 +522,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
         />
       </Stack>
 
-      {!placement && athlete.status === "Inactive" && (
+      {!placement && status === "Inactive" && (
         // Every profile has the section (live test O1, 2026-10-16). An
         // Inactive athlete is not scored, so it says so instead of ranking.
         <Section label="Schools Evaluated" role="place" kind="target">
@@ -533,7 +532,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
         </Section>
       )}
 
-      {!placement && isScoredStatus(athlete.status) && (
+      {!placement && isScoredStatus(status) && (
         // Once Committed or Enrolled, recruiting is over: ranking more
         // schools is noise, and an Inactive athlete is not scored either.
         // Dave, 2026-09-26.

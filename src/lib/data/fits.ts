@@ -31,6 +31,7 @@ import {
   type SchoolRow,
   type TransferWindowRow,
 } from "@/lib/data/fitAdapters";
+import { chunks, readAll } from "@/lib/data/readAll";
 
 // Bumped when the engine's meaning changes so old rows recompute.
 // 3: net_cost stored on the row (migration 0042), 2026-09-27.
@@ -205,9 +206,10 @@ async function loadAthletes(client: Client, orgId: string, athleteId?: string): 
 }
 
 async function loadSchools(client: Client, schoolId?: string): Promise<School[]> {
-  let q = client.from("schools").select(SCHOOL_FIT_COLUMNS);
-  if (schoolId) q = q.eq("id", schoolId);
-  const { data: rows } = await q;
+  const { data: rows } = await readAll<SchoolRow>((from, to) => {
+    const q = client.from("schools").select(SCHOOL_FIT_COLUMNS).order("id").range(from, to);
+    return schoolId ? q.eq("id", schoolId) : q;
+  });
   return ((rows ?? []) as SchoolRow[]).map(schoolRowToFitSchool);
 }
 
@@ -274,11 +276,18 @@ export async function recomputeFitsForAthlete(client: Client, orgId: string, ath
 async function clearOutsideRegion(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[]): Promise<{ error: string | null }> {
   for (const a of athletes) {
     if ((a.matchRegion ?? "national") === "national") continue;
-    const keep = rows.filter((r) => r.athlete_id === a.id).map((r) => r.school_id);
-    let q = client.from("athlete_school_fits").delete().eq("org_id", orgId).eq("athlete_id", a.id);
-    if (keep.length > 0) q = q.not("school_id", "in", `(${keep.join(",")})`);
-    const { error } = await q;
-    if (error) return { error: error.message };
+    // Named by the rows to drop, a few at a time. Listing the ones to keep
+    // put every school in the region into one URL, which production
+    // refuses, and a refused delete stopped the rescore with it.
+    const keep = new Set(rows.filter((r) => r.athlete_id === a.id).map((r) => r.school_id));
+    const { data: stored, error: readError } = await readAll<{ school_id: string }>((from, to) =>
+      client.from("athlete_school_fits").select("id, school_id").eq("org_id", orgId).eq("athlete_id", a.id).order("id").range(from, to),
+    );
+    if (readError) return { error: readError.message };
+    for (const drop of chunks((stored ?? []).map((r) => r.school_id).filter((s) => !keep.has(s)))) {
+      const { error } = await client.from("athlete_school_fits").delete().eq("org_id", orgId).eq("athlete_id", a.id).in("school_id", drop);
+      if (error) return { error: error.message };
+    }
   }
   return { error: null };
 }
@@ -354,11 +363,15 @@ export type LoadedFit = FitRow & { school: { id: string; name: string; division:
 // screen cannot get an order the helper did not give it; a screen that
 // offers another sort runs the same rows through rankFits with its key.
 export async function loadFitsForAthlete(client: Client, orgId: string, athleteId: string): Promise<LoadedFit[]> {
-  const { data } = await client
-    .from("athlete_school_fits")
-    .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at, schools(id, name, division, conference, state)")
-    .eq("org_id", orgId)
-    .eq("athlete_id", athleteId);
+  const { data } = await readAll((from, to) =>
+    client
+      .from("athlete_school_fits")
+      .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at, schools(id, name, division, conference, state)")
+      .eq("org_id", orgId)
+      .eq("athlete_id", athleteId)
+      .order("id")
+      .range(from, to),
+  );
   const rows = ((data ?? []) as (FitRow & { schools: unknown })[])
     .map((r) => {
       const s = Array.isArray(r.schools) ? r.schools[0] : r.schools;
@@ -376,12 +389,25 @@ export async function loadFitsForPairs(client: Client, orgId: string, pairs: { a
   const out = new Map<string, FitRow>();
   const athleteIds = [...new Set(pairs.map((p) => p.athleteId))];
   if (athleteIds.length === 0) return out;
-  const { data } = await client
-    .from("athlete_school_fits")
-    .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at")
-    .eq("org_id", orgId)
-    .in("athlete_id", athleteIds);
-  for (const r of (data ?? []) as FitRow[]) out.set(`${r.athlete_id}:${r.school_id}`, tidyFitRow(r));
+  // By school as well as athlete: every fit of every athlete on the board
+  // is hundreds of rows each, and only the paired ones are wanted.
+  const wanted = new Set(pairs.map((p) => `${p.athleteId}:${p.schoolId}`));
+  for (const schoolIds of chunks([...new Set(pairs.map((p) => p.schoolId))])) {
+    const { data } = await readAll((from, to) =>
+      client
+        .from("athlete_school_fits")
+        .select("id, org_id, athlete_id, school_id, score, tag, partial, dimensions, reasons, warnings, net_cost, inputs_hash, computed_at")
+        .eq("org_id", orgId)
+        .in("athlete_id", athleteIds)
+        .in("school_id", schoolIds)
+        .order("id")
+        .range(from, to),
+    );
+    for (const r of (data ?? []) as FitRow[]) {
+      const key = `${r.athlete_id}:${r.school_id}`;
+      if (wanted.has(key)) out.set(key, tidyFitRow(r));
+    }
+  }
   return out;
 }
 

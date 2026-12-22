@@ -8,7 +8,9 @@ import { EnrollForm } from "@/components/EnrollForm";
 import { StatusPill } from "@/components/StatusPill";
 import { statusRole } from "@/components/statusHue";
 import { currentSchoolOf, nextOutcomes } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { Row, Screen, Section } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 interface TargetRow {
   id: string;
@@ -33,9 +35,9 @@ export default async function EnrollAthletePage({ params }: { params: Promise<{ 
   const canAddSchool = user.role === "owner" && (await orgEditsSharedDirectory(org.id));
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status, detail").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) notFound();
-  if (!nextOutcomes(athlete.status).includes("enroll")) notFound();
+  if (!nextOutcomes(await statusOf(supabase, org.id, athlete)).includes("enroll")) notFound();
 
   const { data: targetRows } = await supabase.from("recruiting_targets").select("id, status, schools(name)").eq("athlete_id", id).eq("org_id", org.id);
   const targets = ((targetRows ?? []) as TargetRow[]).map((t) => ({ id: t.id, status: t.status, schoolName: unwrap(t.schools)?.name ?? "Unknown School" }));
@@ -46,7 +48,7 @@ export default async function EnrollAthletePage({ params }: { params: Promise<{ 
   // nowhere. The athlete's own Current School is the default.
   let schoolChoice = null;
   if (!committed) {
-    const { data: schoolRows } = await supabase.from("schools").select("id, name, division").order("name");
+    const { data: schoolRows } = await readAll((from, to) => supabase.from("schools").select("id, name, division").order("name").order("id").range(from, to));
     // A transfer whose Current School matched a school on file
     // (Stage 4) has that row picked already.
     const detail = athlete.detail as { kind?: string; currentSchoolId?: unknown } | null;

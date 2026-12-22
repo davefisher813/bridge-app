@@ -168,6 +168,20 @@ export function committedFromPledges(pledges: Pledge[]): number {
   return pledges.reduce((s, p) => s + p.amountCents, 0);
 }
 
+// Which part of a target has come in, for a screen. Whole percents, except
+// that 100% is only said once it is all in: $9,960 of $10,000 rounds up,
+// and "100%" beside money still to go is two answers.
+export function percentOf(partCents: number, wholeCents: number): number | null {
+  if (wholeCents <= 0) return null;
+  const pct = Math.round((partCents / wholeCents) * 100);
+  return pct >= 100 && partCents < wholeCents ? 99 : pct;
+}
+
+// The pledges a year made: a pledge belongs to the year it was promised.
+export function pledgesPromisedIn(pledges: Pledge[], fiscalYear: number): Pledge[] {
+  return pledges.filter((p) => fiscalYearOf(p.promisedOn) === fiscalYear);
+}
+
 // The year's one budget figure (B4, 2026-11-28, migration 0081). A row in
 // fundraising_year_budget for the fiscal year wins; with none set, the
 // old per-category fundraising_budget lines (already summed into
@@ -229,7 +243,7 @@ export function summarize(input: SummaryInput): FundraisingSummary {
       budgetCents: budgetCents ?? 0,
       // Against cash only, and undefined rather than infinite when there
       // is no budget to measure against.
-      percentOfBudget: budgetCents && budgetCents > 0 ? Math.round((receivedCents / budgetCents) * 100) : null,
+      percentOfBudget: budgetCents ? percentOf(receivedCents, budgetCents) : null,
     };
   });
 
@@ -383,11 +397,11 @@ export function campaignProgress(campaignId: string, goalCents: number, gifts: G
     raisedCents,
     pledgedCents,
     goalCents,
-    percentOfGoal: goalCents > 0 ? Math.round((raisedCents / goalCents) * 100) : null,
+    percentOfGoal: percentOf(raisedCents, goalCents),
   };
 }
 
-// A campaign's gifts by calendar year (B4, 2026-11-28, audit Finding 27:
+// A campaign's cash gifts by calendar year (B4, 2026-11-28, audit Finding 27:
 // the Fiscal Sponsor campaign read $18,418 while 2025 read $18,210). A
 // campaign counts all of its own gifts; a year counts its own year. When a
 // campaign's gifts span years, the card says so, so the two figures agree
@@ -395,7 +409,9 @@ export function campaignProgress(campaignId: string, goalCents: number, gifts: G
 export function campaignYears(campaignId: string, gifts: Gift[]): { year: number; cents: number; count: number }[] {
   const by = new Map<number, { cents: number; count: number }>();
   for (const g of gifts) {
-    if (g.campaignId !== campaignId) continue;
+    // Cash only, like the campaign's raised figure and each year's total,
+    // which this split has to add up to.
+    if (g.campaignId !== campaignId || g.method === "in_kind") continue;
     const y = Number(g.receivedOn.slice(0, 4));
     const e = by.get(y) ?? { cents: 0, count: 0 };
     e.cents += g.amountCents;

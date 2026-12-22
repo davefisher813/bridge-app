@@ -15,6 +15,7 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { requireNotViewing } from "@/lib/data/viewAs";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { planCollegeList, planSummary, type IgnoredColumn, type ListSchool } from "@/lib/import/collegeList";
+import { readAll } from "@/lib/data/readAll";
 
 export interface ImportedRow {
   line: number;
@@ -59,7 +60,7 @@ export async function importCollegeList(slug: string, athleteId: string, _prev: 
   if (!text) return { ...EMPTY, error: "Choose a CSV file, or paste the list, first." };
 
   const [{ data: schoolRows }, { data: targetRows }, { data: contactRows }] = await Promise.all([
-    supabase.from("schools").select("id, name, division"),
+    readAll((from, to) => supabase.from("schools").select("id, name, division").order("id").range(from, to)),
     supabase.from("recruiting_targets").select("school_id").eq("org_id", org.id).eq("athlete_id", athlete.id),
     supabase.from("contacts").select("name, school_id").eq("org_id", org.id).eq("athlete_id", athlete.id),
   ]);

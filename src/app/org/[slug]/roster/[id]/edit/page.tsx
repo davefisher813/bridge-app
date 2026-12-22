@@ -8,6 +8,7 @@ import { safeParseAthleteDetail } from "@/lib/fit/schema";
 import { loadAthleteFormOptions } from "@/lib/data/athleteFormOptions";
 import type { RecruitType } from "@/lib/fit/types";
 import { Screen } from "@/components/kit";
+import { statusOf } from "@/lib/data/athleteStatus";
 
 interface AthleteEditRow {
   id: string;
@@ -70,7 +71,8 @@ export default async function EditAthletePage({ params }: { params: Promise<{ sl
     // Rounded to the two places the form takes (B5, audit Finding 35).
     gpa: athlete.gpa != null ? Math.round(Number(athlete.gpa) * 100) / 100 : undefined,
     gpaVerified: athlete.gpa_verified,
-    status: athlete.status,
+    // The status every screen shows, so a save writes that one back.
+    status: await statusOf(supabase, org.id, athlete),
     isInternational: athlete.is_international,
     toeflScore: athlete.toefl_score ?? undefined,
     ieltsScore: athlete.ielts_score ?? undefined,

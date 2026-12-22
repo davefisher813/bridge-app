@@ -64,7 +64,7 @@ export default async function EditGiftPage({ params, searchParams }: { params: P
   const payments = toGifts(paymentRows as GiftRow[] | null).filter((p) => p.id !== g.id);
   const openPledges: OpenPledge[] = toPledges(pledgeRows as PledgeRow[] | null)
     .filter((p) => p.status === "open" || p.id === g.pledge_id)
-    .map((p) => ({ id: p.id, donorId: p.donorId, donorName: donors.find((d) => d.id === p.donorId)?.name ?? "Unknown", outstandingCents: outstandingOn(p, payments) }))
+    .map((p) => ({ id: p.id, donorId: p.donorId, donorName: donors.find((d) => d.id === p.donorId)?.name ?? "Unknown", outstandingCents: outstandingOn(p.id === g.pledge_id && p.status === "fulfilled" ? { ...p, status: "open" } : p, payments) }))
     .filter((p) => p.outstandingCents > 0 || p.id === g.pledge_id);
 
   let boardMembers: BoardMemberOption[] = [];

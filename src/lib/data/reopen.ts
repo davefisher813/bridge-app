@@ -25,6 +25,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { longDate } from "@/lib/copy/dates";
 import { parseAthleteDetail } from "@/lib/fit/schema";
 import { canReopen, currentSchoolOf, reopenedStatus } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { recomputeFitsForAthlete } from "@/lib/data/fits";
 import { restoreClosedTargets } from "@/lib/data/enrollment";
 
@@ -62,6 +63,7 @@ interface AthleteRow {
   name: string;
   status: string;
   recruit_type: string;
+  first_full_time_enrollment: string | null;
   detail: unknown;
   graduated_on: string | null;
 }
@@ -81,14 +83,18 @@ function appended(notes: string | null, line: string): string {
 // Null when the athlete is missing or cannot reopen; the action decides
 // where to send the person in that case.
 export async function applyReopen(supabase: Client, orgId: string, athleteId: string, input: ReopenInput = {}): Promise<ReopenResult | null> {
-  const { data: athleteRow } = await supabase.from("athletes").select("id, name, status, recruit_type, detail, graduated_on").eq("id", athleteId).eq("org_id", orgId).maybeSingle();
+  const { data: athleteRow } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail, graduated_on").eq("id", athleteId).eq("org_id", orgId).maybeSingle();
   const athlete = athleteRow as AthleteRow | null;
-  if (!athlete || !canReopen(athlete.status)) return null;
+  if (!athlete) return null;
+  // The status every screen shows, read before a target moves. A row left
+  // at Committed for someone who has enrolled reopens as a transfer.
+  const from = await statusOf(supabase, orgId, athlete);
+  if (!canReopen(from)) return null;
 
   const now = new Date();
   const stamp = now.toISOString();
   const date = longDate(stamp);
-  const next = reopenedStatus(athlete.status);
+  const next = reopenedStatus(from);
 
   const restoredCount = await restoreClosedTargets(supabase, orgId, athleteId, `Reopened: ${athlete.name} is recruiting again as of ${date}.`);
 
@@ -120,7 +126,7 @@ export async function applyReopen(supabase: Client, orgId: string, athleteId: st
   const patch: Record<string, unknown> = { status: next, updated_at: stamp };
   if (next === "Transferring") {
     const prior = (athlete.detail && typeof athlete.detail === "object" ? athlete.detail : {}) as Record<string, unknown>;
-    const transferKind: TransferKind = input.transferKind ?? (athlete.status === "Graduated" ? "transfer_grad" : "transfer_4to4");
+    const transferKind: TransferKind = input.transferKind ?? (from === "Graduated" ? "transfer_grad" : "transfer_4to4");
     const currentSchool = input.currentSchool?.trim() || committedSchool?.name || currentSchoolOf(athlete.detail) || "";
     const currentDivision = input.currentDivision?.trim() || committedSchool?.division || (typeof prior.currentDivision === "string" ? prior.currentDivision : undefined) || undefined;
     // Which school row that is, when known: the one the form matched,
@@ -142,7 +148,7 @@ export async function applyReopen(supabase: Client, orgId: string, athleteId: st
       eligibilityYearsRemaining: input.eligibilityYearsRemaining ?? 0,
       portalEntryDate: input.portalEntryDate || undefined,
       transferCount: input.transferCount ?? 1,
-      degreeCompleted: athlete.status === "Graduated" || transferKind === "transfer_grad",
+      degreeCompleted: from === "Graduated" || transferKind === "transfer_grad",
       desiredMajor: typeof prior.desiredMajor === "string" && prior.desiredMajor ? prior.desiredMajor : undefined,
       currentSchoolId: currentSchoolId || undefined,
     });

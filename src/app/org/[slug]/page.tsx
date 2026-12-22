@@ -6,11 +6,12 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { getCurrentUser, requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { Body, Chevron, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
-import { effectiveStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { effectiveStatus, isPlacedStatus, placementAthlete, type PlacementTarget } from "@/lib/placement";
+import { readAll } from "@/lib/data/readAll";
 import { latestByAthlete } from "@/lib/checkins";
 import { advisingCounts, isDueForCheckin } from "@/lib/counts/attention";
 import { loadStaff } from "@/lib/data/staff";
-import { formatMoneyShort, resolveYearBudgetCents, summarize } from "@/lib/fundraising/rollup";
+import { formatMoneyShort, resolveYearBudgetCents, summarize, percentOf } from "@/lib/fundraising/rollup";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { STRONG_MATCH_DAYS } from "@/lib/fit/contract";
 import { loadOrgAssignments, partitionOrgAssignments, todayIso as orgCalendarDay } from "@/lib/data/assignments";
@@ -29,6 +30,8 @@ interface AthleteRow {
   name: string;
   advisor_id: string | null;
   status: string;
+  recruit_type: string;
+  first_full_time_enrollment: string | null;
   detail: unknown;
   draft_team: string | null;
   draft_round: number | null;
@@ -63,17 +66,25 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   const user = await requireRole(org.id, STAFF_ROLES);
 
   const supabase = await createClient();
+  const strongSince = new Date(Date.now() - STRONG_MATCH_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
   const [{ data: athleteRows }, { data: targets }, { data: strongRows }, { data: checkinRows }, staff, openAssignments, { count: schoolCount }] = await Promise.all([
-    supabase.from("athletes").select("id, name, advisor_id, status, detail, draft_team, draft_round, draft_year").eq("org_id", org.id).is("deleted_at", null),
+    supabase.from("athletes").select("id, name, advisor_id, status, recruit_type, first_full_time_enrollment, detail, draft_team, draft_round, draft_year").eq("org_id", org.id).is("deleted_at", null),
     supabase.from("recruiting_targets").select("id, status, athlete_id, school_id").eq("org_id", org.id),
-    supabase
-      .from("athlete_school_fits")
-      .select("athlete_id, school_id, computed_at")
-      .eq("org_id", org.id)
-      // Target or better by score (B1 bands), never a veto.
-      .gte("score", BANDS.target)
-      .neq("tag", "Conflict"),
+    // Every matching row, page by page: there are thousands, and the first
+    // thousand belonged to two athletes.
+    readAll((from, to) =>
+      supabase
+        .from("athlete_school_fits")
+        .select("id, athlete_id, school_id, computed_at")
+        .eq("org_id", org.id)
+        // Target or better by score (B1 bands), never a veto.
+        .gte("score", BANDS.target)
+        .neq("tag", "Conflict")
+        .gte("computed_at", strongSince)
+        .order("id")
+        .range(from, to),
+    ),
     // The check-in log, for who is due, and the staff list, for who
     // still advises someone.
     supabase.from("athlete_checkins").select("athlete_id, occurred_on").eq("org_id", org.id).order("occurred_on", { ascending: false }),
@@ -160,7 +171,9 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   const assignmentDay = orgCalendarDay();
   const { submitted: toReview, overdue: overdueWork } = partitionOrgAssignments(openAssignments, assignmentDay);
 
-  const openTargets = rows.filter((r) => OPEN_STATUSES.includes(r.status));
+  // The board's rule: a placed athlete's other targets are history, not
+  // work, so they are not a follow-up here either.
+  const openTargets = rows.filter((r) => OPEN_STATUSES.includes(r.status) && !isPlacedStatus(effectiveById.get(r.athlete_id) ?? ""));
   const followUpCount = checkinDueCount + openTargets.length;
 
   // Strong Matches. docs/MATCHING_CONTRACT.md section 2: a stored fit
@@ -168,10 +181,9 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
   // the query), for a school not yet on the board; one athlete counts
   // once no matter how many schools fit them.
   const onBoard = new Set(rows.map((r) => `${r.athlete_id}:${r.school_id}`));
-  const since = Date.now() - STRONG_MATCH_DAYS * 24 * 60 * 60 * 1000;
   const strongMatchCount = new Set(
     ((strongRows ?? []) as StrongFitRow[])
-      .filter((f) => onRoster.has(f.athlete_id) && new Date(f.computed_at).getTime() >= since && !onBoard.has(`${f.athlete_id}:${f.school_id}`))
+      .filter((f) => onRoster.has(f.athlete_id) && !onBoard.has(`${f.athlete_id}:${f.school_id}`))
       .map((f) => f.athlete_id),
   ).size;
 
@@ -209,7 +221,7 @@ export default async function TodayPage({ params }: { params: Promise<{ slug: st
               fundraising === null
                 ? "Nothing recorded yet"
                 : [
-                    fundraising.totalBudgetCents > 0 ? `${Math.round((fundraising.totalCashCents / fundraising.totalBudgetCents) * 100)}% of the year's target` : "No budget set for the year",
+                    fundraising.totalBudgetCents > 0 ? `${percentOf(fundraising.totalCashCents, fundraising.totalBudgetCents)}% of the year's target` : "No budget set for the year",
                     fundraising.outstandingPledgeCents > 0 ? `${formatMoneyShort(fundraising.outstandingPledgeCents)} promised, not received` : null,
                   ]
                     .filter(Boolean)

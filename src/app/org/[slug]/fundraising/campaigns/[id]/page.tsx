@@ -11,7 +11,8 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { toGifts, toPledges, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
-import { campaignProgress, formatMoney, formatMoneyShort, toCents } from "@/lib/fundraising/rollup";
+import { displayName } from "@/lib/copy/personName";
+import { campaignProgress, campaignYearsLine, formatMoney, formatMoneyShort, toCents } from "@/lib/fundraising/rollup";
 import { Body, Card, EmptyState, Label, LinkButton, Meter, Notice, Row, Screen, Section, Stack } from "@/components/kit";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const allGifts = toGifts(giftRows as GiftRow[] | null);
   const p = campaignProgress(id, toCents(c.goal_amount ?? 0), allGifts, toPledges(pledgeRows as PledgeRow[] | null));
   const gifts = allGifts.filter((g) => g.campaignId === id);
-  const donorName = new Map((donorRows ?? []).map((d) => [(d as { id: string }).id, (d as { name: string }).name]));
+  const donorName = new Map((donorRows ?? []).map((d) => [(d as { id: string }).id, displayName((d as { name: string }).name)]));
   // A removed donor's gifts still count and still show, by name, but
   // their record is out of the address book, so the row does not link
   // to a screen that would say Not Found.
@@ -72,6 +73,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <Meter parts={[{ role, fraction: (pct ?? 0) / 100 }]} />
           {/* Beside the bar, never inside it. */}
           {p.pledgedCents > 0 && <Label>{formatMoney(p.pledgedCents)} pledged on top, not counted above.</Label>}
+          {campaignYearsLine(id, allGifts) && <Label>{campaignYearsLine(id, allGifts)}</Label>}
         </Stack>
       </Card>
 

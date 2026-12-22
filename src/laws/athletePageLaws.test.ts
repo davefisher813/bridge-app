@@ -65,7 +65,7 @@ describe("LAW: Athlete Info lists every populated field and nothing empty", () =
     const { athleteInfoRows } = await import("@/lib/athleteInfo");
     const rows = athleteInfoRows(
       { sport: "Baseball", position: "SS", status: "Prospect", gpa: 3.5, gpa_verified: true, home_state: "", date_of_birth: null, detail: { kind: "hs", gradYear: 2027, highSchool: "Stamford High" } },
-      { advisorName: "Pat Coach", recruitTypeLabel: "High School", latestMetrics: new Map([["heightIn", 72], ["weightLb", 180]]), date: (d) => d },
+      { advisorName: "Pat Coach", level: "High School", classLine: "Class of 2027", latestMetrics: new Map([["heightIn", 72], ["weightLb", 180]]), date: (d) => d },
     );
     const byLabel = Object.fromEntries(rows.map((r) => [r.label, r.value]));
     expect(byLabel).toMatchObject({ Status: "Prospect", "Advised By": "Pat Coach", Sport: "Baseball", Position: "SS", Level: "High School", Class: "Class of 2027", "High School": "Stamford High", Height: "72 in", Weight: "180 lb", "School GPA": "3.50 (verified)" });

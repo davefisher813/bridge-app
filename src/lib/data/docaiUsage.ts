@@ -9,6 +9,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listedCents } from "@/lib/ops/docaiHealth";
+import { chunks, readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -32,7 +33,7 @@ export async function loadMonthSpend(client: Client, orgId: string, now = new Da
   const since = monthStart(now);
   const [{ data: org }, { data: rows }] = await Promise.all([
     client.from("orgs").select("docai_budget_cents").eq("id", orgId).maybeSingle(),
-    client.from("docai_usage").select("cost_cents, created_at, outcome").eq("org_id", orgId).gte("created_at", since),
+    readAll((from, to) => client.from("docai_usage").select("id, cost_cents, created_at, outcome").eq("org_id", orgId).gte("created_at", since).order("id").range(from, to)),
   ]);
   const capCents = Number((org as { docai_budget_cents?: number } | null)?.docai_budget_cents ?? 0);
   const thisMonth = (rows ?? []) as { cost_cents: number | string; created_at: string; outcome?: string | null }[];
@@ -76,20 +77,12 @@ interface LedgerRow {
   error?: string | null;
 }
 
-// Every call this month, newest first, worked and failed (B9). No longer
-// cut at a hundred: the month total is the sum of this list, so the list
-// holds the whole month. A month at the default budget is on the order
-// of a hundred reads; the ceiling is far above that.
-export const MONTH_CALLS_CEILING = 5000;
-
+// Every call this month, newest first, worked and failed (B9): the month
+// total is the sum of this list, so the list holds the whole month.
 export async function loadMonthCalls(client: Client, orgId: string, now = new Date()): Promise<UsageCall[]> {
-  const { data } = await client
-    .from("docai_usage")
-    .select(LEDGER_COLUMNS)
-    .eq("org_id", orgId)
-    .gte("created_at", monthStart(now))
-    .order("created_at", { ascending: false })
-    .limit(MONTH_CALLS_CEILING);
+  const { data } = await readAll<LedgerRow>((from, to) =>
+    client.from("docai_usage").select(LEDGER_COLUMNS).eq("org_id", orgId).gte("created_at", monthStart(now)).order("created_at", { ascending: false }).order("id").range(from, to),
+  );
   return withNames(client, orgId, (data ?? []) as LedgerRow[]);
 }
 
@@ -106,8 +99,12 @@ export async function loadLastCalls(client: Client, orgId: string): Promise<{ la
 
 async function withNames(client: Client, orgId: string, rows: LedgerRow[]): Promise<UsageCall[]> {
   const ids = [...new Set(rows.map((r) => r.document_id).filter((v): v is string => !!v))];
-  const { data: docs } = ids.length ? await client.from("documents").select("id, file_name, title").eq("org_id", orgId).in("id", ids) : { data: [] as { id: string; file_name: string; title: string | null }[] };
-  const names = new Map(((docs ?? []) as { id: string; file_name: string; title: string | null }[]).map((d) => [d.id, d.title ?? d.file_name]));
+  const docs: { id: string; file_name: string; title: string | null }[] = [];
+  for (const some of chunks(ids)) {
+    const { data } = await client.from("documents").select("id, file_name, title").eq("org_id", orgId).in("id", some);
+    docs.push(...((data ?? []) as typeof docs));
+  }
+  const names = new Map((docs as { id: string; file_name: string; title: string | null }[]).map((d) => [d.id, d.title ?? d.file_name]));
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.created_at,
@@ -137,7 +134,7 @@ export const RATE_LIMITS = [
 export async function loadRecentCalls(client: Client, orgId: string, now = new Date()): Promise<number[]> {
   const longest = Math.max(...RATE_LIMITS.map((l) => l.minutes));
   const since = new Date(now.getTime() - longest * 60_000).toISOString();
-  const { data } = await client.from("docai_usage").select("created_at").eq("org_id", orgId).gte("created_at", since);
+  const { data } = await readAll((from, to) => client.from("docai_usage").select("id, created_at").eq("org_id", orgId).gte("created_at", since).order("id").range(from, to));
   return ((data ?? []) as { created_at: string }[]).map((r) => new Date(r.created_at).getTime());
 }
 

@@ -6,6 +6,7 @@ import { updateContact } from "@/lib/actions/contacts";
 import { ContactForm } from "@/components/ContactForm";
 import { loadCoachOptions } from "@/lib/data/lookups";
 import { Screen } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 // Edit one of an athlete's contacts (audit crud F16): a changed phone
 // number or a typo in an email is fixed here, prefilled, instead of
@@ -21,7 +22,7 @@ export default async function EditContactPage({ params }: { params: Promise<{ sl
   const [{ data: athlete }, { data: contact }, { data: schoolRows }] = await Promise.all([
     supabase.from("athletes").select("id, name").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle(),
     supabase.from("contacts").select("id, name, role, email, phone, notes, school_id").eq("id", contactId).eq("athlete_id", id).eq("org_id", org.id).maybeSingle(),
-    supabase.from("schools").select("id, name, division").order("name"),
+    readAll((from, to) => supabase.from("schools").select("id, name, division").order("name").order("id").range(from, to)),
   ]);
   if (!athlete || !contact) notFound();
   const c = contact as { id: string; name: string; role: string; email: string | null; phone: string | null; notes: string | null; school_id: string | null };

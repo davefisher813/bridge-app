@@ -117,7 +117,7 @@ export default async function RecruitingHistoryPage({ params }: { params: Promis
 
   const supabase = await createClient();
   const [{ data: athlete }, { data: targetRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, status").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle(),
+    supabase.from("athletes").select("id, name").eq("id", id).eq("org_id", org.id).is("deleted_at", null).maybeSingle(),
     supabase
       .from("recruiting_targets")
       .select("id, status, closed_from, coach_name, offer_type, offer_scholarship_percent, notes, updated_at, created_at, schools(id, name, division)")

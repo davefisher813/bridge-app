@@ -8,8 +8,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { toGifts, toPledges, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { solicitedByMap, toBoardMembers, toBoards, type BoardMemberRow, type BoardRow } from "@/lib/data/governanceAdapters";
-import { giveGetProgress, summarizeBoard, type Board, type BoardMember, type BoardSummary, type GiveGetProgress } from "@/lib/governance/giveGet";
-import type { Gift, Pledge } from "@/lib/fundraising/rollup";
+import { giveGetProgress, seatMoney, summarizeBoard, type Board, type BoardMember, type BoardSummary, type GiveGetProgress } from "@/lib/governance/giveGet";
+import { committedFromPledges, percentOf, pledgesPromisedIn, type Gift, type Pledge } from "@/lib/fundraising/rollup";
 
 export interface GovernanceView {
   boards: Board[];
@@ -18,6 +18,12 @@ export interface GovernanceView {
   summaryByBoard: Map<string, BoardSummary>;
   periodStart: string;
   periodEnd: string;
+  // Every board together: the year's pledges on file (the same committed
+  // figure Fundraising shows, B4) and what active seats have brought in,
+  // each gift once. The Boards header and Every Seat both print these.
+  committedCents: number;
+  raisedCents: number;
+  percent: number | null;
 
   // The rows the progress was computed from, returned rather than
   // re-queried by the seat screen. A seat's page has to show the gifts
@@ -79,6 +85,10 @@ export async function loadGovernance(orgId: string, fiscalYear: number): Promise
     );
   }
 
+  const money = { gifts, pledges, solicitedBy, pledgeSolicitedBy, periodStart, periodEnd };
+  const committedCents = committedFromPledges(pledgesPromisedIn(pledges, fiscalYear));
+  const { raisedCents } = seatMoney(members, money);
+
   const summaryByBoard = new Map<string, BoardSummary>();
   for (const b of boards) {
     const boardMembers = membersByBoard.get(b.id) ?? [];
@@ -88,6 +98,7 @@ export async function loadGovernance(orgId: string, fiscalYear: number): Promise
         b,
         boardMembers,
         boardMembers.map((m) => progressByMember.get(m.id)!).filter(Boolean),
+        seatMoney(boardMembers, money),
       ),
     );
   }
@@ -102,6 +113,9 @@ export async function loadGovernance(orgId: string, fiscalYear: number): Promise
     summaryByBoard,
     periodStart,
     periodEnd,
+    committedCents,
+    raisedCents,
+    percent: percentOf(raisedCents, committedCents),
     gifts,
     pledges,
     solicitedBy,

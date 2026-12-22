@@ -1,6 +1,6 @@
 import { loadFamilyTargets } from "@/lib/data/familyReads";
 import { isMatchTag } from "@/lib/fit/bands";
-import { closedSentence, isScoredStatus } from "@/lib/placement";
+import { closedSentence, committedByAthlete, effectiveStatus, isScoredStatus, placementAthlete } from "@/lib/placement";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +13,7 @@ import { MatchSort } from "@/components/MatchSort";
 import { PROGRAM_TIERS } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
 import { Body, EmptyState, Label, LinkButton, Notice, Row, Score, Screen, Section, Stack } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 export const dynamic = "force-dynamic";
 
@@ -52,23 +53,24 @@ export default async function FamilyMatchesPage({ params, searchParams }: { para
   const { athlete } = await requireFamilyAthlete(org.id, user.id, id);
   const here = `/org/${slug}/family/${id}`;
 
-  if (!isScoredStatus(athlete.status)) {
+  const supabase = await createClient();
+  const targetRows = await loadFamilyTargets(supabase, org.id, [id]);
+  const status = effectiveStatus(placementAthlete(athlete), committedByAthlete(targetRows.map((t) => ({ ...t, athlete_id: id }))).get(id) ?? []);
+  if (!isScoredStatus(status)) {
     // Only an athlete who is actively recruiting is scored. Placed or
     // inactive, there is nothing to rank against. Dave, 2026-09-26.
     return (
       <Screen title={athlete.name} back={{ href: here, label: "Back" }}>
-        <EmptyState kind="target" title={athlete.status} action={<LinkButton href={here}>Back to {athlete.name}</LinkButton>}>
-          {closedSentence(athlete.status, athlete.name)}
+        <EmptyState kind="target" title={status} action={<LinkButton href={here}>Back to {athlete.name}</LinkButton>}>
+          {closedSentence(status, athlete.name)}
         </EmptyState>
       </Screen>
     );
   }
 
-  const supabase = await createClient();
-  const [fits, { data: schoolRows }, { data: targetRows }] = await Promise.all([
+  const [fits, { data: schoolRows }] = await Promise.all([
     loadFitsForAthlete(supabase, org.id, id),
-    supabase.from("schools").select("id, state, program_tier, sports_sponsored"),
-    loadFamilyTargets(supabase, org.id, [id]).then((data) => ({ data })),
+    readAll((from, to) => supabase.from("schools").select("id, state, program_tier, sports_sponsored").order("id").range(from, to)),
   ]);
 
   const facts = new Map(((schoolRows ?? []) as SchoolFacts[]).map((s) => [s.id, s]));

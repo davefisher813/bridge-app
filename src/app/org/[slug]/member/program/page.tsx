@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireMember } from "@/lib/auth/guard";
-import { classOf, loadProgram, programPlacementLine, wentToCollege, type ProgramAthlete } from "@/lib/data/member";
+import { loadProgram, programMeta, wentToCollege, type ProgramAthlete } from "@/lib/data/member";
 import { stageKind, statusRole } from "@/components/statusHue";
 import { Avatar, Chevron, Chip, EmptyState, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
 
@@ -29,16 +29,17 @@ export default async function MemberProgramPage({ params }: { params: Promise<{ 
   const base = `/org/${slug}/member`;
 
   const program = await loadProgram(org.id);
-  // Enrolled and Graduated athletes committed first, so they count here
-  // too; a Drafted athlete went pro instead.
-  const committed = program.filter(wentToCollege).length;
+  // Committed, Enrolled and Graduated together; a Drafted athlete went pro
+  // instead. Labelled for what it counts: the roster's Committed is only
+  // the athletes who have not enrolled yet.
+  const toCollege = program.filter(wentToCollege).length;
   const withOffers = program.filter((a) => a.stage === "Offers").length;
   const targeting = program.filter((a) => a.stage === "Targeting").length;
 
   return (
     <Screen title="Program" lede={`${program.length} ${program.length === 1 ? "athlete" : "athletes"}`}>
       <StatRow>
-        <Stat value={committed} label="Committed" role="committed" kind={stageKind("Committed")} />
+        <Stat value={toCollege} label="To College" role="committed" kind={stageKind("Committed")} />
         <Stat value={withOffers} label="With Offers" role="offer" kind={stageKind("Offer")} />
         <Stat value={targeting} label="Targeting" role={statusRole("Target")} kind={stageKind("Target")} />
       </StatRow>
@@ -53,7 +54,7 @@ export default async function MemberProgramPage({ params }: { params: Promise<{ 
               href={`${base}/program/${a.id}`}
               leading={<Avatar name={a.name} />}
               title={a.name}
-              meta={`${classOf(a)}${a.position ? ` · ${a.position}` : ""}${programPlacementLine(a) ? ` · ${programPlacementLine(a)}` : ""}`}
+              meta={programMeta(a)}
               trailing={stageChip(a)}
               wrap
             />

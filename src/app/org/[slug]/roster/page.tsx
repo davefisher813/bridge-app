@@ -37,12 +37,15 @@ import { decodeAdvisorUndo } from "@/lib/data/undoPlan";
 import { BULK_STATUSES } from "@/lib/bulk/rosterStatus";
 import { SearchField } from "@/components/SearchField";
 import {
+  committedByAthlete,
+  type CommittedTargetRow,
   effectiveStatus,
   placementAthlete,
   placementLine,
   placementOf,
 } from "@/lib/placement";
 import { ATHLETE_STATUSES } from "@/lib/validation/athlete";
+import { gradYearOf, levelOf } from "@/lib/standing";
 
 interface AthleteRow {
   id: string;
@@ -50,6 +53,7 @@ interface AthleteRow {
   sport: string;
   position: string | null;
   recruit_type: string;
+  first_full_time_enrollment: string | null;
   gpa: number | null;
   status: string;
   advisor_id: string | null;
@@ -58,20 +62,6 @@ interface AthleteRow {
   draft_round: number | null;
   draft_year: number | null;
 }
-
-interface CommittedRow {
-  id: string;
-  athlete_id: string;
-  status: string;
-  schools: { name: string } | { name: string }[] | null;
-}
-
-const RECRUIT_TYPE_LABEL: Record<string, string> = {
-  hs: "High School",
-  transfer_4to4: "Transfer (4-to-4)",
-  transfer_juco: "Transfer (JUCO)",
-  transfer_grad: "Transfer (Grad)",
-};
 
 // The roster. Staff and owners add and edit; members read.
 export default async function RosterPage({
@@ -116,7 +106,7 @@ export default async function RosterPage({
       supabase
         .from("athletes")
         .select(
-          "id, name, sport, position, recruit_type, gpa, status, detail, draft_team, draft_round, draft_year, advisor_id",
+          "id, name, sport, position, recruit_type, first_full_time_enrollment, gpa, status, detail, draft_team, draft_round, draft_year, advisor_id",
         )
         .eq("org_id", org.id)
         .is("deleted_at", null)
@@ -133,32 +123,21 @@ export default async function RosterPage({
       canEdit ? supabase.from("athlete_guardians").select("athlete_id, user_id").eq("org_id", org.id) : Promise.resolve({ data: [] }),
     ]);
   const hasLogin = new Set(((loginRows ?? []) as { athlete_id: string }[]).map((g) => g.athlete_id));
-  const committedByAthlete = new Map<
-    string,
-    { id: string; status: string; schoolName: string | null }[]
-  >();
-  for (const t of (committedRows ?? []) as CommittedRow[]) {
-    const school = Array.isArray(t.schools) ? t.schools[0] : t.schools;
-    committedByAthlete.set(t.athlete_id, [
-      ...(committedByAthlete.get(t.athlete_id) ?? []),
-      { id: t.id, status: t.status, schoolName: school?.name ?? null },
-    ]);
-  }
+  const committed = committedByAthlete((committedRows ?? []) as CommittedTargetRow[]);
 
-  // Placed: where they went, in place of the recruit type, which no
-  // longer describes what is going on. Worked out once per athlete so
+  // Placed: where they went. Everyone else: the level they are at. Worked out once per athlete so
   // the status filter and the pill read the same value.
   const all = ((athletes ?? []) as AthleteRow[]).map((a) => {
     const placement = placementOf(
       placementAthlete(a),
-      committedByAthlete.get(a.id) ?? [],
+      committed.get(a.id) ?? [],
     );
     return {
       ...a,
       placement,
       effective: effectiveStatus(
         placementAthlete(a),
-        committedByAthlete.get(a.id) ?? [],
+        committed.get(a.id) ?? [],
       ),
     };
   });
@@ -210,7 +189,7 @@ export default async function RosterPage({
       // The login words come before the placement line, which can run long
       // and be cut off ("Committed to ..."), so they always show (Dec 4
       // finish order, item 5).
-      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""}${canEdit ? ` · ${hasLogin.has(a.id) ? "Has a login" : "No login yet"}` : ""} · ${a.placement ? placementLine(a.placement) : (RECRUIT_TYPE_LABEL[a.recruit_type] ?? a.recruit_type)}`}
+      meta={`${a.sport}${a.position ? ` · ${a.position}` : ""}${canEdit ? ` · ${hasLogin.has(a.id) ? "Has a login" : "No login yet"}` : ""} · ${a.placement ? placementLine(a.placement) : levelOf({ recruitType: a.recruit_type, gradYear: gradYearOf(a.detail) }, a.effective)}`}
       trailing={
         <>
           <Body weight="semibold" numeric>

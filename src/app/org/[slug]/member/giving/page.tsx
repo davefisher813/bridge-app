@@ -4,7 +4,7 @@ import { longDate } from "@/lib/copy/dates";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireMember } from "@/lib/auth/guard";
 import { loadGiving } from "@/lib/data/member";
-import { formatMoney, formatMoneyShort } from "@/lib/fundraising/rollup";
+import { formatMoney, formatMoneyShort, percentOf } from "@/lib/fundraising/rollup";
 import { SeatCard, roleForPercent } from "@/components/SeatCard";
 import { Body, Card, EmptyState, Label, Meter, Row, Screen, Section, Stack, Stat, StatRow } from "@/components/kit";
 
@@ -28,7 +28,7 @@ export default async function MemberGivingPage({ params }: { params: Promise<{ s
   if (!giving) notFound();
 
   const s = giving.summary;
-  const budgetPercent = s.totalBudgetCents > 0 ? Math.round((s.totalCashCents / s.totalBudgetCents) * 100) : null;
+  const budgetPercent = percentOf(s.totalCashCents, s.totalBudgetCents);
   const seat = org.modules.board_governance ? giving.seat : null;
 
   return (
@@ -49,7 +49,9 @@ export default async function MemberGivingPage({ params }: { params: Promise<{ s
               kind="money"
               role="high"
               title={c.name}
-              meta={`${formatMoneyShort(c.progress.raisedCents)} of ${formatMoneyShort(c.progress.goalCents)}${c.endsOn ? ` · ends ${longDate(c.endsOn)}` : ""}`}
+              // No "of $0" on a campaign with no goal, and the split by year
+              // when it has one, the same as the staff's campaign card.
+              meta={[c.progress.goalCents > 0 ? `${formatMoneyShort(c.progress.raisedCents)} of ${formatMoneyShort(c.progress.goalCents)}` : `${formatMoneyShort(c.progress.raisedCents)} raised`, c.endsOn ? `ends ${longDate(c.endsOn)}` : null, c.years].filter(Boolean).join(" · ")}
               trailing={
                 <Body weight="bold" numeric>
                   {c.progress.percentOfGoal === null ? "No Goal" : `${c.progress.percentOfGoal}%`}
@@ -94,7 +96,7 @@ export default async function MemberGivingPage({ params }: { params: Promise<{ s
       {org.modules.board_governance && giving.boards.length > 0 && (
         <Section label="The Board" count={giving.boards.length} role="people" kind="people">
           {giving.boards.map(({ board, summary }) => {
-            const pct = summary.committedCents > 0 ? Math.round((summary.raisedCents / summary.committedCents) * 100) : null;
+            const pct = summary.percent;
             const role = roleForPercent(pct);
             return (
               <Card key={board.id}>
@@ -102,10 +104,10 @@ export default async function MemberGivingPage({ params }: { params: Promise<{ s
                   <div className="flex items-start justify-between gap-3">
                     <Body weight="bold">{board.name}</Body>
                     <Body weight="bold" numeric>
-                      {pct === null ? "No Target" : `${pct}%`}
+                      {pct === null ? "No Pledges" : `${pct}%`}
                     </Body>
                   </div>
-                  <Label>{`${summary.seatsFilled} ${summary.seatsFilled === 1 ? "seat" : "seats"} · ${formatMoneyShort(summary.committedCents)} give/get · ${formatMoneyShort(summary.raisedCents)} in`}</Label>
+                  <Label>{`${summary.seatsFilled} ${summary.seatsFilled === 1 ? "seat" : "seats"} · ${formatMoneyShort(summary.committedCents)} committed · ${formatMoneyShort(summary.raisedCents)} in`}</Label>
                   {summary.committedCents > 0 && <Meter parts={[{ role, fraction: (pct ?? 0) / 100 }]} />}
                 </Stack>
               </Card>
