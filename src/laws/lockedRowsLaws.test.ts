@@ -185,5 +185,10 @@ describe("LAW: a document_linked log line never names the athlete", () => {
     expect(readableSummary("Linked a transcript to Jordan Lee instead of Sam Diaz", "document_linked")).toBe("Linked a transcript to an athlete");
     expect(readableSummary("Unlinked a transcript from Sam Diaz", "document_linked")).toBe("Unlinked a transcript from an athlete");
     expect(readableSummary("Linked Pat Chair's board seat to their donor record", "board_seat_donor_linked")).toBe("Linked Pat Chair's board seat to their donor record");
+    // Stored document lines written before the docWord fix read "an other"; they show as "a document".
+    expect(readableSummary("Uploaded an other", "document_uploaded")).toBe("Uploaded a document");
+    expect(readableSummary("Moved an other to Needs Review", "document_needs_review")).toBe("Moved a document to Needs Review");
+    expect(readableSummary("Started reading an other for Fixture Athlete", "document_reading")).toBe("Started reading a document for Fixture Athlete");
+    expect(readableSummary("Deleted an other for good", "document_deleted")).toBe("Deleted a document for good");
   });
 });

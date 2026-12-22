@@ -262,6 +262,14 @@ function article(noun: string): string {
   return /^[aeiou]/i.test(noun) ? "an" : "a";
 }
 
+// A document filed as "other" is still a document: the kind "other" read
+// as "an other" in a sentence (live test V7 fixed document_deleted only;
+// the 2026-12-22 sweep found the same wording on the upload, reading and
+// needs-review lines). Every document template names its kind through here.
+function docWord(kind: string | null | undefined): string {
+  return /^other$/i.test((kind ?? "").trim()) ? "document" : word(kind, "document");
+}
+
 // "Sep 21, 2026" from an ISO date, or nothing when there is none.
 function onDate(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -294,32 +302,31 @@ const TEMPLATES: { [A in ActivityAction]: (s: ActivitySubjects[A]) => string } =
   assignment_deleted: (s) => `Deleted the ${word(s.kind, "open")} assignment for ${who(s.name)}`,
   assignment_reassigned: (s) => `Moved the ${word(s.kind, "open")} assignment from ${who(s.from)} to ${who(s.name)}`,
   assignment_due_changed: (s) => (s.to === "cleared" ? `Cleared the due date on the ${word(s.kind, "open")} assignment for ${who(s.name)}` : `Changed the due date on the ${word(s.kind, "open")} assignment for ${who(s.name)}`),
-  document_uploaded: (s) => (s.name ? `Uploaded ${article(word(s.kind, "document"))} ${word(s.kind, "document")} for ${who(s.name)}` : `Uploaded ${article(word(s.kind, "document"))} ${word(s.kind, "document")}`),
-  document_applied: (s) => `Applied ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to ${who(s.name)}`,
-  document_discarded: (s) => (s.name ? `Discarded ${article(word(s.kind, "document"))} ${word(s.kind, "document")} for ${who(s.name)}` : `Discarded ${article(word(s.kind, "document"))} ${word(s.kind, "document")}`),
-  document_reading: (s) => `Started reading ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}`,
+  document_uploaded: (s) => (s.name ? `Uploaded ${article(docWord(s.kind))} ${docWord(s.kind)} for ${who(s.name)}` : `Uploaded ${article(docWord(s.kind))} ${docWord(s.kind)}`),
+  document_applied: (s) => `Applied ${article(docWord(s.kind))} ${docWord(s.kind)} to ${who(s.name)}`,
+  document_discarded: (s) => (s.name ? `Discarded ${article(docWord(s.kind))} ${docWord(s.kind)} for ${who(s.name)}` : `Discarded ${article(docWord(s.kind))} ${docWord(s.kind)}`),
+  document_reading: (s) => `Started reading ${article(docWord(s.kind))} ${docWord(s.kind)}${s.name ? ` for ${who(s.name)}` : ""}`,
   document_needs_review: (s) =>
     s.nothingToUse
-      ? `Read ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}: nothing in it to use`
-      : `Moved ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to Needs Review${s.name ? ` for ${who(s.name)}` : ""}`,
-  document_ready: (s) => `Marked ${article(word(s.kind, "document"))} ${word(s.kind, "document")} Ready${s.name ? ` for ${who(s.name)}` : ""}`,
-  document_archived: (s) => `Archived ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}`,
+      ? `Read ${article(docWord(s.kind))} ${docWord(s.kind)}${s.name ? ` for ${who(s.name)}` : ""}: nothing in it to use`
+      : `Moved ${article(docWord(s.kind))} ${docWord(s.kind)} to Needs Review${s.name ? ` for ${who(s.name)}` : ""}`,
+  document_ready: (s) => `Marked ${article(docWord(s.kind))} ${docWord(s.kind)} Ready${s.name ? ` for ${who(s.name)}` : ""}`,
+  document_archived: (s) => `Archived ${article(docWord(s.kind))} ${docWord(s.kind)}${s.name ? ` for ${who(s.name)}` : ""}`,
   // The names only decide Linked or Unlinked and are never written (Tony's
   // 0078 gate, low severity): the line is readable by every Admin, and who a
   // document is about is the athlete's own business. The row's athlete_id
   // still says which athlete, for the screens that may name them.
-  document_linked: (s) => (s.to ? `Linked ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to an athlete` : `Unlinked ${article(word(s.kind, "document"))} ${word(s.kind, "document")} from an athlete`),
+  document_linked: (s) => (s.to ? `Linked ${article(docWord(s.kind))} ${docWord(s.kind)} to an athlete` : `Unlinked ${article(docWord(s.kind))} ${docWord(s.kind)} from an athlete`),
   board_seat_donor_linked: (s) => `Linked ${person(s.person)}'s board seat to their donor record`,
   document_deleted: (s) => {
-    // The kind "other" read as "an other" (live test V7): it is just a document.
-    const kind = /^other$/i.test((s.kind ?? "").trim()) ? "document" : word(s.kind, "document");
+    const kind = docWord(s.kind);
     return `Deleted ${article(kind)} ${kind} for good`;
   },
-  document_renamed: (s) => `Retitled ${article(word(s.kind, "document"))} ${word(s.kind, "document")}`,
-  document_typed: (s) => `Set the type of ${article(word(s.kind, "document"))} ${word(s.kind, "document")} to ${word(s.to, "a new type")}`,
-  document_unarchived: (s) => `Unarchived ${article(word(s.kind, "document"))} ${word(s.kind, "document")}${s.name ? ` for ${who(s.name)}` : ""}`,
-  document_identity_confirmed: (s) => (s.name ? `Confirmed ${article(word(s.kind, "document"))} ${word(s.kind, "document")} is about ${who(s.name)}` : `Marked ${article(word(s.kind, "document"))} ${word(s.kind, "document")} as not about an athlete`),
-  document_identity_cleared: (s) => `Cleared who ${article(word(s.kind, "document"))} ${word(s.kind, "document")} is about`,
+  document_renamed: (s) => `Retitled ${article(docWord(s.kind))} ${docWord(s.kind)}`,
+  document_typed: (s) => `Set the type of ${article(docWord(s.kind))} ${docWord(s.kind)} to ${word(s.to, "a new type")}`,
+  document_unarchived: (s) => `Unarchived ${article(docWord(s.kind))} ${docWord(s.kind)}${s.name ? ` for ${who(s.name)}` : ""}`,
+  document_identity_confirmed: (s) => (s.name ? `Confirmed ${article(docWord(s.kind))} ${docWord(s.kind)} is about ${who(s.name)}` : `Marked ${article(docWord(s.kind))} ${docWord(s.kind)} as not about an athlete`),
+  document_identity_cleared: (s) => `Cleared who ${article(docWord(s.kind))} ${docWord(s.kind)} is about`,
   checkin_logged: (s) => `Logged ${article(word(s.kind, "check-in"))} ${word(s.kind, "check-in")} check-in for ${who(s.name)}${onDate(s.date)}`,
   message_sent: (s) => (s.name ? `Sent a message to the family of ${who(s.name)}` : "Sent a message"),
   member_invited: (s) => {

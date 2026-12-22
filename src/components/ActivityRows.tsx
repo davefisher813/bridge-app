@@ -38,7 +38,11 @@ const GONE: ReadonlySet<ActivityAction> = new Set(["athlete_removed", "target_re
 // the date itself is clearer than "40 days ago".
 // Lines written before the fix read "Deleted an other for good" (live test V7).
 export function readableSummary(summary: string, action: ActivityAction): string {
-  const fixed = summary.replace(/^Deleted an other for good/, "Deleted a document for good");
+  // Stored lines written before the docWord fix say "an other" wherever a
+  // document was filed as "other" (the 2026-12-22 sweep found it on the
+  // upload, reading and needs-review lines, not just the deleted line V7
+  // patched). On a document line, "an other" is always that wording.
+  const fixed = action.startsWith("document_") ? summary.replace(/\ban other\b/g, "a document") : summary;
   // Lines written before 0078's gate named the athlete a document was
   // linked to or from. Those names are not shown: the same words as a new line.
   if (action === "document_linked") {

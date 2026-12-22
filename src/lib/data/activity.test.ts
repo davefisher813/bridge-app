@@ -94,6 +94,11 @@ describe("activitySummary builds one sentence per action", () => {
     expect(activitySummary("member_invited", { name: "Fixture Parent", role: "Athlete", athlete: "Fixture Athlete" })).toBe("Invited Fixture Parent as an Athlete for Fixture Athlete");
     expect(activitySummary("member_invited", { name: null, role: "Admin" })).toBe("Invited someone as an Admin");
     expect(activitySummary("document_uploaded", { kind: "transcript" })).toBe("Uploaded a transcript");
+    // A document filed as "other" is a document in the sentence, never "an other" (2026-12-22 sweep).
+    expect(activitySummary("document_uploaded", { kind: "other" })).toBe("Uploaded a document");
+    expect(activitySummary("document_reading", { kind: "other" })).toBe("Started reading a document");
+    expect(activitySummary("document_needs_review", { kind: "other" })).toBe("Moved a document to Needs Review");
+    expect(activitySummary("document_deleted", { kind: "other" })).toBe("Deleted a document for good");
     expect(activitySummary("document_applied", { name: "Fixture Athlete", kind: "eligibility" })).toBe("Applied an eligibility to Fixture Athlete");
     expect(activitySummary("view_as_started", { name: "Example Member", role: "Viewer" })).toBe("Started viewing as Example Member, a Viewer");
   });
