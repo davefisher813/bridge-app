@@ -92,6 +92,9 @@ export interface SeatDonor {
 // What an existing seat already says, for the Edit Seat screen.
 export interface SeatInitial {
   name: string;
+  // Set when the name is a linked person's own (src/lib/data/seatNames.ts):
+  // it is changed on their record, not here.
+  nameSource?: "sign-in" | "donor record" | null;
   roleTitle: string | null;
   status: string;
   commitment: string;
@@ -154,7 +157,7 @@ export function BoardSeatForm({
         ))}
       </SelectField>
 
-      <Field name="name" label="Name" error={err("name")} value={name} onChange={(e) => setName(e.target.value)} required />
+      <Field name="name" label="Name" error={err("name")} value={name} onChange={(e) => setName(e.target.value)} required readOnly={!!initial?.nameSource} hint={initial?.nameSource ? `From their ${initial.nameSource}. Change it there.` : undefined} />
 
       <SuggestField
         name="roleTitle"

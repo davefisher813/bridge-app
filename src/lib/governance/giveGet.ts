@@ -51,6 +51,17 @@ export const BOARD_KIND_PURPOSE: Record<BoardKind, string> = {
 
 export type SeatStatus = "prospect" | "active" | "emeritus" | "resigned";
 
+export const SEAT_STATUS_LABEL: Record<SeatStatus, string> = { prospect: "Prospect", active: "Active", emeritus: "Emeritus", resigned: "Resigned" };
+
+// What a seat that carries no commitment says instead of a number, to the
+// staff and to the person whose seat it is. Null for an active one.
+export function idleSeatLine(status: SeatStatus): string | null {
+  if (status === "active") return null;
+  return status === "prospect"
+    ? "A prospect has not taken the seat yet, so no commitment is running and nothing counts against this year."
+    : "This seat is no longer active, so it carries no commitment for this year.";
+}
+
 // Only an active seat carries a live commitment. A prospect has not
 // joined, and an emeritus or resigned member is not on the hook for this
 // year, so counting either against the board's total would make the

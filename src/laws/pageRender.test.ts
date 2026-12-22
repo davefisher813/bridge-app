@@ -1264,7 +1264,7 @@ describe("LAW: every record can be corrected and removed by the people who may, 
       ["@/app/org/[slug]/fundraising/grants/[id]/edit/page", { id: "gr1" }, /value="Fixture Trust"[\s\S]*value="15000\.00"/],
       ["@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }, /value="2026-07-04"/],
       ["@/app/org/[slug]/board-governance/[id]/edit/page", { id: IDS.board }, /value="Fixture Executive Board"/],
-      ["@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", { id: IDS.board, memberId: IDS.boardMember }, /value="Fixture Chair"/],
+      ["@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", { id: IDS.board, memberId: IDS.boardMember }, /value="Example Member"/],
       ["@/app/org/[slug]/fundraising/campaigns/[id]/edit/page", { id: IDS.campaign }, /value="Fixture Campaign"[\s\S]*value="2026-12-31"/],
       ["@/app/org/[slug]/fundraising/pledges/[id]/edit/page", { id: "pl1" }, /value="10000\.00"[\s\S]*value="2026-06-30"/],
     ];

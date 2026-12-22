@@ -202,9 +202,9 @@ export async function inviteMember(slug: string, _prev: MemberActionState, formD
   // row when Supabase creates the account.
   const { data: existing } = await admin.from("users").select("id, full_name").eq("email", email).maybeSingle();
   let userId = (existing as { id: string } | null)?.id ?? null;
-  // What the log calls them: the name typed on the form, else the name
-  // their account already carries.
-  const invitedName = fullName || (existing as { full_name: string | null } | null)?.full_name?.trim() || null;
+  // What the log calls them: the name their account carries, which is the
+  // one every screen shows, else the name typed on the form.
+  const invitedName = (existing as { full_name: string | null } | null)?.full_name?.trim() || fullName || null;
   let notice: string;
 
   if (userId) {

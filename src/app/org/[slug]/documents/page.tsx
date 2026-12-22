@@ -21,6 +21,7 @@ import { SearchField } from "@/components/SearchField";
 import { isStubReading } from "@/lib/data/readBy";
 import { loadLockedDocuments, LOCKED_TITLE, type LockedDoc } from "@/lib/data/lockedDocuments";
 import { readAll } from "@/lib/data/readAll";
+import { calendarDaysBetween, orgToday, todayIso } from "@/lib/datetime/today";
 
 // The vault. Every stored document, in the five states it moves through:
 // Uploaded, Processing, Needs Review, Ready, Archived (migration 0048).
@@ -103,12 +104,10 @@ const VIEWS = [
   { id: "archived", label: "Archived" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
-// A browser cannot hold more than this many rows usefully; past it the
-// screen says so instead of quietly dropping the oldest.
-const LOAD_CAP = 2000;
-
+// Calendar days where the org is, not blocks of 24 hours: last night is
+// yesterday this morning.
 function ago(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  const days = calendarDaysBetween(todayIso(new Date(iso)), orgToday());
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   return `${days} days ago`;
@@ -132,8 +131,10 @@ function suggestionNotes(doc: DocRow, names: Map<string, string>): string[] {
   // A decision a reading already made shows in the title; only a question
   // still open is worth a line on a document that has a type.
   const settledByReading = !!doc.category && (doc.identity_status === "confirmed" || doc.identity_status === "not_an_athlete");
+  // Nor once a person has linked it to one of the athletes in question.
+  const settledByLink = !!doc.linked_athlete_id && live.some((c) => c.athleteId === doc.linked_athlete_id);
   const who =
-    settledByReading
+    settledByReading || (settledByLink && doc.identity_status !== "confirmed")
       ? null
       : doc.identity_status === "confirmed" && subject
       ? `About ${subject}`

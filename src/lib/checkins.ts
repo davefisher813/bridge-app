@@ -7,6 +7,7 @@
 // it; it only does the arithmetic.
 
 import { todayIso } from "@/lib/datetime/today";
+import { SOMEONE_WHO_LEFT } from "@/lib/copy/personName";
 
 // Two weeks without a check-in and the athlete is due. Dave's number.
 export const CHECKIN_DUE_DAYS = 14;
@@ -72,7 +73,7 @@ export function sortByNeed<T extends { days: number | null; name?: string | null
 // an author who is no longer on it (or none recorded). The log used to
 // read the users embed and showed a departed author's real name while
 // the other two screens said they had left.
-export const CHECKIN_AUTHOR_GONE = "Someone Who Left";
+export const CHECKIN_AUTHOR_GONE = SOMEONE_WHO_LEFT;
 
 export function checkinAuthorName(staff: readonly { id: string; name: string }[], advisorId: string | null | undefined): string {
   return (advisorId && staff.find((s) => s.id === advisorId)?.name) || CHECKIN_AUTHOR_GONE;

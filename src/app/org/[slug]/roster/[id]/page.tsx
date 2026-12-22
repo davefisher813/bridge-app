@@ -40,6 +40,7 @@ import { documentTypeLabel, READER_TYPES } from "@/lib/documents/fileTypes";
 import { DOC_STATE_LABEL, documentState, isLifecycle, LIFECYCLE_LABEL, outcomeOf } from "@/lib/vault/lifecycle";
 import { readAll } from "@/lib/data/readAll";
 import { sponsorsSport } from "@/lib/fit/athletic";
+import { SOMEONE_WHO_LEFT } from "@/lib/copy/personName";
 
 // The score above the tag already says how good the fit is, so the tag
 // is low-weight text. Same map as the board.
@@ -277,7 +278,9 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   const thread = threads.get(id);
   const lastCheckinOn = ((lastCheckinRows ?? []) as { occurred_on: string | null }[])[0]?.occurred_on ?? null;
   // The one due rule (B10): a placed athlete is never due.
-  const checkinIsDue = isDueForCheckin(status, lastCheckinOn, new Date());
+  // Owed by an advisor, so an athlete with none has none due (the register
+  // in src/lib/counts/attention.ts, and what Today counts).
+  const checkinIsDue = !!advisor && isDueForCheckin(status, lastCheckinOn, new Date());
 
   // Assignments: what still needs doing (open or waiting on a review),
   // most urgent first, so overdue and due soon lead. Done and cancelled
@@ -312,7 +315,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
       searchLabel="Search Admins"
       currentId={advisor?.id ?? null}
       clearLabel={advisor ? "Clear Advisor" : undefined}
-      choices={advisors.map((a) => ({ id: a.id, title: a.name, meta: `${personLabel(a)} · ${a.email}${a.advising ? ` · ${a.advising} ${a.advising === 1 ? "athlete" : "athletes"}` : ""}`, keywords: a.email }))}
+      choices={advisors.map((a) => ({ id: a.id, title: a.name, meta: `${[personLabel(a), a.email].filter(Boolean).join(" · ")}${a.advising ? ` · ${a.advising} ${a.advising === 1 ? "athlete" : "athletes"}` : ""}`, keywords: a.email }))}
       // Inviting an Admin is an owner's (inviteMember, members/new), so
       // the door is offered to the same people who may go through it.
       add={user.role === "owner" ? { href: `/org/${slug}/members/new?role=owner&assignAthleteId=${id}`, label: "Add Admin" } : undefined}
@@ -389,7 +392,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
           kind="clock"
           role="time"
           title="Check-Ins"
-          meta={lastCheckinOn ? `last on ${longDate(lastCheckinOn)}${checkinIsDue && !placement ? " · due for one" : ""}` : "None yet"}
+          meta={`${lastCheckinOn ? `last on ${longDate(lastCheckinOn)}` : "None yet"}${checkinIsDue ? " · due for one" : ""}`}
           trailing={<Chevron />}
         />
       </Section>
@@ -626,7 +629,7 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
             <Card key={n.id}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <Label>{[NOTE_CONTEXT_LABEL[n.context] ?? "Note", n.createdAt ? longDate(n.createdAt) : null, n.authorName].filter(Boolean).join(" · ")}</Label>
+                  <Label>{[NOTE_CONTEXT_LABEL[n.context] ?? "Note", n.createdAt ? longDate(n.createdAt) : null, n.authorName ?? (n.authorId ? SOMEONE_WHO_LEFT : null)].filter(Boolean).join(" · ")}</Label>
                   <Body>{n.body}</Body>
                 </div>
                 {canEdit && (

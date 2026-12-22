@@ -10,6 +10,8 @@ import { toGifts, toPledges, type GiftRow, type PledgeRow } from "@/lib/data/fun
 import { solicitedByMap, toBoardMembers, toBoards, type BoardMemberRow, type BoardRow } from "@/lib/data/governanceAdapters";
 import { giveGetProgress, seatMoney, summarizeBoard, type Board, type BoardMember, type BoardSummary, type GiveGetProgress } from "@/lib/governance/giveGet";
 import { committedFromPledges, percentOf, pledgesPromisedIn, type Gift, type Pledge } from "@/lib/fundraising/rollup";
+import { displayName } from "@/lib/copy/personName";
+import { withSeatNames } from "@/lib/data/seatNames";
 
 export interface GovernanceView {
   boards: Board[];
@@ -63,7 +65,7 @@ export async function loadGovernance(orgId: string, fiscalYear: number): Promise
   ]);
 
   const boards = toBoards(boardRows as BoardRow[] | null);
-  const members = toBoardMembers(memberRows as BoardMemberRow[] | null);
+  const members = toBoardMembers(await withSeatNames(supabase, orgId, (memberRows ?? []) as (BoardMemberRow & { user_id: string | null })[]));
   const gifts = toGifts(giftRows as GiftRow[] | null);
   const pledges = toPledges(pledgeRows as PledgeRow[] | null);
 
@@ -104,7 +106,7 @@ export async function loadGovernance(orgId: string, fiscalYear: number): Promise
   }
 
   const donorNames = new Map<string, string>();
-  for (const d of (donorRows ?? []) as Array<{ id: string; name: string }>) donorNames.set(d.id, d.name);
+  for (const d of (donorRows ?? []) as Array<{ id: string; name: string }>) donorNames.set(d.id, displayName(d.name));
 
   return {
     boards,

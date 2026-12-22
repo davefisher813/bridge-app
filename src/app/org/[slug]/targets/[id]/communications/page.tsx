@@ -18,6 +18,8 @@ import type { RowKind } from "@/components/RowGlyph";
 import type { Role } from "@/components/statusHue";
 import { loadTarget } from "@/lib/data/loadTarget";
 import { createClient } from "@/lib/supabase/server";
+import { longDate } from "@/lib/copy/dates";
+import { calendarDaysBetween, orgToday } from "@/lib/datetime/today";
 
 export const dynamic = "force-dynamic";
 
@@ -43,16 +45,6 @@ const VISIT_KIND: Record<string, string> = {
   camp: "Camp",
   other: "Visit",
 };
-
-function longDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-}
-
-// Whole days, floored. A gap is a rough measure by nature and rounding it
-// up would let "27 days" print as a month.
-function daysSince(iso: string, today: Date): number {
-  return Math.floor((today.getTime() - new Date(iso).getTime()) / 86_400_000);
-}
 
 export default async function CommunicationsPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -98,8 +90,9 @@ export default async function CommunicationsPage({ params }: { params: Promise<{
   const dated = entries.filter((e): e is Entry & { at: string } => !!e.at).sort((a, b) => b.at.localeCompare(a.at));
   const undated = entries.filter((e) => !e.at);
 
-  const today = new Date();
-  const gap = dated.length > 0 ? daysSince(dated[0].at, today) : null;
+  // Calendar days where the org is: measured against the clock, a call
+  // logged today read as yesterday's from 7pm.
+  const gap = dated.length > 0 ? calendarDaysBetween(dated[0]!.at, orgToday()) : null;
 
   return (
     <Screen

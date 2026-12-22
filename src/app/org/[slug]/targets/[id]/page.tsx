@@ -191,7 +191,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
           href={`/org/${slug}/targets/${id}/communications`}
           kind="people"
           role="people"
-          title={coachName || "No Coach on File"}
+          title={coachName || (coaches.length > 0 ? "No Coach Picked" : "No Coach on File")}
           meta={`${comms.length} ${comms.length === 1 ? "message" : "messages"} · ${visits.length} ${visits.length === 1 ? "visit" : "visits"}`}
         />
         {lastCommunication(comms) && <Row href={`/org/${slug}/targets/${id}/communications`} kind="message" role="contact" title="Last Communication" meta={longDate(lastCommunication(comms))} wrap />}

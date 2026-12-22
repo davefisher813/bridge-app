@@ -267,7 +267,7 @@ describe("LAW: a money edit stays in its org and keeps the pledge arithmetic tru
 // ── Governance ───────────────────────────────────────────────────────
 
 describe("LAW: a seat edit keeps every check the add makes", () => {
-  const seatForm = (over: Record<string, string> = {}) => form({ name: "Fixture Chair", status: "active", ...over });
+  const seatForm = (over: Record<string, string> = {}) => form({ name: "Example Member", status: "active", ...over });
 
   it("the active-seat cap does not count the seat being edited", async () => {
     // Plant: counted every active seat including the one being edited;
@@ -554,7 +554,7 @@ describe("LAW: the new org, member, board and money screens render on the fixtur
     { path: "@/app/orgs/new/page", props: {}, expect: /Create an Organization[\s\S]*Web Address/ },
     { path: "@/app/org/[slug]/settings/page", props: { params: P({ slug: ORG_WITH_MODULES }), searchParams: P({}) }, expect: /Organization Settings[\s\S]*Modules[\s\S]*Fundraising/ },
     { path: "@/app/org/[slug]/board-governance/[id]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: IDS.board }) }, expect: /Edit Board[\s\S]*Fixture Executive Board/ },
-    { path: "@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: IDS.board, memberId: IDS.boardMember }) }, expect: /Edit Seat[\s\S]*Fixture Chair[\s\S]*Remove Seat/ },
+    { path: "@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: IDS.board, memberId: IDS.boardMember }) }, expect: /Edit Seat[\s\S]*Example Member[\s\S]*Remove Seat/ },
     { path: "@/app/org/[slug]/fundraising/donors/[id]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: IDS.donor }), searchParams: P({}) }, expect: /Edit Donor[\s\S]*Fixture Donor[\s\S]*Remove Donor/ },
     { path: "@/app/org/[slug]/fundraising/campaigns/[id]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: IDS.campaign }), searchParams: P({}) }, expect: /Edit Campaign[\s\S]*25000\.00[\s\S]*Remove Campaign/ },
     { path: "@/app/org/[slug]/fundraising/gifts/[id]/edit/page", props: { params: P({ slug: ORG_WITH_MODULES, id: "gf1" }), searchParams: P({}) }, expect: /Edit Gift[\s\S]*5000\.00[\s\S]*Remove Gift/ },

@@ -2,6 +2,7 @@ import { Body, Inline, Label, Screen, Section, Stack } from "@/components/kit";
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { LOCKED_OPENERS, LOCKED_TITLE, type LockedDoc } from "@/lib/data/lockedDocuments";
 import { isLifecycle, type Lifecycle } from "@/lib/vault/lifecycle";
+import { longDate } from "@/lib/copy/dates";
 
 // The page for a document this Admin cannot open (migration 0078, design
 // A). It says what the database said and no more: the state and the date.
@@ -11,7 +12,7 @@ import { isLifecycle, type Lifecycle } from "@/lib/vault/lifecycle";
 // lines, not record rows: there is nowhere for them to go.
 export function LockedDocumentScreen({ slug, doc }: { slug: string; doc: LockedDoc }) {
   const lifecycle = (isLifecycle(doc.lifecycle) ? doc.lifecycle : "needs_review") as Lifecycle;
-  const added = new Date(doc.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const added = longDate(doc.created_at);
   return (
     <Screen title={LOCKED_TITLE} back={{ href: `/org/${slug}/documents`, label: "Documents" }} lede={`You cannot open this file. Only ${LOCKED_OPENERS} can.`}>
       <Section label="What You Can See" kind="lock" role="neutral">

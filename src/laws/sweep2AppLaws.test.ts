@@ -267,7 +267,7 @@ describe("LAW: a pledge records the seat that brought it in, and an edit without
 
   it("the pledge forms offer Brought in By with the Board module on, the stored seat selected, and not with it off", async () => {
     const add = await render("@/app/org/[slug]/fundraising/pledges/new/page", { params: params({ slug: ORG_WITH_MODULES }) });
-    expect(add).toMatch(/name="solicitedBy"[\s\S]*Fixture Chair, Fixture Executive Board/);
+    expect(add).toMatch(/name="solicitedBy"[\s\S]*Example Member, Fixture Executive Board/);
     data.pledges!.find((p) => p.id === "pl1")!.solicited_by = IDS.boardMember;
     const edit = await render("@/app/org/[slug]/fundraising/pledges/[id]/edit/page", { params: params({ slug: ORG_WITH_MODULES, id: "pl1" }), searchParams: params({}) });
     expect(edit).toMatch(new RegExp(`<option value="${IDS.boardMember}" selected="">`));

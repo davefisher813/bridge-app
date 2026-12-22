@@ -18,6 +18,7 @@ import { AdvisorSheet } from "@/components/AdvisorSheet";
 import { loadAdvisorChoices } from "@/lib/org/advisors";
 import { personLabel } from "@/lib/org/roleLabels";
 import { setDonorSteward } from "@/lib/actions/fundraising";
+import { SEAT_STATUS_LABEL, type SeatStatus } from "@/lib/governance/giveGet";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,10 @@ export default async function DonorPage({ params, searchParams }: { params: Prom
   const totals = donorTotals(id, allGifts, allPledges, fiscalYear);
   const gifts = allGifts.filter((g) => g.donorId === id);
   const pledges = allPledges.filter((p) => p.donorId === id);
-  const seat = (seatRows ?? [])[0] as { id: string; board_id: string; name: string; role_title: string | null } | undefined;
+  // Their seat now, if they hold one; otherwise the one they held, which
+  // says what it is rather than that they sit on the board.
+  const seats = (seatRows ?? []) as { id: string; board_id: string; role_title: string | null; status: SeatStatus }[];
+  const seat = seats.find((s) => s.status === "active") ?? seats[0];
   const d = donor as { name: string; donor_type: string; email: string | null; phone: string | null; steward_user_id: string | null };
   const steward = d.steward_user_id ? (admins.find((a) => a.id === d.steward_user_id) ?? null) : null;
   const stewardAction = setDonorSteward.bind(null, slug, id);
@@ -75,10 +79,10 @@ export default async function DonorPage({ params, searchParams }: { params: Prom
       searchLabel="Search Admins"
       currentId={steward?.id ?? null}
       clearLabel={steward ? "Clear Steward" : undefined}
-      choices={admins.map((a) => ({ id: a.id, title: a.name, meta: `${personLabel(a)} · ${a.email}`, keywords: a.email }))}
+      choices={admins.map((a) => ({ id: a.id, title: a.name, meta: [personLabel(a), a.email].filter(Boolean).join(" · "), keywords: a.email }))}
       empty="Nobody here can steward yet. Invite an Admin under Members."
-      confirm={`Make {choice} the steward for ${d.name}?${steward ? ` ${steward.name} stops stewarding them.` : ""}`}
-      clearConfirm={`Clear the steward for ${d.name}? Nobody stewards them until someone is picked.`}
+      confirm={`Make {choice} the steward for ${displayName(d.name)}?${steward ? ` ${steward.name} stops stewarding them.` : ""}`}
+      clearConfirm={`Clear the steward for ${displayName(d.name)}? Nobody stewards them until someone is picked.`}
     />
   ) : undefined;
 
@@ -92,7 +96,7 @@ export default async function DonorPage({ params, searchParams }: { params: Prom
       {notice && undoTo && canEdit && (
         <Form action={stewardAction}>
           <Hidden name="stewardId" value={undoTo === "none" ? "" : undoTo} />
-          <ConfirmButton tone="change" title="Undo the Steward Change?" body={undoTo === "none" ? `${d.name} goes back to having no steward.` : `${d.name} goes back to their previous steward.`} confirmLabel="Undo">
+          <ConfirmButton tone="change" title="Undo the Steward Change?" body={undoTo === "none" ? `${displayName(d.name)} goes back to having no steward.` : `${displayName(d.name)} goes back to their previous steward.`} confirmLabel="Undo">
             Undo
           </ConfirmButton>
         </Form>
@@ -100,7 +104,7 @@ export default async function DonorPage({ params, searchParams }: { params: Prom
 
       <Section label="Steward" role="people" kind="people" action={steward ? stewardSheet : undefined}>
         {steward ? (
-          <Row href={`/org/${slug}/members/${steward.id}`} leading={<Avatar name={steward.name} />} title={steward.name} meta={`${personLabel(steward)} · ${steward.email}`} trailing={<Chevron />} wrap />
+          <Row href={`/org/${slug}/members/${steward.id}`} leading={<Avatar name={steward.name} />} title={steward.name} meta={[personLabel(steward), steward.email].filter(Boolean).join(" · ")} trailing={<Chevron />} wrap />
         ) : (
           <EmptyState kind="people" title="No Steward" action={stewardSheet} />
         )}
@@ -130,8 +134,8 @@ export default async function DonorPage({ params, searchParams }: { params: Prom
           kind="people"
           role="people"
           emphasis="bold"
-          title="Sits on a Board"
-          meta={seat.role_title ?? seat.name}
+          title={seat.status === "active" ? "Sits on a Board" : "Board Seat"}
+          meta={[seat.role_title, seat.status === "active" ? null : SEAT_STATUS_LABEL[seat.status]].filter(Boolean).join(" · ") || undefined}
           trailing={<Chevron />}
         />
       )}

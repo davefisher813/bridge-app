@@ -28,7 +28,8 @@ export function grantAttention(g: GrantDates, today: string): GrantAttention | n
   const passed = (d: string | null): d is string => !!d && d <= today;
   if (g.status === "declined" || g.status === "closed") return null;
   if (g.status === "awarded") return passed(g.report_due_on) ? { kind: "report", on: g.report_due_on } : null;
-  if (!g.applied_on && passed(g.deadline_on)) return { kind: "deadline", on: g.deadline_on };
+  // Applied is a status as well as a date, and the form takes it without one.
+  if (g.status === "researching" && !g.applied_on && passed(g.deadline_on)) return { kind: "deadline", on: g.deadline_on };
   if (g.status !== "researching" && passed(g.decision_expected_on)) return { kind: "decision", on: g.decision_expected_on };
   return null;
 }

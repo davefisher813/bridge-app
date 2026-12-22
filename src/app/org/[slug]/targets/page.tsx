@@ -18,7 +18,7 @@ import {
 import { loadFitsForPairs, rowToFit } from "@/lib/data/fits";
 import type { FitTag } from "@/lib/fit/types";
 import { committedByAthlete, effectiveStatus, isPlacedStatus, isScoredStatus, placementAthlete } from "@/lib/placement";
-import { AddButton, BulkAction, BulkCheck, BulkSelect, EmptyState, Label, LinkButton, Row, Score, Screen, Section, SelectField, TextLink } from "@/components/kit";
+import { AddButton, BulkAction, BulkCheck, BulkSelect, EmptyState, Label, LinkButton, Row, Score, Screen, Section, SelectField, TextLink, Notice } from "@/components/kit";
 import { bulkChangeTargetStatus, bulkRemoveTargets } from "@/lib/actions/targetsBulk";
 import { BULK_STATUSES } from "@/lib/bulk/targets";
 import { SearchField } from "@/components/SearchField";
@@ -65,7 +65,7 @@ function unwrap<T>(value: T | T[] | null): T | null {
 // the action that changed an input recomputes them). A placed or
 // Inactive athlete has no row and shows their status where the score
 // would sit.
-export default async function BoardPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; status?: string; athlete?: string }> }) {
+export default async function BoardPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; status?: string; athlete?: string; notice?: string; error?: string }> }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const q = sp.q?.trim().toLowerCase() ?? "";
@@ -174,6 +174,8 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       lede={narrowedBy ? `${shown.length} of ${rows.length}, ${narrowedBy}` : undefined}
       action={canEdit ? <AddButton href={`/org/${slug}/targets/new`} label="Add" /> : undefined}
     >
+      {/* What a bulk change did, and what it skipped, lands here. */}
+      {(sp.notice || sp.error) && <Notice tone={sp.error ? "danger" : "success"} title={sp.error ?? sp.notice} />}
       {narrowedBy && <TextLink href={`/org/${slug}/targets`}>Show Every Target</TextLink>}
       {(rows.length > 5 || q) && <SearchField initial={q} placeholder="An athlete, a school, a sport or a coach" />}
       {shown.length === 0 ? (
