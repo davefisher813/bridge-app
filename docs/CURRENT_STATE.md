@@ -1,11 +1,18 @@
 # Current state
 
-Last updated: 2026-12-08. `main` is deployed to production on Vercel
-(commit-app-nu.vercel.app). Migrations 0001 to 0082 are on disk and applied on production (0078,
-files follow the real user, merged into main Dec 5 from its branch).
+Last updated: 2026-12-22. `main` is deployed to production on Vercel
+(commit-app-nu.vercel.app). Migrations 0001 to 0084 are on disk and applied on production.
 Replaced wholesale when this changes meaningfully, never appended to.
 
-**2026-12-05 to 08, the Dec 4 finish order.** 640 schools (Tulane,
+**2026-12-22, the logic sweep.** One source for each answer: an athlete's
+status and level (`src/lib/placement.ts`, `src/lib/standing.ts`), board
+money (`src/lib/governance/giveGet.ts`), whole reads past 1,000 rows
+(`src/lib/data/readAll.ts`), a seat's name (`src/lib/data/seatNames.ts`).
+Matching reads its contract correctly (engine version 5). 995 schools, the
+whole NCAA baseball map. Five new law files; the account is in
+docs/DECISIONS.md, 2026-12-22, with the questions left for Dave.
+
+**2026-12-05 to 08, the Dec 4 finish order.** 640 schools then (Tulane,
 Alabama State, Bethune-Cookman, Grambling State and Tampa added; they are
 scored at the next Recalculate Every Match). The college-list import reads
 a full name as the short name on file (`src/lib/schools/names.ts`). A

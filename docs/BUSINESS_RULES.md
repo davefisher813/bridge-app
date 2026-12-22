@@ -258,6 +258,15 @@ these in production; rules like this change by NCAA vote.
 Seven statuses, app-validated free text (`ATHLETE_STATUSES`): Active,
 Committed, Enrolled, Transferring, Graduated, Drafted, Inactive.
 
+- **How they were recruited is not where they are.** `recruit_type` says
+  how an athlete is being recruited and never changes on its own. Where
+  they are now (High School, High School Graduate, College, College
+  Graduate, Drafted, or a kind of transfer) is `levelOf` in
+  `src/lib/standing.ts`. A high school class graduates on July 1 of its
+  year. A committed high school recruit whose first enrollment date has
+  arrived reads Enrolled. A transfer's date is the first college's, so it
+  never moves them (2026-12-22).
+
 - **Placed** (Committed, Enrolled, Graduated, Drafted): recruiting is
   done. No score anywhere. The profile shows where they went in place
   of the stage stepper, and Matches disappears.

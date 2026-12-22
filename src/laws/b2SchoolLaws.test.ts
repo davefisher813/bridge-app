@@ -19,6 +19,9 @@ describe("LAW: one spelling per conference (B2)", () => {
     expect(canonicalConference("america east")).toBe("america east");
     expect(canonicalConference("The Ivy League")).toBe("Ivy League");
     expect(canonicalConference("NJAC")).toBe("New Jersey Athletic Conference");
+    // One league, renamed July 1, 2026: the old name never comes back.
+    expect(canonicalConference("MAAC")).toBe("Metro Conference");
+    expect(canonicalConference("Metro Atlantic Athletic Conference")).toBe("Metro Conference");
     expect(canonicalConference("  ")).toBeNull();
     for (const canon of Object.values(CONFERENCE_ALIASES)) expect(CONFERENCE_ALIASES[canon.toLowerCase()]).toBeUndefined();
   });

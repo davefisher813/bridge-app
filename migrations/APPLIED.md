@@ -103,7 +103,7 @@ to be applied).
 | 0081_fundraising_year_budget.sql | applied | 20261129000354 0081_fundraising_year_budget |
 | 0082_docai_usage_failures.sql | applied | 20261129013249 0082_docai_usage_failures |
 | 0083_member_giving_year_budget.sql | applied | 20261216055027 0083_member_giving_year_budget |
-| 0084_member_program_current_status.sql | pending | written 2026-12-22, applied with the logic sweep |
+| 0084_member_program_current_status.sql | applied | 20261222232955 0084_member_program_current_status |
 
 ## Found on production, not in any migration file (2026-11-05)
 
