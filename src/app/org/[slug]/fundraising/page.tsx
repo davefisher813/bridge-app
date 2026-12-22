@@ -27,7 +27,7 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { Body, Chevron, EmptyState, LinkButton, Notice, Row, Screen, Section, Stack, Stat, StatRow } from "@/components/kit";
-import { formatMoney, formatMoneyShort, resolveYearBudgetCents, summarize, yearlyRollup } from "@/lib/fundraising/rollup";
+import { formatMoney, formatMoneyShort, resolveYearBudgetCents, summarize, yearlyRollup, percentOf, pledgesPromisedIn } from "@/lib/fundraising/rollup";
 import { toBudgetLines, toGifts, toPledges, type BudgetRow, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 
 export const dynamic = "force-dynamic";
@@ -76,12 +76,15 @@ export default async function FundraisingPage({
   const budget = toBudgetLines(budgetRows as BudgetRow[] | null);
   const campaigns = campaignCount ?? 0;
 
-  const s = summarize({ gifts, pledges, budget, fiscalYear, today });
+  // The year's own pledges: this section is headed by the year, and showed
+  // every pledge ever made under all of them (2026-12-22). All Years, below,
+  // carries the lot.
+  const s = summarize({ gifts, pledges: pledgesPromisedIn(pledges, fiscalYear), budget, fiscalYear, today });
   // Every year at once, and all of them together, so the top of the page
   // cannot read zero while an earlier year holds real money.
   const all = yearlyRollup(gifts, pledges, currentYear);
   const budgetCents = resolveYearBudgetCents(yearBudget?.amount, s.totalBudgetCents);
-  const budgetPercent = budgetCents > 0 ? Math.round((s.totalCashCents / budgetCents) * 100) : null;
+  const budgetPercent = percentOf(s.totalCashCents, budgetCents);
 
   if (gifts.length === 0 && pledges.length === 0) {
     return (

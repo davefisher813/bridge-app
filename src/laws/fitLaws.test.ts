@@ -118,8 +118,12 @@ describe("LAW: one bad field on a school never erases the good ones beside it", 
   // majorAvailability as a sentence. With an object-level fallback, each
   // wiped its whole column, and 42 schools lost their cost data to the
   // engine with no error anywhere.
-  it("a wrong-typed scholarship value keeps the costs", () => {
-    const f = parseSchoolFinancials({ athleticScholarship: true, instateTotal: 50000, outstateTotal: 60000 });
+  it("a yes or no scholarship is read the way Dave mapped it, and a value that is neither keeps the costs", () => {
+    // 2026-09-26: yes is partial, no is none. 38 D1 and D2 schools hold one
+    // (2026-12-22) and lost their financial part to it.
+    expect(parseSchoolFinancials({ athleticScholarship: true }).athleticScholarship).toBe("partial");
+    expect(parseSchoolFinancials({ athleticScholarship: false }).athleticScholarship).toBe("none");
+    const f = parseSchoolFinancials({ athleticScholarship: 7, instateTotal: 50000, outstateTotal: 60000 });
     expect(f.athleticScholarship).toBeUndefined();
     expect(f.instateTotal).toBe(50000);
     expect(f.outstateTotal).toBe(60000);

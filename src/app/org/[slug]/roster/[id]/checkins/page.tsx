@@ -37,7 +37,7 @@ export default async function CheckinsPage({ params }: { params: Promise<{ slug:
 
   const supabase = await createClient();
   const [{ data: athlete }, { data: checkinRows }, staff, { data: committedRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, advisor_id, status, detail, draft_team, draft_round, draft_year").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
+    supabase.from("athletes").select("id, name, advisor_id, status, recruit_type, first_full_time_enrollment, detail, draft_team, draft_round, draft_year").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
     supabase.from("athlete_checkins").select("id, kind, occurred_on, notes, advisor_id, photo_path").eq("org_id", org.id).eq("athlete_id", id).order("occurred_on", { ascending: false }),
     loadStaff(supabase, org.id),
     supabase.from("recruiting_targets").select("id, status").eq("org_id", org.id).eq("athlete_id", id).eq("status", "Committed"),

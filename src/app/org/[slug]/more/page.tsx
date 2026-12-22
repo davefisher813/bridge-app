@@ -3,7 +3,7 @@ import { getOrgBySlug, getOrgMemberships } from "@/lib/org/membership";
 import { managesAccess } from "@/lib/org/master";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { signout } from "@/lib/auth/actions";
-import { labelForRole } from "@/lib/org/roleLabels";
+import { personLabel } from "@/lib/org/roleLabels";
 import { Button, ConfirmButton, Form, Label, Notice, Divider, Row, Screen, Section, Stack } from "@/components/kit";
 import { PresetForm } from "@/components/PresetForm";
 import { YourNameForm } from "@/components/YourNameForm";
@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dollars, loadMonthSpend } from "@/lib/data/docaiUsage";
 import { recalculateAllMatches, setScoringPreset } from "@/lib/actions/matching";
 import { DEFAULT_PRESET, PRESETS, type ScoringPreset } from "@/lib/fit/contract";
+import { visibleEmail } from "@/lib/org/noEmail";
 
 // Everything that isn't Today/Athletes/Board: the people, the program,
 // the reference data, the matching blend, Bridge's modules, who you are,
@@ -119,7 +120,7 @@ export default async function MorePage({ params, searchParams }: { params: Promi
         )}
         {seesSpend && (user.role === "owner" ? <DocaiBudgetForm action={setDocaiBudget.bind(null, slug)} currentCents={org.docaiBudgetCents} /> : <Label>{`Budget ${dollars(org.docaiBudgetCents)} a month · set by an Admin`}</Label>)}
         {canStartOrg && <Row href="/orgs/new" kind="org" role="place" title="Start Another Organization" wrap />}
-        <Row kind="settings" role="people" title={user.full_name || user.email} meta={`${labelForRole(user.role)} at ${org.name}`} wrap />
+        <Row kind="settings" role="people" title={user.full_name || visibleEmail(user.email)} meta={`${personLabel(user)} at ${org.name}`} wrap />
         <YourNameForm slug={slug} returnTo={`/org/${slug}/more`} fullName={user.full_name} />
         <SetPasswordForm returnTo={`/org/${slug}/more`} />
         <Form action={signout}>

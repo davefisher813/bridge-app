@@ -13,14 +13,26 @@ import { GRADE_KEYS, GRADE_WEIGHT, GRADE_WEIGHT_DEFAULT, NEAR_FACTOR, POP_TIME_F
 import { combinedConfidence } from "./metrics";
 
 
+// Abbreviations as whole words, and the words themselves: a bare P at the
+// end of a word made a "Shortstop" a pitcher (2026-12-22).
 export function baseballPositionGroup(position: string | undefined): string | null {
   const pos = (position || "").toUpperCase();
-  if (/LHP/.test(pos)) return "lhp";
-  if (/RHP|SP|RP|P\b/.test(pos)) return "rhp";
-  if (/SS|2B|CF|MIF/.test(pos)) return "middle_inf";
-  if (/1B|3B|LF|RF|DH|OF/.test(pos)) return "corner";
-  if (/C\b|CATCH/.test(pos)) return "catcher";
+  if (/\bLHP\b|\bLEFT[- ]?HANDED PITCHER/.test(pos)) return "lhp";
+  if (/\b(RHP|SP|RP|P)\b|PITCHER/.test(pos)) return "rhp";
+  if (/\b(SS|2B|CF|MIF)\b|SHORT ?STOP|SECOND BASE|CENTER ?FIELD|MIDDLE INFIELD/.test(pos)) return "middle_inf";
+  if (/\b(1B|3B|LF|RF|DH|OF)\b|FIRST BASE|THIRD BASE|OUTFIELD|LEFT ?FIELD|RIGHT ?FIELD|DESIGNATED HITTER/.test(pos)) return "corner";
+  if (/\bC\b|CATCH/.test(pos)) return "catcher";
   return null;
+}
+
+// Does a school play this sport. A school that lists none is unknown, not
+// a no. The engine and every screen that filters by sport ask here: the
+// screens compared the words exactly, so "Men's Baseball" was scored and
+// then hidden.
+export function sponsorsSport(sponsored: readonly string[] | null | undefined, sport: string | null | undefined): boolean {
+  const want = normalizeSport(sport ?? undefined);
+  if (!want || !sponsored || sponsored.length === 0) return true;
+  return sponsored.some((s) => normalizeSport(s) === want);
 }
 
 interface CheckResult {
@@ -141,7 +153,7 @@ function primaryFloor(posGroup: string, m: Record<string, number>, tierBm: { fbM
 export function scoreAthletic(athlete: Athlete, school: School): DimensionResult {
   const sport = normalizeSport(athlete.sport);
 
-  if (sport && school.sportsSponsored.length > 0 && !school.sportsSponsored.map((s) => normalizeSport(s)).includes(sport)) {
+  if (!sponsorsSport(school.sportsSponsored, athlete.sport)) {
     return { score: 0, confidence: "high", veto: true, reasons: [], warnings: [`School does not sponsor ${athlete.sport || "this sport"}`] };
   }
 
@@ -175,7 +187,8 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
   if (sport === "baseball" || sport === "softball") {
     const posGroup = baseballPositionGroup(athlete.position);
     if (!posGroup) {
-      return { score: 50, confidence: "unknown", veto: false, reasons, warnings: ["Position not set: enter position to calculate athletic fit"] };
+      const why = athlete.position?.trim() ? `Position "${athlete.position.trim()}" is not one athletic fit is scored on: use one like SS, OF, RHP or C` : "Position not set: enter position to calculate athletic fit";
+      return { score: 50, confidence: "unknown", veto: false, reasons, warnings: [why] };
     }
     const posData = BASEBALL_SOFTBALL_POSITIONS.find((p) => p.id === posGroup);
     const tierBm = posData?.metrics.find((bm) => bm.tier === tier);
@@ -191,14 +204,16 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
       record(runCheck(m.fbVelo, tierBm.fbIdeal ?? 0, false, "FB velo", " mph", (tierBm.fbMin ?? 0) / (tierBm.fbIdeal || 1)), "fbVelo");
       record(runCheck(m.strikePct, STRIKE_PCT_TARGET, false, "Strike %", "%"), "strikePct");
     } else {
-      record(runCheck(m.sixty, tierBm.sixtyMax ?? 0, true, "60 time", "s", (tierBm.sixtyIdeal ?? 0) / (tierBm.sixtyMax || 1)), "sixty");
-      if (tierBm.exitVelo) record(runCheck(m.exitVelo, tierBm.exitVelo, false, "Exit velo", " mph", 1 - 5 / tierBm.exitVelo), "exitVelo");
+      // Near is within 8% of the target (docs/MATCHING_CONTRACT.md section
+      // 3), the default. These three carried a narrower one of their own.
+      record(runCheck(m.sixty, tierBm.sixtyMax ?? 0, true, "60 time", "s"), "sixty");
+      if (tierBm.exitVelo) record(runCheck(m.exitVelo, tierBm.exitVelo, false, "Exit velo", " mph"), "exitVelo");
       // Bridge's original fell back to exitVelo when infieldVelo was
       // missing (armV = m.infieldVelo||m.exitVelo) - that reused one
       // measurable as a stand-in for an unrelated one. armVelo is the
       // logged metric; infieldVelo is read for rows written before the log.
       const armThresh = posGroup === "middle_inf" || posGroup === "corner" ? tierBm.armInf : tierBm.armOf ?? tierBm.armInf;
-      if (armThresh) record(runCheck(m.armVelo ?? m.infieldVelo, armThresh, false, "Arm strength", " mph", 1 - 5 / armThresh), "armVelo");
+      if (armThresh) record(runCheck(m.armVelo ?? m.infieldVelo, armThresh, false, "Arm strength", " mph"), "armVelo");
       if (posGroup === "catcher" && tierBm.popTime) record(runCheck(m.popTime, tierBm.popTime, true, "Pop time", "s"), "popTime");
     }
   } else {

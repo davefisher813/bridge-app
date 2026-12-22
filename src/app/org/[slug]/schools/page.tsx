@@ -17,6 +17,8 @@ import { createClient } from "@/lib/supabase/server";
 import { AddButton, Body, LinkButton, Notice, Row, Screen, Section, Stack } from "@/components/kit";
 import { SchoolDirectory } from "@/components/SchoolDirectory";
 import { loadDirectory } from "@/lib/data/schoolDirectory";
+import { isRecruiting } from "@/lib/counts/attention";
+import { committedByAthlete, effectiveStatus, placementAthlete, type StatusRow } from "@/lib/placement";
 
 export const dynamic = "force-dynamic";
 
@@ -37,20 +39,25 @@ export default async function SchoolsPage({ params, searchParams }: { params: Pr
   const supabase = await createClient();
   const [directory, { data: targetRows }, { count: coachCount }] = await Promise.all([
     loadDirectory(supabase, { q, division, state, conference, major }),
-    supabase.from("recruiting_targets").select("school_id, status, athletes(deleted_at)").eq("org_id", org.id),
+    supabase.from("recruiting_targets").select("id, athlete_id, school_id, status, athletes(status, recruit_type, first_full_time_enrollment, deleted_at)").eq("org_id", org.id),
     // The coaches total, counted from the directory's coach rows (B2).
     supabase.from("college_coaches").select("id", { count: "exact", head: true }),
   ]);
   // A removed athlete's targets stay on file but count for nothing here,
   // the same as on the school page and the board.
-  type TargetCount = { school_id: string; status: string; athletes: { deleted_at: string | null } | { deleted_at: string | null }[] | null };
-  const onRoster = (t: TargetCount) => {
+  type CountAthlete = StatusRow & { deleted_at: string | null };
+  type TargetCount = { id: string; athlete_id: string; school_id: string; status: string; athletes: CountAthlete | CountAthlete[] | null };
+  const committed = committedByAthlete((targetRows ?? []) as TargetCount[]);
+  // Still being recruited, by the one rule: a school whose only athlete here
+  // has committed, enrolled or graduated is where they went, not a school
+  // anybody is recruiting.
+  const recruitingHere = (t: TargetCount) => {
     const a = Array.isArray(t.athletes) ? (t.athletes[0] ?? null) : t.athletes;
-    return !a?.deleted_at;
+    return !!a && !a.deleted_at && isRecruiting(effectiveStatus(placementAthlete(a), committed.get(t.athlete_id) ?? []));
   };
   // A school every athlete is Not Interested in (picked, or closed by a
   // commitment) is not being recruited, so it is not counted either.
-  const targets = ((targetRows ?? []) as TargetCount[]).filter((t) => onRoster(t) && t.status !== "Not Interested");
+  const targets = ((targetRows ?? []) as TargetCount[]).filter((t) => recruitingHere(t) && t.status !== "Not Interested");
 
   const countBySchool = new Map<string, number>();
   for (const t of targets) countBySchool.set(t.school_id, (countBySchool.get(t.school_id) ?? 0) + 1);

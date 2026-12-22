@@ -4,11 +4,13 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { removeGift, updateGift } from "@/lib/actions/fundraising";
-import { GiftForm, type BoardMemberOption, type OpenPledge } from "@/components/GiftForm";
+import { GiftForm, type OpenPledge } from "@/components/GiftForm";
 import { outstandingOn, toCents } from "@/lib/fundraising/rollup";
 import { centsToDecimalString } from "@/lib/validation/gift";
 import { toGifts, toPledges, type GiftRow, type PledgeRow } from "@/lib/data/fundraisingAdapters";
 import { ConfirmButton, Form, Notice, Screen, Section } from "@/components/kit";
+import { loadSeatOptions } from "@/lib/data/seatOptions";
+import { displayName } from "@/lib/copy/personName";
 
 export const dynamic = "force-dynamic";
 
@@ -57,26 +59,17 @@ export default async function EditGiftPage({ params, searchParams }: { params: P
 
   // The donor list, plus this gift's own donor even if they have since
   // been removed, so saving does not quietly make the gift anonymous.
-  const donors = ((donorRows ?? []) as { id: string; name: string; deleted_at: string | null }[]).filter((d) => !d.deleted_at || d.id === g.donor_id).map((d) => ({ id: d.id, name: d.name }));
+  const donors = ((donorRows ?? []) as { id: string; name: string; deleted_at: string | null }[]).filter((d) => !d.deleted_at || d.id === g.donor_id).map((d) => ({ id: d.id, name: displayName(d.name) }));
 
   // Open pledges with what each still owes, not counting this gift, and
   // the pledge this gift already pays even if it now reads as settled.
   const payments = toGifts(paymentRows as GiftRow[] | null).filter((p) => p.id !== g.id);
   const openPledges: OpenPledge[] = toPledges(pledgeRows as PledgeRow[] | null)
     .filter((p) => p.status === "open" || p.id === g.pledge_id)
-    .map((p) => ({ id: p.id, donorId: p.donorId, donorName: donors.find((d) => d.id === p.donorId)?.name ?? "Unknown", outstandingCents: outstandingOn(p, payments) }))
+    .map((p) => ({ id: p.id, donorId: p.donorId, donorName: donors.find((d) => d.id === p.donorId)?.name ?? "Unknown", outstandingCents: outstandingOn(p.id === g.pledge_id && p.status === "fulfilled" ? { ...p, status: "open" } : p, payments) }))
     .filter((p) => p.outstandingCents > 0 || p.id === g.pledge_id);
 
-  let boardMembers: BoardMemberOption[] = [];
-  if (org.modules.board_governance) {
-    const { data } = await supabase.from("board_members").select("id, name, status, boards(name)").eq("org_id", org.id).order("name");
-    boardMembers = ((data ?? []) as Array<{ id: string; name: string; status: string; boards: { name: string } | { name: string }[] | null }>)
-      .filter((m) => m.status === "active" || m.id === g.solicited_by)
-      .map((m) => {
-        const board = Array.isArray(m.boards) ? m.boards[0] : m.boards;
-        return { id: m.id, name: m.name, boardName: board?.name ?? "Board" };
-      });
-  }
+  const boardMembers = await loadSeatOptions(supabase, org, g.solicited_by);
 
   return (
     <Screen title="Edit Gift" back={{ href: `/org/${slug}/fundraising/gifts`, label: "Gifts" }}>

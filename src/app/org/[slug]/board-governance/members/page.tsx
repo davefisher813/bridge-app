@@ -69,18 +69,16 @@ export default async function AllSeatsPage({
   // and sorts to the end rather than to the front: nothing is expected
   // of it, so it is not the chair's problem.
   const byNeed = [...active].sort((a, a2) => {
-    const pa = view.progressByMember.get(a.id)?.percent;
-    const pb = view.progressByMember.get(a2.id)?.percent;
-    if (pa === null || pa === undefined) return 1;
-    if (pb === null || pb === undefined) return -1;
-    return pa - pb || a.name.localeCompare(a2.name);
+    const pa = view.progressByMember.get(a.id)?.percent ?? Infinity;
+    const pb = view.progressByMember.get(a2.id)?.percent ?? Infinity;
+    return (pa === pb ? 0 : pa - pb) || a.name.localeCompare(a2.name);
   });
 
   const rank = (s: SeatStatus) => (s === "prospect" ? 0 : s === "emeritus" ? 1 : 2);
   const byStatus = [...other].sort((a, b) => rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
 
-  const committedCents = active.reduce((s, m) => s + m.commitmentCents, 0);
-  const raisedCents = active.reduce((s, m) => s + (view.progressByMember.get(m.id)?.totalCents ?? 0), 0);
+  // The same committed and delivered the Boards header prints.
+  const { committedCents, raisedCents } = view;
   const meeting = active.filter((m) => view.progressByMember.get(m.id)?.met).length;
   const shortfall = Math.max(0, committedCents - raisedCents);
 
@@ -97,8 +95,8 @@ export default async function AllSeatsPage({
         <>
           {active.length > 0 && (
             <Note title={`${meeting} of ${active.length} active ${active.length === 1 ? "seat has" : "seats have"} met their commitment`}>
-              {formatMoney(raisedCents)} of {formatMoney(committedCents)} committed.
-              {shortfall > 0 ? ` ${formatMoney(shortfall)} outstanding across the board.` : ""}
+              {committedCents > 0 ? `${formatMoney(raisedCents)} delivered of ${formatMoney(committedCents)} committed.` : `${formatMoney(raisedCents)} delivered. No pledges this year.`}
+              {shortfall > 0 ? ` ${formatMoney(shortfall)} to go.` : ""}
             </Note>
           )}
 

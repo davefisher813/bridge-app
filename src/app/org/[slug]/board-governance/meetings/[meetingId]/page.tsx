@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { longDate } from "@/lib/copy/dates";
 import { attachMeetingDocument, detachMeetingDocument, removeMeeting } from "@/lib/actions/meetings";
 import { formatLabelOf } from "@/lib/vault/format";
-import { isLifecycle, type Lifecycle } from "@/lib/vault/lifecycle";
+import { documentState, outcomeOf } from "@/lib/vault/lifecycle";
 import { LifecycleChip } from "@/components/LifecycleChip";
 import { Button, ConfirmButton, DownloadLink, EmptyState, Form, LinkButton, Notice, Prose, Row, Screen, Section, SelectField, Stack } from "@/components/kit";
 
@@ -22,6 +22,7 @@ interface DocRow {
   format: string | null;
   media_type: string;
   lifecycle: string;
+  provenance?: unknown;
   original_paths: string[] | null;
   storage_paths: string[] | null;
 }
@@ -42,7 +43,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   const [{ data: m }, { data: links }, { data: docs }] = await Promise.all([
     supabase.from("board_meetings").select("id, title, meets_on, location, notes, boards(name)").eq("id", meetingId).eq("org_id", org.id).maybeSingle(),
     supabase.from("board_meeting_documents").select("document_id, created_at").eq("meeting_id", meetingId).eq("org_id", org.id).order("created_at", { ascending: true }),
-    supabase.from("documents").select("id, file_name, title, format, media_type, lifecycle, original_paths, storage_paths").eq("org_id", org.id).order("created_at", { ascending: false }).limit(200),
+    supabase.from("documents").select("id, file_name, title, format, media_type, lifecycle, provenance, original_paths, storage_paths").eq("org_id", org.id).order("created_at", { ascending: false }).limit(200),
   ]);
   if (!m) notFound();
   const meeting = m as { id: string; title: string; meets_on: string; location: string | null; notes: string | null; boards: { name: string } | { name: string }[] | null };
@@ -53,7 +54,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   // off the meeting without a word.
   const linkIds = ((links ?? []) as { document_id: string }[]).map((l) => l.document_id);
   const { data: attachedRows } = linkIds.length
-    ? await supabase.from("documents").select("id, file_name, title, format, media_type, lifecycle, original_paths, storage_paths").eq("org_id", org.id).in("id", linkIds)
+    ? await supabase.from("documents").select("id, file_name, title, format, media_type, lifecycle, provenance, original_paths, storage_paths").eq("org_id", org.id).in("id", linkIds)
     : { data: [] };
   const byId = new Map(((attachedRows ?? []) as DocRow[]).map((d) => [d.id, d]));
   const attached = linkIds.map((docId) => byId.get(docId)).filter((d): d is DocRow => !!d);
@@ -85,7 +86,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
                 role="place"
                 title={documentDisplayName(d)}
                 meta={formatLabelOf(d.format, d.media_type)}
-                trailing={<LifecycleChip lifecycle={(isLifecycle(d.lifecycle) ? d.lifecycle : "needs_review") as Lifecycle} />}
+                trailing={<LifecycleChip lifecycle={documentState(d.lifecycle, outcomeOf(d.provenance))} />}
                 wrap
               />
               {files.length > 0 && <DownloadLink href={`/org/${slug}/documents/${d.id}/download?n=1`}>Download {documentDisplayName(d)}</DownloadLink>}

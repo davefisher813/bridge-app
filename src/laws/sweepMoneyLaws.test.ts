@@ -147,7 +147,7 @@ describe("3. year-scoped totals link to a ledger narrowed the same way", () => {
     // Brought In leaves out the seat's own gifts (gf1 is the chair's own
     // and also credited to them), the same way give/get counts it.
     const by = text(await giftsPage({ by: IDS.boardMember, year: "2026" }));
-    expect(by).toMatch(/brought in by Fixture Chair · 2026 · 1 gift · \$300 cash/);
+    expect(by).toMatch(/brought in by Example Member · 2026 · 1 gift · \$300 cash/);
   });
 
   it("the overview, the donor and the seat link with the year (and the donor or seat)", async () => {
@@ -176,7 +176,7 @@ describe("4. links into another module only when it is on", () => {
   it("a seat with Fundraising off links nowhere in /fundraising", async () => {
     org().modules.donor_fundraising = false;
     const seat = await seatPage();
-    expect(seat).toContain("Fixture Chair");
+    expect(seat).toContain("Example Member");
     expect(seat).not.toContain("/fundraising/");
   });
 
@@ -205,7 +205,7 @@ describe("5. a seat linked to a removed donor keeps the link through an edit", (
   it("saving it keeps donor_id; a removed donor still cannot be newly picked", async () => {
     donor(IDS.donor).deleted_at = "2026-09-01T00:00:00Z";
     const { updateBoardSeat, addBoardSeat } = await import("@/lib/actions/governance");
-    const r = await run(() => updateBoardSeat(S, IDS.board, IDS.boardMember, { errors: {} }, form({ name: "Fixture Chair", status: "active", donorId: IDS.donor })));
+    const r = await run(() => updateBoardSeat(S, IDS.board, IDS.boardMember, { errors: {} }, form({ name: "Example Member", status: "active", donorId: IDS.donor })));
     expect(r.redirect).toMatch(/notice=/);
     expect(writesTo(writes, "board_members", "update")[0]?.rows[0]).toMatchObject({ donor_id: IDS.donor });
 

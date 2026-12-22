@@ -58,13 +58,17 @@ export default async function OrgSettingsPage({ params, searchParams }: { params
   const recent = status.lines.filter((l) => l.state !== "cut").slice(-5).reverse();
   const modules = OPTIONAL_MODULES.map((key) => ({ key, title: MODULE_LABEL[key].title, hint: MODULE_LABEL[key].hint, on: org.modules[key] }));
 
+  // Who marks an area Ready when nobody is named for it (B3, 2026-11-28):
+  // with a Master Account, they and the advisors; without one, any Admin.
+  const readyWithoutApprover = org.masterUserId ? "the Master Account and each athlete's advisor mark" : "any Admin marks";
+
   return (
     <Screen title="Organization Settings" back={{ href: `/org/${slug}/more`, label: "More" }} lede={org.name}>
       {(notice || error) && <Notice tone={error ? "danger" : "success"} title={error ?? notice} />}
       {notice && undoIn && (
         <Form action={setDocApprover.bind(null, slug, undoIn)}>
           <Hidden name="approverId" value={undoTo === "none" ? "" : undoTo!} />
-          <ConfirmButton tone="change" title="Undo the Approver Change?" body={undoTo === "none" ? `The ${AREA_LABEL[undoIn]} goes back to Nobody Yet, and any Admin marks ${AREA_COVERS[undoIn].toLowerCase()} Ready.` : `The ${AREA_LABEL[undoIn]} goes back to who held it before.`} confirmLabel="Undo">
+          <ConfirmButton tone="change" title="Undo the Approver Change?" body={undoTo === "none" ? `The ${AREA_LABEL[undoIn]} goes back to Nobody Yet, and ${readyWithoutApprover} ${AREA_COVERS[undoIn].toLowerCase()} Ready.` : `The ${AREA_LABEL[undoIn]} goes back to who held it before.`} confirmLabel="Undo">
             Undo
           </ConfirmButton>
         </Form>
@@ -85,7 +89,7 @@ export default async function OrgSettingsPage({ params, searchParams }: { params
                 trigger="Transfer"
                 searchLabel="Search Admins"
                 currentId={me.id}
-                choices={admins.filter((a) => a.id !== me.id).map((a) => ({ id: a.id, title: a.name, meta: `${personLabel(a)} · ${a.email}`, keywords: a.email }))}
+                choices={admins.filter((a) => a.id !== me.id).map((a) => ({ id: a.id, title: a.name, meta: [personLabel(a), a.email].filter(Boolean).join(" · "), keywords: a.email }))}
                 empty="Nobody else here is an Admin. Invite one under Members first."
                 confirm="Make {choice} the master account? Only they will change who has access, including yours."
               />
@@ -126,10 +130,10 @@ export default async function OrgSettingsPage({ params, searchParams }: { params
                   searchLabel="Search Admins"
                   currentId={held?.id ?? null}
                   clearLabel={held ? "Clear Approver" : undefined}
-                  choices={admins.map((a) => ({ id: a.id, title: a.name, meta: `${personLabel(a)} · ${a.email}`, keywords: a.email }))}
+                  choices={admins.map((a) => ({ id: a.id, title: a.name, meta: [personLabel(a), a.email].filter(Boolean).join(" · "), keywords: a.email }))}
                   empty="Nobody here can approve yet. Invite an Admin under Members."
-                  confirm={`Make {choice} the ${AREA_LABEL[area]}? Only they will mark ${AREA_COVERS[area].toLowerCase()} Ready.${held ? ` ${held.name} stops approving them.` : ""}`}
-                  clearConfirm={`Clear the ${AREA_LABEL[area]}? Nobody is named, and any Admin marks ${AREA_COVERS[area].toLowerCase()} Ready.`}
+                  confirm={`Make {choice} the ${AREA_LABEL[area]}? ${org.masterUserId ? `They mark ${AREA_COVERS[area].toLowerCase()} Ready as well as the Master Account and each athlete's advisor.` : `Only they will mark ${AREA_COVERS[area].toLowerCase()} Ready.`}${held ? ` ${held.name} stops approving them.` : ""}`}
+                  clearConfirm={`Clear the ${AREA_LABEL[area]}? Nobody is named, and ${readyWithoutApprover} ${AREA_COVERS[area].toLowerCase()} Ready.`}
                 />
               }
               wrap

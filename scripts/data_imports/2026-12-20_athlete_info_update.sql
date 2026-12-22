@@ -60,15 +60,17 @@
 --     first. Before the metrics/notes batches ran, a soft-deleted
 --     "Henry Tolentino" athlete row was found (created Sep 20, 2026,
 --     deleted Oct 31, 2026, zero linked documents/metrics/notes/
---     guardians/targets/assignments, no activity_log row explaining the
---     deletion). The new duplicate was removed and the original row was
+--     guardians/targets/assignments). CORRECTED 2026-12-22: this first
+--     said no activity_log row explained the deletion. One does: he was
+--     removed on purpose that day as a coach, not an athlete, so the
+--     restore below was a mistake, left for Alfred. The new duplicate was removed and the original row was
 --     restored and updated instead, keeping its own richer transfer
 --     detail (Monroe University, collegeGpa 3.3) rather than overwriting
 --     it with the document's own figure (College GPA 3.0, flagged as an
 --     unresolved conflict in his note instead).
 --
--- Result: 40 athletes (38 already in the app + Ryan Lemm, new + Henry
--- Tolentino, restored), 73 athlete_metrics rows, 39 new athlete_notes
+-- Result (count corrected 2026-12-22): 28 athlete rows updated, 1 new,
+-- 1 restored, 9 given a note only, 73 athlete_metrics rows, 39 new athlete_notes
 -- rows (one per athlete covered by the source document).
 
 -- ============================================================

@@ -1,6 +1,6 @@
 import { Body, Notice, Row, Section, Stat, StatRow } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
-import { PROGRAM_TIERS } from "@/lib/fit/contract";
+import { PROGRAM_TIERS, STALE_PROFILE_DAYS } from "@/lib/fit/contract";
 import { isD3 } from "@/lib/fit/benchmarks";
 import type { School } from "@/lib/fit/types";
 
@@ -57,7 +57,7 @@ export function SchoolAcademics({ school, viewer, editHref }: { school: School; 
           every number below feeds a fit score, and a three-year-old
           tuition figure produces a confident wrong answer. The copy is
           a staff instruction, so a family or member never sees it. */}
-      {(viewer === "owner" || viewer === "staff") && staleDays !== null && staleDays >= 90 && (
+      {(viewer === "owner" || viewer === "staff") && staleDays !== null && staleDays >= STALE_PROFILE_DAYS && (
         <Notice tone="warning" title={`This Profile Is ${staleDays} Days Old`}>
           Every fit score against this school is built on the numbers below. Refresh them before anyone leans on one.
         </Notice>

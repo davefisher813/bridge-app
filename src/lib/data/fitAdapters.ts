@@ -40,6 +40,10 @@ export interface AthleteRow {
 export const ATHLETE_FIT_COLUMNS =
   "id, org_id, recruit_type, name, sport, position, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status, goal, family_budget_cents, home_state, grades, match_region";
 
+// Whether an athletes column feeds the score, so a write to it rescores.
+const FIT_INPUTS = new Set(ATHLETE_FIT_COLUMNS.split(", ").filter((c) => c !== "id" && c !== "org_id"));
+export const isFitInput = (column: string): boolean => FIT_INPUTS.has(column);
+
 // Every column the fit engine reads off a school row, for a select.
 export const SCHOOL_FIT_COLUMNS = "id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date, program_tier, state, location, majors";
 

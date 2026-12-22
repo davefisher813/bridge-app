@@ -18,7 +18,7 @@ import { Note } from "@/components/EligibilityVerdict";
 import type { RowKind } from "@/components/RowGlyph";
 import { scoreRole } from "@/components/statusHue";
 import { loadTarget } from "@/lib/data/loadTarget";
-import { isPlacedStatus } from "@/lib/placement";
+import { isPlacedStatus, isScoredStatus } from "@/lib/placement";
 import { partIsCounted } from "@/lib/fit/formula";
 import type { DimensionResult } from "@/lib/fit/types";
 
@@ -66,6 +66,13 @@ export default async function DimensionPage({ params }: { params: Promise<{ slug
   // 2026-09-26), and a direct link to a dimension is no way around that.
   // The target page shows their status instead of a score; so does this.
   if (!bundle.fit) {
+    if (isScoredStatus(bundle.athleteStatus)) {
+      return (
+        <Screen title={meta.label} back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}>
+          <EmptyState kind={meta.kind} title="Not Scored Yet" />
+        </Screen>
+      );
+    }
     const placed = isPlacedStatus(bundle.athleteStatus);
     return (
       <Screen title={meta.label} back={{ href: `/org/${slug}/targets/${id}`, label: bundle.school.name }}>

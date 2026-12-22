@@ -23,6 +23,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { SCHOOL_FIT_COLUMNS, schoolRowToFitSchool, type SchoolRow } from "@/lib/data/fitAdapters";
 import type { School } from "@/lib/fit/types";
+import { readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -80,7 +81,7 @@ function uniqSorted(xs: (string | null | undefined)[]): string[] {
 }
 
 export async function loadDirectory(supabase: Client, raw: DirectoryFilters = {}): Promise<Directory> {
-  const { data } = await supabase.from("schools").select(DIRECTORY_COLUMNS);
+  const { data } = await readAll<DirectorySchool>((from, to) => supabase.from("schools").select(DIRECTORY_COLUMNS).order("id").range(from, to));
   // The state is read from location where the row has none, and each
   // conference has one spelling (B2, 2026-11-28), so the filters offer
   // every state on file and no conference twice.

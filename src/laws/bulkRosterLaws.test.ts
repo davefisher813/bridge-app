@@ -82,8 +82,8 @@ describe("LAW: a CSV cell can never run as a formula", () => {
     expect(csvCell("O'Brien")).toBe('"O\'Brien"');
   });
   it("the roster CSV has a fixed, contact-free header", () => {
-    expect([...ROSTER_CSV_HEADER]).toEqual(["Name", "Sport", "Position", "Status", "Recruit Type", "Grad Year", "Advisor", "GPA"]);
-    const csv = rosterCsv([{ name: "=cmd()", sport: "baseball", position: null, status: "Active", recruitType: "High School", gradYear: 2028, advisor: "Pat", gpa: 3.5 }]);
+    expect([...ROSTER_CSV_HEADER]).toEqual(["Name", "Sport", "Position", "Status", "Level", "High School Grad Year", "Advisor", "GPA"]);
+    const csv = rosterCsv([{ name: "=cmd()", sport: "baseball", position: null, status: "Active", level: "High School", gradYear: 2028, advisor: "Pat", gpa: 3.5 }]);
     expect(csv).toContain(`"'=cmd()"`);
     expect(csv).toContain('"3.50"');
     expect(toCsv(["A"], [["b"]])).toBe('﻿"A"\r\n"b"\r\n');

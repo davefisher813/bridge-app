@@ -18,6 +18,7 @@ import { loadDocApprovers } from "@/lib/data/docApprovers";
 import { APPROVER_AREAS, AREA_LABEL } from "@/lib/documents/approvers";
 import { managesAccess, masterName } from "@/lib/org/master";
 import { Avatar, Body, Button, Card, CheckField, Chevron, ConfirmButton, EmptyState, Field, Form, Hidden, Label, Notice, Prose, Row, Screen, Section, SelectField, Stack } from "@/components/kit";
+import { ORG_TIME_ZONE } from "@/lib/datetime/today";
 
 interface MemberRow {
   user_id: string;
@@ -113,7 +114,7 @@ export default async function MemberPage({
   const canManage = managesAccess(org.masterUserId, me.id);
   const master = canManage ? null : await masterName(supabase, org.masterUserId);
 
-  const joined = person?.last_sign_in_at ? `joined ${new Date(member.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "invited, not signed in yet";
+  const joined = person?.last_sign_in_at ? `joined ${new Date(member.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: ORG_TIME_ZONE })}` : "invited, not signed in yet";
 
   const linkedIds = new Set(linked.map((a) => a.id));
   const linkable = athletes.filter((a) => !linkedIds.has(a.id));

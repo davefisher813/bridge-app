@@ -12,7 +12,7 @@ import type { CollegeOption, HighSchoolOption } from "@/lib/data/lookups";
 import { pickUnique } from "@/lib/lookup/nameKey";
 import { US_STATES } from "@/lib/lookup/states";
 import { F1_VISA_STATUSES, NCAA_ELIGIBILITY_STATUSES, positionsOf } from "@/lib/lookup/picklists";
-import { isClosedStatus, isPlacedStatus } from "@/lib/placement";
+import { isPlacedStatus } from "@/lib/placement";
 import { Button, CheckField, Field, Form, Grid2, Hidden, Label, LinkButton, Notice, SelectField, Stack, SuggestField, TextAreaField } from "@/components/kit";
 
 type ServerAction = (prevState: AthleteActionState, formData: FormData) => Promise<AthleteActionState>;
@@ -127,8 +127,7 @@ function handEditStatuses(current: string): string[] {
   const reachable = ATHLETE_STATUSES.filter((next) => {
     if (next === current) return true;
     if (HAND_EDIT_BLOCKED.includes(next)) return false;
-    if (isClosedStatus(current)) return false;
-    if (next === "Transferring" && isPlacedStatus(current)) return false;
+    if (isPlacedStatus(current)) return false;
     return true;
   });
   return (ATHLETE_STATUSES as readonly string[]).includes(current) ? reachable : [current, ...reachable];

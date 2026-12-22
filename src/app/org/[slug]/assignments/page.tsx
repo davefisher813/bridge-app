@@ -12,7 +12,7 @@ import {
   bulkDeleteAssignments,
   bulkReassignAssignments,
 } from "@/lib/actions/assignmentsBulk";
-import { BulkAction, BulkSelect, EmptyState, Field, Label, Screen, Section, SelectField, TextLink } from "@/components/kit";
+import { BulkAction, BulkSelect, EmptyState, Field, Label, Screen, Section, SelectField, TextLink, Notice } from "@/components/kit";
 import { displayName } from "@/lib/copy/personName";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 // Submitted and Overdue tiles land here narrowed to the group they
 // count (?show=submitted / ?show=overdue), the way a year's total opens
 // that year's gifts; a search or the grouping applies on top of it.
-export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; by?: string; show?: string }> }) {
+export default async function OrgAssignmentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ q?: string; by?: string; show?: string; notice?: string; error?: string }> }) {
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const org = await getOrgBySlug(slug);
@@ -128,6 +128,8 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
 
   return (
     <Screen title="Assignments" back={{ href: `/org/${slug}/more`, label: "More" }}>
+      {/* What a bulk change did, and what it skipped, lands here. */}
+      {(sp.notice || sp.error) && <Notice tone={sp.error ? "danger" : "success"} title={sp.error ?? sp.notice} />}
       {(all.length > 5 || q) && <SearchField initial={q} placeholder="A title or an athlete" />}
       {searched.length === 0 && (
         <EmptyState kind="checklist" role="contact" title={q ? "Nothing Matches" : "Nothing Open"} />
@@ -168,7 +170,7 @@ export default async function OrgAssignmentsPage({ params, searchParams }: { par
           </Section>
         )}
         {!byAthlete && only === null && later.length > 0 && (
-          <Section label="Open" count={later.length} role="contact" kind="checklist">
+          <Section label="Due Later or No Date" count={later.length} role="contact" kind="checklist">
             <AssignmentRows selectable slug={slug} rows={later} today={today} showAthlete />
           </Section>
         )}

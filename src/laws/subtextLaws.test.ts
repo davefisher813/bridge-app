@@ -87,7 +87,7 @@ describe("LAW: removed subtext stays removed", () => {
 describe("LAW: stored fit rows are tidied on every read", () => {
   it("both loaders pass rows through tidyFitRow", () => {
     const src = readFileSync("src/lib/data/fits.ts", "utf8");
-    expect(src).toMatch(/\.\.\.tidyFitRow\(rest\)/);
-    expect(src).toMatch(/out\.set\([^)]*tidyFitRow\(r\)\)/);
+    expect(src).toMatch(/withProfileAge\(tidyFitRow\(rest\)/);
+    expect(src).toMatch(/withProfileAge\(tidyFitRow\(r\)/);
   });
 });

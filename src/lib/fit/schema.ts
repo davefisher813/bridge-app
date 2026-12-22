@@ -80,7 +80,10 @@ const schoolAcademicsSchema = z
 
 const schoolFinancialsSchema = z
   .object({
-    athleticScholarship: field(z.enum(["full", "partial", "none"])),
+    // A bulk load writes this as true or false, twice so far (2026-09-26 and
+    // the next day). Dave's mapping: yes is partial, no is none. Dropped, it
+    // left the school with no financial part at all.
+    athleticScholarship: field(z.preprocess((v) => (v === true ? "partial" : v === false ? "none" : v), z.enum(["full", "partial", "none"]))),
     avgAthleticAid: field(z.number()),
     avgMeritAid: field(z.number()),
     avgNeedAid: field(z.number()),

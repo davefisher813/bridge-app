@@ -16,6 +16,11 @@ export const CONFERENCE_ALIASES: Record<string, string> = {
   psac: "Pennsylvania State Athletic Conference",
   nec: "Northeast Conference",
   "mac freedom": "Middle Atlantic Conference Freedom",
+  // The MAAC renamed itself on July 1, 2026. Nine schools were filed under
+  // the old name and three under the new one until 2026-12-22.
+  maac: "Metro Conference",
+  "metro atlantic athletic conference": "Metro Conference",
+  "the metro conference": "Metro Conference",
   newmac: "New England Women's and Men's Athletic Conference",
 };
 

@@ -62,6 +62,8 @@ interface DocDetail {
   triage: { legibilityScore?: number; issues?: string[]; reason?: string } | null;
   candidates: { athleteId: string; name: string; score: number; reasons: string[] }[] | null;
   athlete_id: string | null;
+  // Null when the reading applied itself.
+  applied_by: string | null;
   athletes: { name: string; deleted_at?: string | null } | { name: string; deleted_at?: string | null }[] | null;
   undo_note: string | null;
   read_by: string | null;
@@ -273,7 +275,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const { data } = await supabase
     .from("documents")
     .select(
-      "id, file_name, title, file_size, page_count, category, requested_category, filed_as, detected_type, source_role, status, route, failure_stage, failure_reason, extracted, provenance, triage, candidates, athlete_id, linked_athlete_id, athletes!documents_athlete_id_fkey(name, deleted_at), undo_note, read_by, created_at, lifecycle, lifecycle_changed_at, format, media_type, review_reason, uploaded_by, content_hash, original_paths, storage_paths, family_note, suggested_type, suggested_type_confidence, suggested_type_reasons, identity_status, identity_candidates, subject_athlete_id"
+      "id, file_name, title, file_size, page_count, category, requested_category, filed_as, detected_type, source_role, status, route, failure_stage, failure_reason, extracted, provenance, triage, candidates, athlete_id, applied_by, linked_athlete_id, athletes!documents_athlete_id_fkey(name, deleted_at), undo_note, read_by, created_at, lifecycle, lifecycle_changed_at, format, media_type, review_reason, uploaded_by, content_hash, original_paths, storage_paths, family_note, suggested_type, suggested_type_confidence, suggested_type_reasons, identity_status, identity_candidates, subject_athlete_id"
     )
     .eq("id", id)
     .eq("org_id", org.id)
@@ -389,7 +391,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   // candidates (applyDocument refuses them anyway).
   const matchedRow = unwrap(doc.athletes);
   const matchedRemoved = !!doc.athlete_id && (!matchedRow || !!matchedRow.deleted_at);
-  const matched = matchedRemoved ? REMOVED_ATHLETE : (matchedRow?.name ?? null);
+  // Matched is where a reading landed. A file waiting in review can carry
+  // the athlete whose own login sent it; that is who it is from, and the
+  // reading is still to be applied, to them or to somebody else.
+  const waiting = doc.status === "pending";
+  const matched = matchedRemoved ? REMOVED_ATHLETE : waiting ? null : (matchedRow?.name ?? null);
   const fields = displayFields(doc.extracted).filter((f) => !(matchedRemoved && f.label === FIELD_LABEL.studentName));
   // The confidence shown is the model's own (B8); role and legibility are
   // shown as themselves in the line below, never blended in.
@@ -401,7 +407,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const candidateIds = (doc.candidates ?? []).map((c) => c.athleteId);
   const { data: liveRows } = candidateIds.length ? await supabase.from("athletes").select("id").eq("org_id", org.id).in("id", candidateIds).is("deleted_at", null) : { data: [] };
   const live = new Set(((liveRows ?? []) as { id: string }[]).map((r) => r.id));
-  const candidates = (doc.candidates ?? []).filter((c) => live.has(c.athleteId));
+  const read = (doc.candidates ?? []).filter((c) => live.has(c.athleteId));
+  const candidates =
+    waiting && doc.athlete_id && matchedRow && !matchedRemoved && !read.some((c) => c.athleteId === doc.athlete_id)
+      ? [{ athleteId: doc.athlete_id, name: matchedRow.name, score: null, reasons: ["Sent from their own login"] }, ...read]
+      : read;
   // Every doubt the reading raised: the model's own warnings, the
   // pipeline's checks (a number that is not a plausible reading, a date
   // in the future, a name that does not match the athlete it was pinned
@@ -843,7 +853,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   href={`/org/${slug}/roster/${c.athleteId}`}
                   leading={<Avatar name={c.name} />}
                   title={c.name}
-                  meta={`${Math.round(c.score * 100)}% · ${c.reasons.join(" · ") || "Possible match"}`}
+                  meta={`${c.score === null ? "" : `${Math.round(c.score * 100)}% · `}${c.reasons.join(" · ") || "Possible match"}`}
                 />
               ))
             ) : candidates.length ? (
@@ -854,7 +864,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                     <Row
                       leading={<Avatar name={c.name} />}
                       title={c.name}
-                      meta={`${Math.round(c.score * 100)}% · ${c.reasons.join(" · ") || "Possible match"}`}
+                      meta={`${c.score === null ? "" : `${Math.round(c.score * 100)}% · `}${c.reasons.join(" · ") || "Possible match"}`}
                       trailing={
                         <Button variant="secondary" inline>
                           Apply
@@ -922,7 +932,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                     pct !== null ? `That is the reader's own confidence in what it read.` : null,
                     legibility !== null ? `The scan was ${legibility}% legible.` : null,
                     `It came from ${SOURCE_LABEL[doc.source_role] ?? doc.source_role}.`,
-                    isApplied ? "Applied without asking." : null,
+                    isApplied && !doc.applied_by ? "Applied without asking." : null,
                   ].filter(Boolean).join(" ")}
                 </Label>
               </Stack>

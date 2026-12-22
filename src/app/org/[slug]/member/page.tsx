@@ -2,8 +2,8 @@ import { orgToday } from "@/lib/datetime/today";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireMember } from "@/lib/auth/guard";
-import { isPlaced, loadGiving, loadProgram, wentToCollege } from "@/lib/data/member";
-import { formatMoneyShort } from "@/lib/fundraising/rollup";
+import { loadGiving, loadProgram, wentToCollege } from "@/lib/data/member";
+import { formatMoneyShort, percentOf } from "@/lib/fundraising/rollup";
 import { Body, Chevron, EmptyState, Row, Screen, Section, Stat, StatRow } from "@/components/kit";
 import { SeatCard } from "@/components/SeatCard";
 
@@ -31,9 +31,9 @@ export default async function MemberHomePage({ params }: { params: Promise<{ slu
   const fiscalYear = Number(today.slice(0, 4));
   const [program, giving] = await Promise.all([loadProgram(org.id), org.modules.donor_fundraising ? loadGiving(org.id, fiscalYear, today) : Promise.resolve(null)]);
 
-  const committed = program.filter(isPlaced);
+  const toCollege = program.filter(wentToCollege).length;
   const offers = program.reduce((s, a) => s + a.offers, 0);
-  const budgetPercent = giving && giving.summary.totalBudgetCents > 0 ? Math.round((giving.summary.totalCashCents / giving.summary.totalBudgetCents) * 100) : null;
+  const budgetPercent = giving ? percentOf(giving.summary.totalCashCents, giving.summary.totalBudgetCents) : null;
   const seat = org.modules.board_governance ? giving?.seat ?? null : null;
 
   // An org without the board module has no seat to speak of, so the
@@ -44,7 +44,7 @@ export default async function MemberHomePage({ params }: { params: Promise<{ slu
     <Screen title={org.name} lede={lede}>
       <StatRow>
         <Stat value={program.length} label="Athletes" role="people" kind="athlete" href={`${base}/program`} />
-        <Stat value={committed.filter(wentToCollege).length} label="Committed" role="committed" kind="stage_committed" href={`${base}/program`} />
+        <Stat value={toCollege} label="To College" role="committed" kind="stage_committed" href={`${base}/program`} />
         <Stat value={offers} label="Offers" role="offer" kind="stage_offer" href={`${base}/program`} />
         {budgetPercent !== null && <Stat value={`${budgetPercent}%`} label="Of Budget" role="high" kind="money" href={`${base}/giving`} />}
       </StatRow>

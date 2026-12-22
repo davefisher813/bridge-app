@@ -9,6 +9,7 @@ import { resendInviteForm } from "@/lib/actions/members";
 import { photoUrl } from "@/lib/people/photo";
 import { Avatar, Body, Button, Card, EmptyState, Form, Label, LinkButton, Notice, Row, Screen, Section, Stack, Stat, StatRow, Chevron } from "@/components/kit";
 import { managesAccess, masterName } from "@/lib/org/master";
+import { ORG_TIME_ZONE } from "@/lib/datetime/today";
 
 interface MemberRow {
   photo_path?: string | null;
@@ -24,7 +25,7 @@ function unwrap<T>(v: T | T[] | null): T | null {
 }
 
 function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: ORG_TIME_ZONE });
 }
 
 // Who can sign in to this org and what they can do. Owner only: the

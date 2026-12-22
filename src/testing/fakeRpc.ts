@@ -1,4 +1,5 @@
 import { APPLIED_LEDGER } from "@/lib/ops/appliedLedger";
+import { todayIso } from "@/lib/datetime/today";
 // The three SECURITY DEFINER functions of migration 0031, mirrored over
 // the fixture so a member screen renders in the harness the way it
 // does against the database.
@@ -10,7 +11,9 @@ import { APPLIED_LEDGER } from "@/lib/ops/appliedLedger";
 // the render laws, with the same rules written twice in plain words:
 //
 //   member_program: every live athlete of the org, its stage being
-//     Drafted, Graduated or Enrolled when the athlete is, else Committed
+//     Drafted, Graduated or Enrolled when the athlete is (a high school
+//     recruit still at Committed whose enrollment day has come reads
+//     Enrolled, migration 0084), else Committed
 //     if the athlete is Committed or any target is (never for a
 //     Transferring athlete, whose leftover Committed target is history),
 //     else Offers if any target is an Offer, else Targeting if any target
@@ -181,7 +184,9 @@ export function fakeRpc(data: Dataset, userId: string | null, name: string, args
     const schools = new Map((data.schools ?? []).map((s) => [s.id, s]));
     const rows = (data.athletes ?? [])
       .filter((a) => a.org_id === orgId && !a.deleted_at)
-      .map((a) => {
+      .map((row) => {
+        const enrolledOn = typeof row.first_full_time_enrollment === "string" ? row.first_full_time_enrollment.slice(0, 10) : null;
+        const a: Row = { ...row, status: row.status === "Committed" && row.recruit_type === "hs" && enrolledOn !== null && enrolledOn <= todayIso() ? "Enrolled" : row.status };
         const mine = targets.filter((t) => t.athlete_id === a.id);
         const transferring = a.status === "Transferring";
         const committed = transferring ? undefined : mine.find((t) => t.status === "Committed");

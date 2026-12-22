@@ -12,6 +12,7 @@
 // constants in one place here so a change is a one-line edit.
 
 import { calculateCoreGpa, type CoreCourse, type CoreGpaOptions, type CoreGpaResult, type SubjectArea } from "./coreGpa";
+import { isJuco } from "../benchmarks";
 
 export type EligibilityDivision = "D1" | "D2";
 
@@ -100,6 +101,8 @@ export interface InitialEligibilityResult {
 
 export function normalizeDivision(raw: string): EligibilityDivision | "D3" | null {
   const d = (raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+  // "JUCO D1" is the NJCAA's Division I, which the NCAA does not govern.
+  if (isJuco(d)) return null;
   // DIII / DII / DI are checked before D3 / D2 / D1 and in that order,
   // because "DI" is a prefix of "DII" and "DIII". Getting this wrong is
   // silent: an unmatched spelling returned "not an NCAA division" and

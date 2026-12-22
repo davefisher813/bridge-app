@@ -27,6 +27,8 @@ import type { RowKind } from "@/components/RowGlyph";
 import { formatMoney, formatMoneyShort, CATEGORY_LABEL, METHOD_LABEL } from "@/lib/fundraising/rollup";
 import { creditedGifts, type SeatStatus } from "@/lib/governance/giveGet";
 import { loadGovernance } from "@/lib/data/governanceView";
+import { idleSeatLine } from "@/lib/governance/giveGet";
+import { visibleEmail } from "@/lib/org/noEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -172,9 +174,7 @@ export default async function SeatPage({
         </Card>
       ) : (
         <Note>
-          {member.status === "prospect"
-            ? "A prospect has not taken the seat yet, so no commitment is running and nothing counts against this year."
-            : "This seat is no longer active, so it carries no commitment for this year."}
+          {idleSeatLine(member.status)}
         </Note>
       )}
 
@@ -200,10 +200,10 @@ export default async function SeatPage({
           {linked ? (
             <>
               <Row
-                href={user.role === "owner" ? `/org/${slug}/members/${linked.id}` : `mailto:${linked.person!.email}`}
-                leading={<Avatar name={linked.person!.full_name || linked.person!.email} />}
-                title={linked.person!.full_name || linked.person!.email}
-                meta={`${personLabel(linked)} · ${linked.person!.email} · sees this seat as theirs`}
+                href={user.role === "owner" ? `/org/${slug}/members/${linked.id}` : visibleEmail(linked.person!.email) ? `mailto:${linked.person!.email}` : undefined}
+                leading={<Avatar name={linked.person!.full_name || visibleEmail(linked.person!.email) || "?"} />}
+                title={linked.person!.full_name || visibleEmail(linked.person!.email) || "Unknown"}
+                meta={[personLabel(linked), visibleEmail(linked.person!.email), "sees this seat as theirs"].filter(Boolean).join(" · ")}
                 wrap
               />
               <Form action={linkAction}>
@@ -219,7 +219,7 @@ export default async function SeatPage({
                   <option value="">Nobody yet</option>
                   {people.map((x) => (
                     <option key={x.id} value={x.id}>
-                      {`${x.person!.full_name || x.person!.email} (${personLabel(x)})`}
+                      {`${x.person!.full_name || visibleEmail(x.person!.email) || "Unknown"} (${personLabel(x)})`}
                     </option>
                   ))}
                 </SelectField>

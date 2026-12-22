@@ -61,32 +61,11 @@ export default async function BoardGovernancePage({
     <Row href={`/org/${slug}/board-governance/meetings`} kind="board" role="place" title="Meetings" meta={next ? `Next: ${next.title}, ${longDate(next.meets_on)}` : undefined} trailing={<Chevron />} wrap />
   );
 
-  // Committed is the pledges on file, the same figure Fundraising shows
-  // (B4, 2026-11-28): one source, no second copy to drift. Scoped to the
-  // fiscal year the same way giveGetProgress scopes a seat's own pledges
-  // (promised_on inside the period, view.pledges is already the org's
-  // full unscoped set loadGovernance fetched), so it reads for the year
-  // this page says it's showing, the same year "Delivered" is already
-  // scoped to. Found 2026-12-19: before this, Committed summed every
-  // pledge ever made org-wide, so a year fully met at 100% read as "48%
-  // delivered" the moment a later year's pledges existed.
-  const yearPledges = view.pledges.filter((p) => p.promisedOn >= view.periodStart && p.promisedOn <= view.periodEnd);
-  const committedCents = committedFromPledges(yearPledges);
-  const totals = view.boards.reduce(
-    (acc, b) => {
-      const s = view.summaryByBoard.get(b.id);
-      if (!s) return acc;
-      return {
-        committed: acc.committed + s.committedCents,
-        raised: acc.raised + s.raisedCents,
-        seats: acc.seats + s.seatsFilled,
-        meeting: acc.meeting + s.membersMeeting,
-      };
-    },
-    { committed: 0, raised: 0, seats: 0, meeting: 0 },
-  );
-  totals.committed = committedCents;
-  const overallPercent = totals.committed > 0 ? Math.round((totals.raised / totals.committed) * 100) : null;
+  // Committed is the year's pledges on file and Delivered is what active
+  // seats brought in, each gift once: both from loadGovernance, which
+  // Every Seat and each board's own row read too (B4, 2026-11-28; one
+  // source for all of them, 2026-12-22).
+  const seats = [...view.summaryByBoard.values()].reduce((acc, s) => ({ filled: acc.filled + s.seatsFilled, meeting: acc.meeting + s.membersMeeting }), { filled: 0, meeting: 0 });
 
   return (
     <Screen
@@ -104,12 +83,12 @@ export default async function BoardGovernancePage({
       ) : (
         <>
           <StatRow>
-            <Stat value={formatMoneyShort(totals.committed)} label="Committed" href={`/org/${slug}/fundraising/pledges`} />
-            <Stat value={formatMoneyShort(totals.raised)} label="Delivered" href={`/org/${slug}/board-governance/members${yq}`} />
+            <Stat value={formatMoneyShort(view.committedCents)} label="Committed" href={org.modules.donor_fundraising ? `/org/${slug}/fundraising/pledges` : undefined} />
+            <Stat value={formatMoneyShort(view.raisedCents)} label="Delivered" href={`/org/${slug}/board-governance/members${yq}`} />
           </StatRow>
 
-          <Note title={overallPercent === null ? "No Commitments Set" : `${overallPercent}% delivered`}>
-            Across {totals.seats} active {totals.seats === 1 ? "seat" : "seats"}, {totals.meeting} of {totals.seats} fully met.
+          <Note title={view.percent === null ? "No Pledges This Year" : `${view.percent}% delivered`}>
+            Across {seats.filled} active {seats.filled === 1 ? "seat" : "seats"}, {seats.meeting} of {seats.filled} fully met.
           </Note>
 
           <Section label="Boards" count={view.boards.length} role="neutral">
@@ -123,7 +102,7 @@ export default async function BoardGovernancePage({
                   meta={`${formatMoneyShort(b.giveGetCents)} give/get · ${s.seatsFilled} of ${b.maxSeats} seats${s.belowMinimum ? ` · below the floor of ${b.minSeats} ${b.minSeats === 1 ? "seat" : "seats"} for ${BOARD_KIND_LABEL[b.kind].toLowerCase()}` : ""}`}
                   trailing={
                     <Body weight="semibold" numeric>
-                      {s.percent === null ? "No Target" : `${s.percent}%`}
+                      {s.percent === null ? "No Pledges" : `${s.percent}%`}
                     </Body>
                   }
                   wrap

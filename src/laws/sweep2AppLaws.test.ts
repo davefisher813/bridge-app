@@ -92,11 +92,16 @@ describe("LAW: a fit dimension opened by URL never scores a placed or Inactive a
     expect(html).not.toMatch(/How Sure/);
   });
 
-  it("loadTarget returns no fit for them, and still scores an Active athlete", async () => {
-    data.athlete_school_fits = [];
+  it("loadTarget returns no fit for them, and the stored one for an Active athlete", async () => {
+    const target = data.recruiting_targets!.find((t) => t.id === IDS.target)!;
+    const base = data.athlete_school_fits![0]!;
+    data.athlete_school_fits = [IDS.target, IDS.targetCommitted].map((id, i) => {
+      const t = id === IDS.target ? target : data.recruiting_targets!.find((x) => x.id === id)!;
+      return { ...base, id: `f${i}`, athlete_id: t.athlete_id, school_id: t.school_id, score: 61, tag: "Target" };
+    });
     const { loadTarget } = await import("@/lib/data/loadTarget");
     expect((await loadTarget(bridgeId(), IDS.targetCommitted))?.fit).toBeNull();
-    expect((await loadTarget(bridgeId(), IDS.target))?.fit?.score).toEqual(expect.any(Number));
+    expect((await loadTarget(bridgeId(), IDS.target))?.fit?.score).toBe(61);
   });
 });
 
@@ -262,7 +267,7 @@ describe("LAW: a pledge records the seat that brought it in, and an edit without
 
   it("the pledge forms offer Brought in By with the Board module on, the stored seat selected, and not with it off", async () => {
     const add = await render("@/app/org/[slug]/fundraising/pledges/new/page", { params: params({ slug: ORG_WITH_MODULES }) });
-    expect(add).toMatch(/name="solicitedBy"[\s\S]*Fixture Chair, Fixture Executive Board/);
+    expect(add).toMatch(/name="solicitedBy"[\s\S]*Example Member, Fixture Executive Board/);
     data.pledges!.find((p) => p.id === "pl1")!.solicited_by = IDS.boardMember;
     const edit = await render("@/app/org/[slug]/fundraising/pledges/[id]/edit/page", { params: params({ slug: ORG_WITH_MODULES, id: "pl1" }), searchParams: params({}) });
     expect(edit).toMatch(new RegExp(`<option value="${IDS.boardMember}" selected="">`));

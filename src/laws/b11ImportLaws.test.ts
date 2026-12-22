@@ -201,7 +201,7 @@ describe("LAW: the import writes the plan row by row, on the test athlete only (
 // step from makeSchoolMatcher and watched Columbia and Holy Cross fail;
 // let an ambiguous core name pick the first school and watched the Miami
 // case fail; reverted each.
-import { coreKey, makeSchoolMatcher, OFFICIAL_NAMES } from "@/lib/schools/names";
+import { coreKey, makeSchoolMatcher, OFFICIAL_NAMES, OTHER_NAMES } from "@/lib/schools/names";
 
 describe("LAW: one school, many names, never a guess (Dec 4 finish order)", () => {
   const onFile = ["Columbia", "Columbia International University", "UConn", "University of Connecticut-Avery Point", "St. John's", "St. John Fisher University", "Holy Cross", "LIU", "Sacred Heart", "Tulane University", "Miami University", "University of Miami"].map((name, i) => ({ id: `s${i}`, name, division: "D1" }));
@@ -235,6 +235,32 @@ describe("LAW: one school, many names, never a guess (Dec 4 finish order)", () =
       ["add", "Columbia", "Read as Columbia, the name on file."],
       ["add", "UConn", "Read as UConn, the name on file."],
     ]);
+  });
+  // 2026-12-22, the logic sweep: with only one of two like-named schools on
+  // file, "University of Washington" was read as Washington College and
+  // "Cornell University" as Cornell College in Iowa. Both are on file now,
+  // so the full name is exact and the bare word is refused.
+  it("a common, short or former name finds the one school it means, and two like names never swap", () => {
+    const on = ["LSU New Orleans", "University of Texas at Austin", "University of Miami (Florida)", "Miami University (Ohio)", "Cornell University", "Cornell College", "University of Washington", "Washington College"].map((name, i) => ({ id: `n${i}`, name, division: "D1" }));
+    const m = makeSchoolMatcher(on);
+    const of = (n: string) => {
+      const r = m(n);
+      return r.school ? r.school.name : r.reason;
+    };
+    expect(of("University of New Orleans")).toBe("LSU New Orleans");
+    expect(of("University of Texas")).toBe("University of Texas at Austin");
+    expect(of("University of Miami")).toBe("University of Miami (Florida)");
+    expect(of("Miami University")).toBe("Miami University (Ohio)");
+    expect(of("Cornell University")).toBe("Cornell University");
+    expect(of("University of Washington")).toBe("University of Washington");
+    expect(of("Cornell")).toBe("ambiguous");
+    expect(of("UCLA")).toBe("none");
+    expect(OTHER_NAMES["usc"]).toBeUndefined();
+    for (const [k, v] of Object.entries(OTHER_NAMES)) {
+      expect(k).toBe(k.toLowerCase());
+      expect(OFFICIAL_NAMES[k]).toBeUndefined();
+      expect(v.toLowerCase()).not.toBe(k);
+    }
   });
   it("every official name points at a short name, and core keys read Saint as St.", () => {
     for (const short of Object.values(OFFICIAL_NAMES)) expect(short).toMatch(/^[A-Z][A-Za-z]+$/);

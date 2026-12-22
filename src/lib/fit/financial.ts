@@ -172,7 +172,8 @@ function scoreSchoolOnly(athlete: Athlete, school: School): DimensionResult {
   const f = school.financials!;
   const reasons: string[] = [];
   const warnings: string[] = [];
-  const cost = f.outstateTotal || f.instateTotal || 0;
+  // The cost for this athlete, the one the net cost on the row starts from.
+  const cost = costFor(athlete, school)?.cost ?? 0;
 
   if (isD3(school.division)) {
     const totalAcademicAid = (f.avgMeritAid || 0) + (f.avgNeedAid || 0);

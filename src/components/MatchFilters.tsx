@@ -32,6 +32,7 @@ export interface MatchFilterOptions {
   states: string[];
   conferences: string[];
   majors: string[];
+  outlooks: string[];
 }
 
 export const COST_CEILINGS = [20000, 30000, 40000, 50000, 60000, 75000];
@@ -135,14 +136,17 @@ export function MatchFilters({ values, options }: { values: MatchFilterValues; o
           ))}
         </SelectField>
       </Grid2>
-      <SelectField name="outlook" label="Playing Time" value={values.outlook ?? ""} onChange={(e) => set("outlook", e.target.value)}>
-        <option value="">Any Outlook</option>
-        {OUTLOOK_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </SelectField>
+      {/* Only the outlooks the schools on file carry, the Major rule. */}
+      {options.outlooks.length > 0 && (
+        <SelectField name="outlook" label="Playing Time" value={values.outlook ?? ""} onChange={(e) => set("outlook", e.target.value)}>
+          <option value="">Any Outlook</option>
+          {OUTLOOK_OPTIONS.filter((o) => options.outlooks.includes(o.value)).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </SelectField>
+      )}
       {active && <TextLink href={clearHref}>Clear Filters</TextLink>}
     </Stack>
   );

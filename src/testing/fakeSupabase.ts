@@ -143,7 +143,7 @@ const EMBEDS: Record<string, Record<string, EmbedSpec>> = {
 };
 
 interface Filter {
-  kind: "eq" | "is" | "in" | "neq" | "not" | "gte" | "ilike" | "or" | "overlaps";
+  kind: "eq" | "is" | "in" | "not_in" | "neq" | "not" | "gte" | "ilike" | "or" | "overlaps";
   column: string;
   value: unknown;
 }
@@ -200,11 +200,17 @@ function splitTop(s: string): string[] {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
+const MAX_ROWS = 1000;
+// And its refusal: a filter's ids travel in the URL, and production
+// answered 400 to one naming all 640 schools (2026-12-22).
+const MAX_IDS_IN_URL = 300;
+
 export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }> {
   private filters: Filter[] = [];
   private selectList = "*";
-  private orderBy: { column: string; ascending: boolean } | null = null;
+  private orderBy: { column: string; ascending: boolean }[] = [];
   private limitTo: number | null = null;
+  private window: { from: number; to: number } | null = null;
   private wantsSingle: "single" | "maybe" | null = null;
   private writes: { op: "insert" | "update" | "upsert" | "delete"; values?: Row | Row[]; onConflict?: string } | null = null;
 
@@ -245,8 +251,9 @@ export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }>
     this.filters.push({ kind: "in", column, value });
     return this;
   }
-  not(column: string, _op: string, value: unknown) {
-    this.filters.push({ kind: "not", column, value });
+  not(column: string, op: string, value: unknown) {
+    if (op === "in") this.filters.push({ kind: "not_in", column, value: String(value).replace(/^\(|\)$/g, "").split(",").filter(Boolean) });
+    else this.filters.push({ kind: "not", column, value });
     return this;
   }
   // PostgREST's `ov`: the array column shares at least one element.
@@ -259,11 +266,15 @@ export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }>
     return this;
   }
   order(column: string, opts?: { ascending?: boolean }) {
-    this.orderBy = { column, ascending: opts?.ascending !== false };
+    this.orderBy.push({ column, ascending: opts?.ascending !== false });
     return this;
   }
   limit(n: number) {
     this.limitTo = n;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.window = { from, to };
     return this;
   }
   single() {
@@ -313,6 +324,7 @@ export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }>
     if (f.kind === "is") return f.value === null ? v === null || v === undefined : v === f.value;
     if (f.kind === "in") return (f.value as unknown[]).includes(v);
     if (f.kind === "not") return v !== f.value;
+    if (f.kind === "not_in") return !(f.value as unknown[]).includes(v);
     if (f.kind === "overlaps") return Array.isArray(v) && (f.value as unknown[]).some((x) => v.includes(x));
     if (f.kind === "gte") return v !== null && v !== undefined && (v as string | number) >= (f.value as string | number);
     return true;
@@ -380,6 +392,9 @@ export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }>
   private run(): { data: unknown; error: unknown } {
     const table = this.data[this.table];
     if (!table) this.onUnsupported(`table "${this.table}" is not in the fixture`);
+    if (this.filters.some((f) => (f.kind === "in" || f.kind === "not_in") && (f.value as unknown[]).length > MAX_IDS_IN_URL)) {
+      return { data: null, error: { message: "400 Bad Request: the URL is too long" } };
+    }
 
     if (this.writes) {
       const refused = this.guard(this.table, this.writes.op);
@@ -450,18 +465,24 @@ export class FakeQuery implements PromiseLike<{ data: unknown; error: unknown }>
     }
 
     let rows = table.filter((r) => this.matches(r));
-    if (this.orderBy) {
-      const { column, ascending } = this.orderBy;
+    if (this.orderBy.length > 0) {
       rows = [...rows].sort((a, b) => {
-        const x = a[column];
-        const y = b[column];
-        if (x === y) return 0;
-        if (x === null || x === undefined) return 1;
-        if (y === null || y === undefined) return -1;
-        return (x < y ? -1 : 1) * (ascending ? 1 : -1);
+        for (const { column, ascending } of this.orderBy) {
+          const x = a[column];
+          const y = b[column];
+          if (x === y) continue;
+          if (x === null || x === undefined) return 1;
+          if (y === null || y === undefined) return -1;
+          return (x < y ? -1 : 1) * (ascending ? 1 : -1);
+        }
+        return 0;
       });
     }
+    if (this.window) rows = rows.slice(this.window.from, this.window.to + 1);
     if (this.limitTo !== null) rows = rows.slice(0, this.limitTo);
+    // Production's row cap (PostgREST max-rows): whatever was asked for,
+    // no answer is longer, and nothing says it was cut.
+    rows = rows.slice(0, MAX_ROWS);
 
     const projected = rows.map((r) => this.project(r));
 

@@ -16,7 +16,7 @@ import { managesAccess } from "@/lib/org/master";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { isStubbedModel } from "@/lib/actions/documents";
-import { dollars, loadLastCalls, loadMonthCalls, loadMonthSpend, loadRecentCalls, MONTH_CALLS_CEILING, RATE_LIMITS } from "@/lib/data/docaiUsage";
+import { dollars, loadLastCalls, loadMonthCalls, loadMonthSpend, loadRecentCalls, RATE_LIMITS } from "@/lib/data/docaiUsage";
 import { displayError, FAILURES_RECORDED_FROM_LABEL, healthFrom, listedCents, monthLine, summarizeMonth } from "@/lib/ops/docaiHealth";
 import { Body, Card, Chevron, Chip, EmptyState, Label, Notice, Row, Screen, Section, Stack } from "@/components/kit";
 
@@ -55,16 +55,9 @@ export default async function DocAiSpendingPage({ params }: { params: Promise<{ 
     loadRecentCalls(supabase, org.id),
     loadLastCalls(supabase, org.id),
   ]);
-  // The header is the sum of the list under it, to the cent (B9) - true
-  // for every real month, since the list is cut off only past
-  // MONTH_CALLS_CEILING (loadMonthCalls), a ceiling a month at the
-  // default budget never approaches. Found 2026-12-19: past that
-  // ceiling the header quietly undercounted against loadMonthSpend's own
-  // uncapped total, which More already shows uncapped. Past it, the
-  // header switches to that uncapped total and says so, rather than
-  // silently disagreeing with More.
-  const truncated = calls.length >= MONTH_CALLS_CEILING;
-  const month = truncated ? { totalCents: spend.listedCents, calls: spend.calls, worked: spend.calls - spend.failed, failed: spend.failed } : summarizeMonth(calls);
+  // The header is the sum of the list under it, to the cent (B9), and the
+  // list is every call this month.
+  const month = summarizeMonth(calls);
   const health = healthFrom(last.lastWorked, last.lastFailed, month.failed, dateTime);
   // The rate limit (backend audit F-05), shown as it stands right now.
   const now = Date.now();
@@ -82,12 +75,6 @@ export default async function DocAiSpendingPage({ params }: { params: Promise<{ 
           Documents are not read again until next month or a higher budget.
         </Notice>
       )}
-      {truncated && (
-        <Notice tone="warning" title={`Showing the Newest ${MONTH_CALLS_CEILING.toLocaleString()} Calls`}>
-          The total above is still every call this month; older calls past this many are not listed below.
-        </Notice>
-      )}
-
       <Section label="AI Health" role="neutral">
         <Notice tone={health.tone} title={health.title}>
           {`Last call of any kind: ${health.lastCall}.`}

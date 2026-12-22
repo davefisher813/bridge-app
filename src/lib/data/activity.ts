@@ -24,6 +24,7 @@
 // SECURITY DEFINER function log_family_message, never through here.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -465,21 +466,18 @@ function toRow(r: ActivityDbRow): ActivityRow {
 // One athlete's log, newest first. The profile section shows the last
 // five; the athlete's Activity screen shows them all.
 export async function loadAthleteActivity(client: Client, orgId: string, athleteId: string, limit?: number): Promise<ActivityRow[]> {
-  const query = client
-    .from("activity_log")
-    .select("id, action, subject_type, subject_id, athlete_id, summary, created_at, actor_id, users(full_name, email)")
-    .eq("org_id", orgId)
-    .eq("athlete_id", athleteId)
-    .order("created_at", { ascending: false });
-  const { data } = limit ? await query.limit(limit) : await query;
+  const page = (from: number, to: number) =>
+    client
+      .from("activity_log")
+      .select("id, action, subject_type, subject_id, athlete_id, summary, created_at, actor_id, users(full_name, email)")
+      .eq("org_id", orgId)
+      .eq("athlete_id", athleteId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  const { data } = limit ? await page(0, limit - 1) : await readAll<ActivityDbRow>(page);
   return ((data ?? []) as ActivityDbRow[]).map(toRow);
 }
-
-// How many rows the org-wide read pulls before searching in memory. The
-// search runs over the summary and the actor's name, which the database
-// cannot do in one query without a join it has no index for; at this
-// size the read is one round trip and the filter is instant.
-export const ORG_ACTIVITY_SCAN = 500;
 
 export interface OrgActivityOptions {
   // Matches the summary or the actor's name, case-insensitively.
@@ -495,7 +493,7 @@ export interface OrgActivity {
   rows: ActivityRow[];
   // True when more rows match than were handed back.
   hasMore: boolean;
-  // How many rows matched in all (within the scan).
+  // How many rows matched in all.
   total: number;
   // The kinds of thing the log holds, for the filter.
   kinds: ActivitySubjectType[];
@@ -518,14 +516,19 @@ export const ACTIVITY_KIND_LABEL: Record<ActivitySubjectType, string> = {
 };
 
 // The org's log, newest first, searched in memory over the summary and
-// the actor's name, paged by limit and offset.
+// the actor's name, which the database cannot do in one query, paged by
+// limit and offset. The whole log is read: this used to stop at the newest
+// 500 and call that the total, with 1,062 entries on file (2026-12-22).
 export async function loadOrgActivity(client: Client, orgId: string, opts: OrgActivityOptions = {}): Promise<OrgActivity> {
-  const { data } = await client
-    .from("activity_log")
-    .select("id, action, subject_type, subject_id, athlete_id, summary, created_at, actor_id, users(full_name, email)")
-    .eq("org_id", orgId)
-    .order("created_at", { ascending: false })
-    .limit(ORG_ACTIVITY_SCAN);
+  const { data } = await readAll<ActivityDbRow>((from, to) =>
+    client
+      .from("activity_log")
+      .select("id, action, subject_type, subject_id, athlete_id, summary, created_at, actor_id, users(full_name, email)")
+      .eq("org_id", orgId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
   const all = ((data ?? []) as ActivityDbRow[]).map(toRow);
   const kinds = [...new Set(all.map((r) => r.subjectType))];
   const matched = searchActivity(all, opts.q).filter((r) => !opts.kind || r.subjectType === opts.kind);

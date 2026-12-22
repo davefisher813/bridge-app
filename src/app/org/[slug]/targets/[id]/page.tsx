@@ -34,7 +34,8 @@ import {
 } from "@/lib/data/fitAdapters";
 import { loadFitForPair, loadScoreFormula } from "@/lib/data/fits";
 import type { DimensionResult, FitResult } from "@/lib/fit/types";
-import { closedSentence, isPlacedStatus, isScoredStatus, placedSentence, placementAthlete, placementOf } from "@/lib/placement";
+import { closedSentence, effectiveStatus, isScoredStatus, placedSentence, placementAthlete, placementOf } from "@/lib/placement";
+import { loadCommittedTargets } from "@/lib/data/athleteStatus";
 import { Body, Figure, Label, LinkButton, Row, Screen, Section, Stack } from "@/components/kit";
 import { Note } from "@/components/EligibilityVerdict";
 import { StatusPill } from "@/components/StatusPill";
@@ -73,7 +74,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
     supabase
       .from("recruiting_targets")
       .select(
-        "id, status, coach_name, offer_type, offer_scholarship_percent, athletes(id, org_id, recruit_type, name, sport, position, status, deleted_at, draft_team, draft_round, draft_year, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)",
+        "id, status, coach_name, offer_type, offer_scholarship_percent, athletes(id, org_id, recruit_type, name, sport, position, status, first_full_time_enrollment, deleted_at, draft_team, draft_round, draft_year, gpa, gpa_verified, detail, measurables, is_international, toefl_score, ielts_score, f1_visa_status, ncaa_eligibility_status), schools(id, name, division, conference, sports_sponsored, academics, financials, athletics, conflicts, profile_date)",
       )
       .eq("id", id)
       .eq("org_id", org.id)
@@ -84,7 +85,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
 
   if (!target) notFound();
 
-  type PlacedAthleteRow = AthleteRow & { status: string; deleted_at?: string | null; draft_team: string | null; draft_round: number | null; draft_year: number | null };
+  type PlacedAthleteRow = AthleteRow & { status: string; first_full_time_enrollment: string | null; deleted_at?: string | null; draft_team: string | null; draft_round: number | null; draft_year: number | null };
   const athleteRow = unwrap((target as { athletes: PlacedAthleteRow | PlacedAthleteRow[] | null }).athletes);
   const schoolRow = unwrap((target as { schools: SchoolRow | SchoolRow[] | null }).schools);
   // A removed athlete's targets went with them (loadTarget says the same).
@@ -96,26 +97,15 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
   const comms = (commRows ?? []) as Array<{ target_id: string; kind: string; notes: string | null; occurred_on: string | null }>;
   const visits = (visitRows ?? []) as Array<{ target_id: string; visit_type: string; impression: string | null; visit_date: string | null }>;
 
-  const quiet = !isScoredStatus(athleteRow.status);
-
   // Where they ended up, read the same way the profile reads it, so the
-  // sentence here names the same school. Only the Committed target is
-  // needed for that; this target may be one of the others.
+  // status and the school named here are the ones shown there.
+  const committed = (await loadCommittedTargets(supabase, org.id, [athlete.id])).get(athlete.id) ?? [];
+  const athleteStatus = effectiveStatus(placementAthlete(athleteRow), committed);
+  const quiet = !isScoredStatus(athleteStatus);
   let placedLine: string | null = null;
   if (quiet) {
-    const { data: committedRows } = await supabase
-      .from("recruiting_targets")
-      .select("id, status, schools(name)")
-      .eq("athlete_id", athlete.id)
-      .eq("org_id", org.id)
-      .eq("status", "Committed");
-    const committed = ((committedRows ?? []) as Array<{ id: string; status: string; schools: { name: string } | { name: string }[] | null }>).map((t) => ({
-      id: t.id,
-      status: t.status,
-      schoolName: unwrap(t.schools)?.name ?? null,
-    }));
     const p = placementOf(placementAthlete(athleteRow), committed);
-    placedLine = p ? placedSentence(p.state, p.name, p) : isPlacedStatus(athleteRow.status) ? placedSentence(athleteRow.status, null) : closedSentence(athleteRow.status, athlete.name);
+    placedLine = p ? placedSentence(p.state, p.name, p) : closedSentence(athleteStatus, athlete.name);
   }
 
   // The stored fit the lists show, so the headline here is the same
@@ -143,8 +133,10 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
             <Figure tone={scoreRole(fit.score)}>{fit.score}</Figure>
             <Label>{fit.tag}</Label>
           </div>
+        ) : quiet ? (
+          <StatusPill status={athleteStatus} />
         ) : (
-          <StatusPill status={athleteRow.status} />
+          <Label>Not Scored Yet</Label>
         )
       }
     >
@@ -199,7 +191,7 @@ export default async function TargetPage({ params }: { params: Promise<{ slug: s
           href={`/org/${slug}/targets/${id}/communications`}
           kind="people"
           role="people"
-          title={coachName || "No Coach on File"}
+          title={coachName || (coaches.length > 0 ? "No Coach Picked" : "No Coach on File")}
           meta={`${comms.length} ${comms.length === 1 ? "message" : "messages"} · ${visits.length} ${visits.length === 1 ? "visit" : "visits"}`}
         />
         {lastCommunication(comms) && <Row href={`/org/${slug}/targets/${id}/communications`} kind="message" role="contact" title="Last Communication" meta={longDate(lastCommunication(comms))} wrap />}

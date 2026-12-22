@@ -247,7 +247,15 @@ export const POSITIONAL_NEED_BOOST = 10;
 export const STRONG_MATCH_DAYS = 7;
 
 // ── School profiles ──────────────────────────────────────────────────
-export const STALE_PROFILE_DAYS = { consider: 30, recommend: 90 } as const;
+// "Warn at 90 days." There is no earlier warning.
+export const STALE_PROFILE_DAYS = 90;
+
+// The warning, as of today, or null while the profile is fresh enough.
+export function staleProfileWarning(profileDate: string | null | undefined, today: Date): string | null {
+  if (!profileDate) return null;
+  const days = Math.floor((today.getTime() - new Date(profileDate).getTime()) / 86_400_000);
+  return days >= STALE_PROFILE_DAYS ? `School profile is ${days} days old: refresh recommended` : null;
+}
 
 // ── Program tier ─────────────────────────────────────────────────────
 export const PROGRAM_TIERS: { key: string; label: string }[] = [

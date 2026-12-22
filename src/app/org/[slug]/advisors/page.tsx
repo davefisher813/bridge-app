@@ -29,6 +29,8 @@ interface AthleteRow {
   id: string;
   name: string;
   status: string;
+  recruit_type: string;
+  first_full_time_enrollment: string | null;
   detail: unknown;
   draft_team: string | null;
   draft_round: number | null;
@@ -65,7 +67,7 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
   const [staff, counts, { data: athleteRows }, { data: checkinRows }, { data: committedRows }] = await Promise.all([
     loadStaff(supabase, org.id),
     loadAdvisorCounts(supabase, org.id),
-    supabase.from("athletes").select("id, name, status, detail, draft_team, draft_round, draft_year, advisor_id").eq("org_id", org.id).is("deleted_at", null).order("name"),
+    supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail, draft_team, draft_round, draft_year, advisor_id").eq("org_id", org.id).is("deleted_at", null).order("name"),
     supabase.from("athlete_checkins").select("id, athlete_id, kind, occurred_on, advisor_id, photo_path").eq("org_id", org.id).order("occurred_on", { ascending: false }),
     supabase.from("recruiting_targets").select("id, athlete_id, status, schools(name)").eq("org_id", org.id).eq("status", "Committed"),
   ]);
@@ -88,8 +90,11 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
       const lastOn = latest.get(a.id) ?? null;
       return { ...a, lastOn, days: daysSinceCheckin(lastOn, today), due: isDueForCheckin(a.effective, lastOn, today) };
     });
-  const due = sortByNeed(recruiting.filter((a) => a.due));
   const advisorOf = (id: string | null) => (id && names.get(id)) || null;
+  // Due is owed by an advisor (the register in src/lib/counts/attention.ts
+  // and Today's reminders): an athlete with none is under No Advisor, not
+  // counted a second time here.
+  const due = sortByNeed(recruiting.filter((a) => a.due && advisorOf(a.advisor_id)));
 
   const athletesWord = (n: number) => `${n} ${n === 1 ? "athlete" : "athletes"}`;
   const lede = `${athletesWord(recruiting.length)} still being recruited · ${
@@ -133,7 +138,7 @@ export default async function AdvisorsPage({ params }: { params: Promise<{ slug:
               href={`/org/${slug}/roster/${a.id}/checkins`}
               leading={<Avatar name={a.name} />}
               title={a.name}
-              meta={`${a.days === null ? "never checked in" : `no check-in in ${a.days} days`} · ${advisorOf(a.advisor_id) ?? "no advisor"}`}
+              meta={`${a.days === null ? "never checked in" : `no check-in in ${a.days} days`} · ${advisorOf(a.advisor_id)}`}
               trailing={<Chevron />}
               wrap
             />

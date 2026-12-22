@@ -8,6 +8,7 @@ import { getOrgBySlug } from "@/lib/org/membership";
 import { matchingColumnsFrom, parseFirstMetrics, parseAthleteForm } from "@/lib/validation/athlete";
 import { clearFitsForAthlete, recomputeFitsForAthlete } from "@/lib/data/fits";
 import { isClosedStatus, isPlacedStatus } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { resolveCollege, resolveHighSchool } from "@/lib/data/lookups";
 import { addAthleteNote, deleteAthleteNote } from "@/lib/data/athleteNotes";
 import { escapeIlike, nameKey } from "@/lib/lookup/nameKey";
@@ -234,8 +235,12 @@ export async function updateAthlete(
     .eq("org_id", org.id)
     .is("deleted_at", null)
     .maybeSingle();
-  const before = beforeRow as { status: string; recruit_type: string; first_full_time_enrollment: string | null; graduated_on: string | null } | null;
-  if (!before) redirect("/unauthorized");
+  const stored = beforeRow as { status: string; recruit_type: string; first_full_time_enrollment: string | null; graduated_on: string | null } | null;
+  if (!stored) redirect("/unauthorized");
+  // The status the form showed, which is the one every screen shows: a
+  // commitment on the board and an enrollment day that has come both
+  // outrank the column (src/lib/placement.ts).
+  const before = { ...stored, status: await statusOf(supabase, org.id, { id: athleteId, ...stored }) };
 
   // A close-out is never a dropdown change. Enrolled, Graduated and
   // Drafted each have their own screen on the athlete page, which asks
@@ -261,7 +266,9 @@ export async function updateAthlete(
   if (transition === "Transferring" && isPlacedStatus(before.status)) {
     return { errors: { status: "Use Reopen Recruiting on the athlete page." }, values: valuesFromFormData(formData) };
   }
-  if (isClosedStatus(before.status) && (next === "Active" || next === "Committed" || next === "Inactive")) {
+  // Committed too: a hand edit off it left the commitment on the board, so
+  // the roster read Committed while matching scored them as Active.
+  if ((isClosedStatus(before.status) && next === "Committed") || (isPlacedStatus(before.status) && (next === "Active" || next === "Inactive"))) {
     return { errors: { status: "Use Reopen Recruiting on the athlete page to bring them back." }, values: valuesFromFormData(formData) };
   }
   if (transition === "Committed") {

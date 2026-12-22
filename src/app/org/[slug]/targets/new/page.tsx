@@ -6,6 +6,7 @@ import { createTarget } from "@/lib/actions/targets";
 import { loadCoachSuggestionsBySchool } from "@/lib/data/coaches";
 import { TargetForm } from "@/components/TargetForm";
 import { EmptyState, LinkButton, Screen, TextLink } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
 
 export default async function NewTargetPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -19,7 +20,7 @@ export default async function NewTargetPage({ params }: { params: Promise<{ slug
   const supabase = await createClient();
   const [{ data: athleteRows }, { data: schoolRows }] = await Promise.all([
     supabase.from("athletes").select("id, name").eq("org_id", org.id).is("deleted_at", null).order("name"),
-    supabase.from("schools").select("id, name, division").order("name"),
+    readAll((from, to) => supabase.from("schools").select("id, name, division").order("name").order("id").range(from, to)),
   ]);
 
   const athletes = (athleteRows ?? []).map((a) => ({ id: a.id, label: a.name }));

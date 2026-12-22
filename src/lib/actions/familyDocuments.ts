@@ -12,6 +12,7 @@ import { FAMILY_SEND_FIELDS, folderOf, isFamilySendPathFor, isFamilySendType } f
 import { parseSubmissionNote } from "@/lib/validation/assignment";
 import { checkIngestedRecord } from "@/lib/docai/acceptance";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { ORG_TIME_ZONE } from "@/lib/datetime/today";
 
 // An Athlete login sends a document for its own athlete, outside any
 // assignment (Doc AI Piece 5, migration 0066). The same rules as an
@@ -114,7 +115,7 @@ export async function sendFamilyDocument(slug: string, athleteId: string, _prevS
   // this login may see (migration 0063's function).
   const earlier = await findFamilyTwin(supabase, org.id, hash);
   if (earlier) {
-    const when = new Date(earlier.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const when = new Date(earlier.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: ORG_TIME_ZONE });
     return { errors: { file: `This exact file was already sent on ${when} as ${earlier.file_name}.` }, note: typedNote };
   }
 

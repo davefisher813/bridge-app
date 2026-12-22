@@ -22,6 +22,7 @@ import {
 import { parseAssignmentForm, parseReview, parseSubmissionNote } from "@/lib/validation/assignment";
 import { checkIngestedRecord } from "@/lib/docai/acceptance";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { ORG_TIME_ZONE } from "@/lib/datetime/today";
 
 // Assignments (migration 0046). An Admin creates, reviews and cancels;
 // the Athlete login for the athlete submits, through one database
@@ -349,7 +350,7 @@ export async function submitAssignment(
     // not count.
     const earlier = await findFamilyTwin(supabase, org.id, hash);
     if (earlier) {
-      const when = new Date(earlier.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const when = new Date(earlier.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: ORG_TIME_ZONE });
       return { errors: { file: `This exact file was already uploaded on ${when} as ${earlier.file_name}. Send the corrected file instead.` }, note: typedNote };
     }
     file = { name: claimedName.slice(0, 200), size: bytes.byteLength, mediaType, hash };

@@ -45,6 +45,7 @@ import { didNotLookLike, isLifecycle, isStaleProcessing as isStaleLifecycle, out
 import { planFieldRestore, readableColumn } from "@/lib/data/undoPlan";
 import { applyAthleteProfile, applyFinancialAid, applyMetricsReport, applyOfferLetter, applyRecommendation, applyTestScores, fillHighSchoolFromTranscript, undoContact, undoDetail, undoMetrics, undoTarget, type FieldChange, type TargetChange } from "@/lib/data/applyExtraction";
 import { recomputeFitsForAthlete } from "@/lib/data/fits";
+import { isFitInput } from "@/lib/data/fitAdapters";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { applyRefusal, isStubReading, readerFor } from "@/lib/data/readBy";
 import { applyExtractedEdits } from "@/lib/data/extractedEdit";
@@ -52,6 +53,7 @@ import { clampCredit, COURSE_SUBJECTS, MAX_COURSE_GRADE, MAX_COURSE_SCHOOL, MAX_
 import { CATEGORY_SCHEMAS } from "@/lib/docai/categories";
 import type { DocCategoryId, IngestedRecord, ResolverAthlete, SourceRole, StoredRecord, TriageResult } from "@/lib/docai/types";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { longDate } from "@/lib/copy/dates";
 
 // The caller side of src/lib/docai. The pipeline deliberately returns a
 // result and never writes anything, because org_id, RLS and the athlete
@@ -565,7 +567,7 @@ export async function processDocument(
       twin = ((sameName ?? []) as typeof twin[])[0];
     }
     if (twin) {
-      const on = new Date(twin.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const on = longDate(twin.created_at);
       return refuse(`This file is already stored as ${documentDisplayName(twin)}, uploaded ${on}. Nothing new was stored. Open it from Documents.`, { duplicateOf: twin.id });
     }
   }
@@ -734,11 +736,23 @@ async function readAndFile(
   slug: string,
   orgId: string,
   documentId: string,
-  input: { records: StoredRecord[]; sourceRole: SourceRole; requestedCategory: DocCategoryId | null; athleteId?: string; priorReading?: Record<string, unknown> | null },
+  input: {
+    records: StoredRecord[];
+    sourceRole: SourceRole;
+    requestedCategory: DocCategoryId | null;
+    athleteId?: string;
+    priorReading?: Record<string, unknown> | null;
+    // The athlete whose own login sent the file. A reading that is not
+    // applied leaves them on it: clearing them took the file off their own
+    // screens and opened it to every Admin (migration 0078 reads this
+    // column to decide who may open it).
+    sentFor?: string | null;
+  },
   records: IngestedRecord[]
 ): Promise<ProcessResult> {
   const supabase = await createClient();
   const org = { id: orgId };
+  const sentFor = input.sentFor ?? null;
   const first = records[0]!;
 
   const seedText = `${first.originalName}:${first.originalSize}`;
@@ -915,7 +929,7 @@ async function readAndFile(
       provenance: { ...result.provenance, outcome: outcome.outcome },
       triage: result.triage ?? null,
       candidates: result.candidates.map((c) => ({ athleteId: c.athlete.id, name: c.athlete.name, score: c.score, reasons: c.reasons })),
-      athlete_id: canAutoApply ? topCandidate!.athlete.id : null,
+      athlete_id: canAutoApply ? topCandidate!.athlete.id : sentFor,
       applied_at: canAutoApply ? new Date().toISOString() : null,
       // What happened, in the outcome's own words (B8), never the old
       // "confidence was too low" verdict.
@@ -939,7 +953,7 @@ async function readAndFile(
       // the document goes back to review rather than saying applied.
       await supabase
         .from("documents")
-        .update({ status: "pending", athlete_id: null, applied_at: null, updated_at: new Date().toISOString() })
+        .update({ status: "pending", athlete_id: sentFor, applied_at: null, updated_at: new Date().toISOString() })
         .eq("id", documentId)
         .eq("org_id", org.id);
       revalidatePath(`/org/${slug}/documents`);
@@ -1138,10 +1152,9 @@ async function applyExtractionToAthlete(
     changes.athleteFields = {};
     return { warnings, changes };
   }
-  // The GPA is an academic input, so the stored matches are stale the
-  // moment it changes. The other document types rescored on apply from
-  // the start; the transcript, built first, did not.
-  if ("gpa" in patch) {
+  // Any column the engine reads makes the stored matches stale the moment
+  // it changes: a transcript's GPA, a profile's position.
+  if (Object.keys(patch).some(isFitInput)) {
     const { error: fitError } = await recomputeFitsForAthlete(supabase, orgId, athleteId);
     if (fitError) warnings.push(`Applied, but the matches could not be rescored: ${fitError}`);
   }
@@ -1408,7 +1421,7 @@ export async function applyDocument(slug: string, documentId: string, athleteId:
     // the claim is let go and the document goes back to review.
     await supabase
       .from("documents")
-      .update({ status: "pending", athlete_id: null, applied_at: null, applied_by: null, updated_at: new Date().toISOString() })
+      .update({ status: "pending", athlete_id: (data as { athlete_id?: string | null } | null)?.athlete_id ?? null, applied_at: null, applied_by: null, updated_at: new Date().toISOString() })
       .eq("id", documentId)
       .eq("org_id", org.id)
       .eq("status", "applied");
@@ -1679,7 +1692,7 @@ async function undoApply(orgId: string, documentId: string, changes: AppliedChan
       const { error } = await supabase.from("athletes").update(restore).eq("id", changes.athleteId).eq("org_id", orgId);
       if (error) done.push(`Could not restore the athlete's previous values: ${error.message}`);
       else done.push(`Put back the athlete's previous ${Object.keys(restore).map(readableColumn).join(" and ")}.`);
-      if (!error && "gpa" in restore) {
+      if (!error && Object.keys(restore).some(isFitInput)) {
         const { error: fitError } = await recomputeFitsForAthlete(supabase, orgId, changes.athleteId);
         if (fitError) done.push(`The matches could not be rescored afterwards: ${fitError}`);
       }
@@ -1926,7 +1939,7 @@ export async function readDocumentAgain(slug: string, documentId: string): Promi
     .maybeSingle();
   const doc = data as {
     category: DocCategoryId | null; requested_category: DocCategoryId | null; filed_as: string | null; extracted: Record<string, unknown> | null; status: string; lifecycle: string; read_by: string | null;
-    format: VaultFormat | null; media_type: string; file_name: string; file_size: number; original_paths: string[] | null; storage_paths: string[] | null; source_role: SourceRole;
+    format: VaultFormat | null; media_type: string; file_name: string; file_size: number; original_paths: string[] | null; storage_paths: string[] | null; source_role: SourceRole; athlete_id: string | null;
   } | null;
   if (!doc) redirect(`/org/${slug}/documents?error=${encodeURIComponent("That document is not in this organization.")}`);
   // A profile filed before Athlete Profile was readable reads as one
@@ -1998,7 +2011,7 @@ export async function readDocumentAgain(slug: string, documentId: string): Promi
   // was a reading of the same type: an Other's reading against a
   // transcript's is not a contradiction, it is a different document type.
   try {
-    await readAndFile(slug, org.id, documentId, { records: stored, sourceRole: doc.source_role, requestedCategory: type, priorReading: doc.category === type ? doc.extracted : null }, fetched.records);
+    await readAndFile(slug, org.id, documentId, { records: stored, sourceRole: doc.source_role, requestedCategory: type, priorReading: doc.category === type ? doc.extracted : null, sentFor: doc.athlete_id }, fetched.records);
   } catch (e) {
     await supabase
       .from("documents")

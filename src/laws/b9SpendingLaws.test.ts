@@ -132,16 +132,14 @@ describe("LAW: the total is the sum of the list under it, to the cent (B9 sectio
     expect(src("src/lib/data/docaiUsage.ts")).not.toMatch(/\.limit\(100\)/);
   });
 
-  // Found 2026-12-19: past MONTH_CALLS_CEILING, the header (summed from
-  // the capped list) would quietly undercount against loadMonthSpend's
-  // own uncapped total, which More shows unchanged. Verified this bites:
-  // made the header always read summarizeMonth(calls), dropping the
-  // truncated branch, and watched this fail; restored it.
-  it("past the month-list ceiling, the header switches to the uncapped total and says so", () => {
+  // 2026-12-22: the 5,000 ceiling this once held could never be reached,
+  // because the database stops at 1,000 without saying so. Both the list
+  // and More's total now read every page; src/laws/readAllLaws.test.ts runs
+  // them past a thousand rows.
+  it("the list is the whole month, so the header is always its sum", () => {
     const page = src("src/app/org/[slug]/doc-ai-spending/page.tsx");
-    expect(page).toMatch(/const truncated = calls\.length >= MONTH_CALLS_CEILING;/);
-    expect(page).toMatch(/const month = truncated \? \{ totalCents: spend\.listedCents,[^}]*\} : summarizeMonth\(calls\);/);
-    expect(page).toMatch(/\{truncated && \(/);
+    expect(page).toContain("const month = summarizeMonth(calls);");
+    expect(src("src/lib/data/docaiUsage.ts")).not.toMatch(/CEILING/);
   });
 });
 

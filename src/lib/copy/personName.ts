@@ -7,3 +7,8 @@ export function displayName(name: string | null | undefined): string {
   if (!n || n !== n.toLowerCase()) return n;
   return n.replace(/(^|[\s\-'’.(/])([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
 }
+
+// Somebody the record names by id and nobody can name any more: their
+// access was removed, and with it the right to read their name. Never "the
+// system", which is for what nobody did, and never another role's word.
+export const SOMEONE_WHO_LEFT = "Someone Who Left";

@@ -53,7 +53,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
     loadSchoolFacts(supabase, id),
     supabase
       .from("recruiting_targets")
-      .select("id, status, athletes(id, name, position, status, deleted_at)")
+      .select("id, status, athletes(id, name, position, deleted_at)")
       .eq("school_id", id)
       .eq("org_id", org.id),
     supabase.from("org_school_notes").select("coach_name, coach_email, positions_of_need, notes").eq("org_id", org.id).eq("school_id", id).maybeSingle(),
@@ -63,7 +63,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
   if (!facts) notFound();
   const { school, location } = facts;
 
-  type TargetAthlete = { id: string; name: string; position: string | null; status: string; deleted_at?: string | null };
+  type TargetAthlete = { id: string; name: string; position: string | null; deleted_at?: string | null };
   // A removed athlete (a soft delete) is no longer one of Your Athletes Here.
   const targets = ((targetRows ?? []) as Array<{
     id: string;
@@ -81,7 +81,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
     targets.map(async (t) => {
       const bundle = await loadTarget(org.id, t.id);
       const a = Array.isArray(t.athletes) ? t.athletes[0] : t.athletes;
-      const athleteStatus = a?.status ?? bundle?.athleteStatus ?? "";
+      const athleteStatus = bundle?.athleteStatus ?? "";
       const unscored = !isScoredStatus(athleteStatus);
       return { id: t.id, status: t.status, name: a?.name ?? "Unknown Athlete", position: a?.position ?? null, athleteStatus, unscored, fit: unscored ? null : (bundle?.fit ?? null) };
     }),

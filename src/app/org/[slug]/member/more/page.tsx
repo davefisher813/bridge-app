@@ -5,9 +5,10 @@ import { requireMember } from "@/lib/auth/guard";
 import { signout } from "@/lib/auth/actions";
 import { YourNameForm } from "@/components/YourNameForm";
 import { SetPasswordForm } from "@/components/SetPasswordForm";
-import { labelForRole, personLabel } from "@/lib/org/roleLabels";
+import { personLabel } from "@/lib/org/roleLabels";
 import type { OrgRole } from "@/lib/auth/guard";
 import { Avatar, Button, Chevron, EmptyState, Form, Notice, Row, Screen, Section, Stack } from "@/components/kit";
+import { visibleEmail } from "@/lib/org/noEmail";
 
 // More, for a member (Bridge: Board): who to ask (the org's owner and
 // staff, with their emails; Dave's pick, 2026-09-21), who you are, and
@@ -46,11 +47,11 @@ export default async function MemberMorePage({ params, searchParams }: { params:
           staff.map((s) => (
             <Row
               key={s.id}
-              href={`mailto:${s.person!.email}`}
-              leading={<Avatar name={s.person!.full_name || s.person!.email} />}
-              title={s.person!.full_name || s.person!.email}
-              meta={`${personLabel(s)} · ${s.person!.email}`}
-              trailing={<Chevron />}
+              href={visibleEmail(s.person!.email) ? `mailto:${s.person!.email}` : undefined}
+              leading={<Avatar name={s.person!.full_name || visibleEmail(s.person!.email) || "?"} />}
+              title={s.person!.full_name || visibleEmail(s.person!.email) || "Unknown"}
+              meta={[personLabel(s), visibleEmail(s.person!.email)].filter(Boolean).join(" · ")}
+              trailing={visibleEmail(s.person!.email) ? <Chevron /> : undefined}
               wrap
             />
           ))
@@ -58,7 +59,7 @@ export default async function MemberMorePage({ params, searchParams }: { params:
       </Section>
 
       <Section label="You" role="people" kind="settings">
-        <Row kind="settings" role="people" title={user.full_name || user.email} meta={`${labelForRole("member")} at ${org.name}`} wrap />
+        <Row kind="settings" role="people" title={user.full_name || visibleEmail(user.email)} meta={`${personLabel(user)} at ${org.name}`} wrap />
         {(notice || error) && <Notice tone={error ? "danger" : "success"} title={error ?? notice} />}
         <YourNameForm slug={slug} returnTo={`/org/${slug}/member/more`} fullName={user.full_name} />
         <SetPasswordForm returnTo={`/org/${slug}/member/more`} />

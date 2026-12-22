@@ -23,6 +23,8 @@ interface AthleteRow {
   sport: string;
   position: string | null;
   status: string;
+  recruit_type: string;
+  first_full_time_enrollment: string | null;
   detail: unknown;
   draft_team: string | null;
   draft_round: number | null;
@@ -44,7 +46,7 @@ export default async function MyAthletesPage({ params }: { params: Promise<{ slu
 
   const supabase = await createClient();
   const [{ data: athleteRows }, { data: checkinRows }, { data: committedRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, sport, position, status, detail, draft_team, draft_round, draft_year").eq("org_id", org.id).eq("advisor_id", user.id).is("deleted_at", null).order("name"),
+    supabase.from("athletes").select("id, name, sport, position, status, recruit_type, first_full_time_enrollment, detail, draft_team, draft_round, draft_year").eq("org_id", org.id).eq("advisor_id", user.id).is("deleted_at", null).order("name"),
     supabase.from("athlete_checkins").select("athlete_id, occurred_on").eq("org_id", org.id).order("occurred_on", { ascending: false }),
     supabase.from("recruiting_targets").select("id, athlete_id, status, schools(name)").eq("org_id", org.id).eq("status", "Committed"),
   ]);

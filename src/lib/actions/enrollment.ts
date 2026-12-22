@@ -10,9 +10,11 @@ import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { applyCloseOut, applyEnrollment, closeOutNotice, enrollmentNotice } from "@/lib/data/enrollment";
 import { currentSchoolOf, nextOutcomes } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { addAthleteNote, NOTE_MAX_LENGTH, type AthleteNoteContext } from "@/lib/data/athleteNotes";
 import { activitySummary, logActivity } from "@/lib/data/activity";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { recomputeFitsForSchools } from "@/lib/data/fits";
 
 export interface EnrollActionState {
   errors: Record<string, string>;
@@ -88,16 +90,17 @@ export async function markEnrolled(slug: string, athleteId: string, _prev: Enrol
   if (note.length > NOTE_MAX_LENGTH) return { errors: { note: NOTE_TOO_LONG }, values: Object.fromEntries(formData.entries()) };
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status, detail").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) redirect("/unauthorized");
-  if (!nextOutcomes(athlete.status).includes("enroll")) redirect(`/org/${slug}/roster/${athleteId}`);
+  const from = await statusOf(supabase, org.id, athlete);
+  if (!nextOutcomes(from).includes("enroll")) redirect(`/org/${slug}/roster/${athleteId}`);
 
   const schoolError = await ensureSchool(supabase, org.id, athleteId, athlete.detail, formData, "Pick the school they enrolled at.", user.role === "owner" && (await orgEditsSharedDirectory(org.id)));
   if (schoolError) return { errors: { schoolId: schoolError }, values: Object.fromEntries(formData.entries()) };
 
   const { schoolName, closedCount } = await applyEnrollment(supabase, org.id, athleteId, enrolledOn);
   const notice = await fileNote(supabase, org.id, athleteId, user.id, "enrolled", note, enrollmentNotice(schoolName, closedCount));
-  await logStatusChange(supabase, org.id, user.id, athlete, "Enrolled");
+  await logStatusChange(supabase, org.id, user.id, { ...athlete, status: from }, "Enrolled");
 
   revalidatePath(`/org/${slug}/roster/${athleteId}`);
   revalidatePath(`/org/${slug}/roster`);
@@ -134,6 +137,8 @@ async function ensureSchool(supabase: any, orgId: string, athleteId: string, det
       const { data: created, error } = await admin.from("schools").insert({ name: typed, division }).select("id").single();
       if (error || !created) return "That school couldn't be added. Try again.";
       schoolId = (created as { id: string }).id;
+      // A new school is a changed input for every athlete still recruiting.
+      await recomputeFitsForSchools(admin, [schoolId]);
     }
   } else {
     const { data: school } = await supabase.from("schools").select("id").eq("id", schoolId).maybeSingle();
@@ -174,9 +179,10 @@ export async function markGraduated(slug: string, athleteId: string, _prev: Enro
   if (note.length > NOTE_MAX_LENGTH) return { errors: { note: NOTE_TOO_LONG }, values: Object.fromEntries(formData.entries()) };
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status, detail, first_full_time_enrollment").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) redirect("/unauthorized");
-  if (!nextOutcomes(athlete.status).includes("graduate")) redirect(`/org/${slug}/roster/${athleteId}`);
+  const from = await statusOf(supabase, org.id, athlete);
+  if (!nextOutcomes(from).includes("graduate")) redirect(`/org/${slug}/roster/${athleteId}`);
   // Never before they enrolled: the same rule, and the same words, as a
   // correction on Edit (updateAthlete).
   const enrolledOn = (athlete as { first_full_time_enrollment?: string | null }).first_full_time_enrollment;
@@ -189,7 +195,7 @@ export async function markGraduated(slug: string, athleteId: string, _prev: Enro
 
   const { name, closedCount } = await applyCloseOut(supabase, org.id, athleteId, { status: "Graduated", on: graduatedOn });
   const notice = await fileNote(supabase, org.id, athleteId, user.id, "graduated", note, closeOutNotice({ state: "Graduated", name }, closedCount));
-  await logStatusChange(supabase, org.id, user.id, athlete, "Graduated");
+  await logStatusChange(supabase, org.id, user.id, { ...athlete, status: from }, "Graduated");
   revalidateAthlete(slug, athleteId);
   redirect(`/org/${slug}/roster/${athleteId}?notice=${encodeURIComponent(notice)}`);
 }
@@ -219,10 +225,11 @@ export async function markDrafted(slug: string, athleteId: string, _prev: Enroll
   if (Object.keys(errors).length) return { errors, values };
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) redirect("/unauthorized");
 
-  if (athlete.status === "Drafted") {
+  const from = await statusOf(supabase, org.id, athlete);
+  if (from === "Drafted") {
     await supabase.from("athletes").update({ draft_team: team, draft_round: round, draft_year: year, updated_at: new Date().toISOString() }).eq("id", athleteId).eq("org_id", org.id);
     const noteError = await addAthleteNote(supabase, { orgId: org.id, athleteId, authorId: user.id, context: "drafted", body: note });
     // Already Drafted: the details were corrected, the status did not
@@ -234,7 +241,7 @@ export async function markDrafted(slug: string, athleteId: string, _prev: Enroll
 
   const { name, closedCount } = await applyCloseOut(supabase, org.id, athleteId, { status: "Drafted", team, round, year });
   const notice = await fileNote(supabase, org.id, athleteId, user.id, "drafted", note, closeOutNotice({ state: "Drafted", name, draftRound: round, draftYear: year }, closedCount));
-  await logStatusChange(supabase, org.id, user.id, athlete, "Drafted");
+  await logStatusChange(supabase, org.id, user.id, { ...athlete, status: from }, "Drafted");
   revalidateAthlete(slug, athleteId);
   redirect(`/org/${slug}/roster/${athleteId}?notice=${encodeURIComponent(notice)}`);
 }

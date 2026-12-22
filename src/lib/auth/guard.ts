@@ -53,6 +53,8 @@ export interface CurrentUser {
   full_name: string;
   org_id: string;
   role: OrgRole;
+  // Their Title here, for the row that names them. Display only.
+  title?: string | null;
   // null unless this is a View As, in which case every other field is the
   // person being viewed. Nothing is written while it is set.
   viewingAs: ViewingAs | null;
@@ -77,7 +79,7 @@ export const getCurrentUser = cache(async function getCurrentUser(activeOrgId: s
 
   const { data, error } = await supabase
     .from("org_members")
-    .select("user_id, org_id, role, users(email, full_name)")
+    .select("user_id, org_id, role, title, users(email, full_name)")
     .eq("user_id", viewing ? viewing.targetId : user.id)
     .eq("org_id", activeOrgId)
     .single();

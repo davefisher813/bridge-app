@@ -13,6 +13,7 @@
 // list the store returned.
 
 import { closedSentence, isScoredStatus } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
@@ -33,6 +34,9 @@ import { explainOverall, reasonsShowNeedBoost } from "@/lib/fit/formula";
 import { standardScaleProblem } from "@/lib/fit/ncaa/gradingScale";
 import type { AthleteGoal, ScoringPreset } from "@/lib/fit/contract";
 import { Body, Button, EmptyState, Form, Inline, Label, LinkButton, Notice, Row, Screen, Section, TextLink } from "@/components/kit";
+import { readAll } from "@/lib/data/readAll";
+import { sponsorsSport } from "@/lib/fit/athletic";
+import { parseSchoolAthletics, parseSchoolFinancials } from "@/lib/fit/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +51,7 @@ interface SchoolFacts {
   location: string | null;
   majors: string[] | null;
   sports_sponsored: string[] | null;
-  financials: { athleticScholarship?: string; instateTotal?: number; outstateTotal?: number } | null;
+  financials: { athleticScholarship?: string | boolean; instateTotal?: number; outstateTotal?: number } | null;
   athletics: { playingTimeOutlook?: string } | null;
 }
 
@@ -87,21 +91,22 @@ export default async function MatchesPage({
 
   const supabase = await createClient();
   const [{ data: athlete }, fits, { data: schoolRows }, { data: targetRows }] = await Promise.all([
-    supabase.from("athletes").select("id, name, sport, position, home_state, status, goal, recruit_type, match_region").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
+    supabase.from("athletes").select("id, name, sport, position, home_state, status, first_full_time_enrollment, goal, recruit_type, match_region").eq("id", id).eq("org_id", org.id).is("deleted_at", null).single(),
     loadFitsForAthlete(supabase, org.id, id),
-    supabase.from("schools").select("id, division, conference, state, location, majors, sports_sponsored, financials, athletics"),
+    readAll((from, to) => supabase.from("schools").select("id, division, conference, state, location, majors, sports_sponsored, financials, athletics").order("id").range(from, to)),
     supabase.from("recruiting_targets").select("id, school_id, status").eq("athlete_id", id).eq("org_id", org.id),
   ]);
   if (!athlete) notFound();
 
-  if (!isScoredStatus(athlete.status)) {
+  const status = await statusOf(supabase, org.id, athlete);
+  if (!isScoredStatus(status)) {
     // Only an athlete who is actively recruiting is scored. Placed or
     // inactive, there is nothing to rank against, and the profile hides
     // Matches for the same reason. Dave, 2026-09-26.
     return (
       <Screen title={athlete.name} back={{ href: `/org/${slug}/roster/${id}`, label: "Back" }}>
-        <EmptyState kind="target" title={athlete.status} action={<LinkButton href={`/org/${slug}/roster/${id}`}>Back to Athlete</LinkButton>}>
-          {closedSentence(athlete.status, athlete.name)}
+        <EmptyState kind="target" title={status} action={<LinkButton href={`/org/${slug}/roster/${id}`}>Back to Athlete</LinkButton>}>
+          {closedSentence(status, athlete.name)}
         </EmptyState>
       </Screen>
     );
@@ -134,27 +139,24 @@ export default async function MatchesPage({
   const asked = Number(pick(sp.show));
   const cap = Number.isFinite(asked) && asked > PAGE ? Math.min(Math.floor(asked), 10000) : PAGE;
 
-  const sport = (athlete.sport ?? "").toLowerCase();
   const home = athlete.home_state ?? null;
 
-  // Sport sponsored always applies: a school that lists sports and not
-  // this one is out. A school with no list is unknown, and stays.
-  const sponsors = (s: SchoolFacts | undefined) => {
-    const list = (s?.sports_sponsored ?? []).map((x) => x.toLowerCase());
-    return list.length === 0 || list.includes(sport);
-  };
   const costFor = (s: SchoolFacts | undefined) => {
     const f = s?.financials ?? {};
     const inState = home && s?.state && home === s.state;
     return inState ? (f.instateTotal ?? f.outstateTotal) : (f.outstateTotal ?? f.instateTotal);
   };
 
-  const scored = fits.filter((f) => sponsors(facts.get(f.school_id)));
+  // Sport sponsored always applies: a school that lists sports and not
+  // this one is out. A school with no list is unknown, and stays.
+  const rows = fits.filter((f) => sponsorsSport(facts.get(f.school_id)?.sports_sponsored, athlete.sport));
+  // Nothing to score on is not scored: counted on its own below the list.
+  const unscored = rows.filter((f) => f.tag === "Unknown").length;
+  const scored = rows.filter((f) => f.tag !== "Unknown");
   // A match is Reach or better with no veto (B1 bands). Under 40, a
   // veto, or nothing to score on: not a match, not listed, counted.
   const all = scored.filter((f) => isMatchTag(f.tag));
   const underCutoff = scored.filter((f) => f.tag === "Not a Match" || f.tag === "Conflict").length;
-  const unscored = scored.filter((f) => f.tag === "Unknown").length;
   // The search runs over every school, by name, before the filters.
   const term = q?.toLowerCase();
   const shown = all.filter((f) => {
@@ -172,8 +174,8 @@ export default async function MatchesPage({
     // D3 categorically bans athletic scholarships, whatever a school's
     // own record says (src/lib/fit/financial.ts, SchoolProfile): the
     // filter reads a D3 school's aid type as "none", never what's stored.
-    if (filters.aid && (isD3(s?.division) ? "none" : (s?.financials?.athleticScholarship ?? "")) !== filters.aid) return false;
-    if (filters.outlook && (s?.athletics?.playingTimeOutlook ?? "") !== filters.outlook) return false;
+    if (filters.aid && (isD3(s?.division) ? "none" : (parseSchoolFinancials(s?.financials ?? {}).athleticScholarship ?? "")) !== filters.aid) return false;
+    if (filters.outlook && (parseSchoolAthletics(s?.athletics ?? {}).playingTimeOutlook ?? "") !== filters.outlook) return false;
     return true;
   });
 
@@ -195,6 +197,7 @@ export default async function MatchesPage({
     states: uniq(all.map((f) => facts.get(f.school_id)?.state)),
     conferences: uniq(all.map((f) => facts.get(f.school_id)?.conference)),
     majors: uniq(all.flatMap((f) => facts.get(f.school_id)?.majors ?? [])),
+    outlooks: uniq(all.map((f) => parseSchoolAthletics(facts.get(f.school_id)?.athletics ?? {}).playingTimeOutlook)),
   };
   const filtering = Object.values(filters).some(Boolean);
   const narrowed = filtering || !!q;
@@ -288,7 +291,7 @@ export default async function MatchesPage({
       )}
       {all.length === 0 ? (
         <EmptyState kind="target" title="No Matches Yet">
-          {scored.length > 0 ? `No school scores 40 or better for ${athlete.name} yet.` : canEdit ? "Save the athlete once and every school on file is scored against them." : "Every school on file is scored once the record is saved."}
+          {scored.length > 0 ? `No school scores 40 or better for ${athlete.name} yet.` : unscored > 0 ? `There is not enough on file for ${athlete.name} to score a school yet.` : canEdit ? "Save the athlete once and every school on file is scored against them." : "Every school on file is scored once the record is saved."}
         </EmptyState>
       ) : (
         <>

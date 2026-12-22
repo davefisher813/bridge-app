@@ -16,6 +16,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadCollegeOptions, loadHighSchoolOptions, loadPastSourceDetails, MAX_OPTIONS, type CollegeOption, type HighSchoolOption } from "@/lib/data/lookups";
 import { nameKey } from "@/lib/lookup/nameKey";
+import { readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -37,7 +38,7 @@ function desiredMajorOf(detail: unknown): string | null {
 // then every major the college directory lists, A to Z, once each.
 export async function loadMajorOptions(supabase: Client, orgId: string): Promise<string[]> {
   const [{ data: schoolRows }, { data: athleteRows }] = await Promise.all([
-    supabase.from("schools").select("majors").limit(MAX_OPTIONS),
+    readAll((from, to) => supabase.from("schools").select("majors").order("id").range(from, to)),
     supabase.from("athletes").select("detail").eq("org_id", orgId).is("deleted_at", null),
   ]);
   const seen = new Set<string>();

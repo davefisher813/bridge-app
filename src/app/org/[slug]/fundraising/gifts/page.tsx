@@ -19,6 +19,7 @@ import { toGifts, type GiftRow } from "@/lib/data/fundraisingAdapters";
 import { fiscalYearOf, formatMoney, formatMoneyShort, CATEGORY_LABEL, METHOD_LABEL, type GiftCategory } from "@/lib/fundraising/rollup";
 import { Body, EmptyState, LinkButton, Notice, Row, Screen, Section } from "@/components/kit";
 import { SearchField } from "@/components/SearchField";
+import { withSeatNames } from "@/lib/data/seatNames";
 
 export const dynamic = "force-dynamic";
 
@@ -60,10 +61,10 @@ export default async function GiftsPage({
   let solicitedBy = new Map<string, string | null>();
   if (by) {
     const [{ data: seatRow }, { data: solicitedRows }] = await Promise.all([
-      supabase.from("board_members").select("id, name, donor_id").eq("id", by).eq("org_id", org.id).maybeSingle(),
+      supabase.from("board_members").select("id, name, donor_id, user_id").eq("id", by).eq("org_id", org.id).maybeSingle(),
       supabase.from("gifts").select("id, solicited_by").eq("org_id", org.id).eq("solicited_by", by),
     ]);
-    const s = seatRow as { id: string; name: string; donor_id: string | null } | null;
+    const [s] = seatRow ? await withSeatNames(supabase, org.id, [seatRow as { id: string; name: string; donor_id: string | null; user_id: string | null }]) : [];
     bySeat = s ? { id: s.id, name: s.name, donorId: s.donor_id } : null;
     solicitedBy = new Map(((solicitedRows ?? []) as { id: string; solicited_by: string | null }[]).map((r) => [r.id, r.solicited_by]));
   }

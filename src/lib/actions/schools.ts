@@ -14,6 +14,7 @@ import { TARGET_STATUSES } from "@/lib/validation/target";
 import { parseSchoolsCsv, type ImportProblem } from "@/lib/schools/csv";
 import { recomputeFitsForOrgSchool, recomputeFitsForSchools } from "@/lib/data/fits";
 import { requireNotViewing } from "@/lib/data/viewAs";
+import { readAll } from "@/lib/data/readAll";
 
 export interface SchoolActionState {
   errors: Record<string, string>;
@@ -179,7 +180,7 @@ export async function importSchools(slug: string, _prevState: ImportActionState,
   // Matched on the name key (trimmed, any case), not the exact
   // spelling: "Fixture State University " in a sheet is the school on
   // file, and an exact-name lookup would have added a second row.
-  const { data: existingRows } = await admin.from("schools").select("id, name, academics, financials, athletics");
+  const { data: existingRows } = await readAll((from, to) => admin.from("schools").select("id, name, academics, financials, athletics").order("id").range(from, to));
   const existingByName = new Map<string, { id: string; academics: unknown; financials: unknown; athletics: unknown }>();
   for (const e of (existingRows ?? []) as { id: string; name: string; academics: unknown; financials: unknown; athletics: unknown }[]) {
     const k = nameKey(e.name);

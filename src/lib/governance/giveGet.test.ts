@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   giveGetProgress,
+  seatMoney,
   summarizeBoard,
   DEFAULT_GIVE_GET_CENTS,
   DEFAULT_SEATS,
@@ -207,6 +208,8 @@ describe("a seat with no commitment", () => {
 describe("summarizing a board", () => {
   const board: Board = { id: "b1", kind: "sport", name: "Baseball Board", sport: "baseball", giveGetCents: 5_000_00, minSeats: 3, maxSeats: 5 };
 
+  const NONE = { committedCents: 0, raisedCents: 0 };
+
   it("counts only active seats", () => {
     // A prospect has not joined and an emeritus member is not on the
     // hook, so counting either misstates both the seats and the money.
@@ -216,35 +219,56 @@ describe("summarizing a board", () => {
       member({ id: "m3", status: "emeritus", commitmentCents: 5_000_00 }),
       member({ id: "m4", status: "resigned", commitmentCents: 5_000_00 }),
     ];
-    const s = summarizeBoard(board, members, []);
+    const s = summarizeBoard(board, members, [], NONE);
     expect(s.seatsFilled).toBe(1);
-    expect(s.committedCents).toBe(5_000_00);
+    // Four seats at $5,000 and no pledge: nothing is committed (B4).
+    expect(s.committedCents).toBe(0);
+    expect(s.percent).toBeNull();
   });
 
   it("flags a sport board below its floor of three", () => {
-    const s = summarizeBoard(board, [member({ id: "m1" })], []);
+    const s = summarizeBoard(board, [member({ id: "m1" })], [], NONE);
     expect(s.belowMinimum).toBe(true);
     expect(s.seatsOpen).toBe(4);
   });
 
   it("knows when a board is full", () => {
     const members = ["m1", "m2", "m3", "m4", "m5"].map((id) => member({ id, commitmentCents: 5_000_00 }));
-    const s = summarizeBoard(board, members, []);
+    const s = summarizeBoard(board, members, [], NONE);
     expect(s.atCapacity).toBe(true);
     expect(s.seatsOpen).toBe(0);
     expect(s.belowMinimum).toBe(false);
   });
 
-  it("adds up what the board has raised against what it committed", () => {
-    const members = [member({ id: "m1", commitmentCents: 5_000_00 }), member({ id: "m2", commitmentCents: 5_000_00 })];
-    const progress = members.map((m) => giveGetProgress({ member: m, gifts: [], pledges: [], solicitedBy: {}, ...period }));
-    progress[0]!.totalCents = 5_000_00;
-    progress[0]!.met = true;
-    const s = summarizeBoard(board, members, progress);
+  it("adds up what the board has delivered against what it pledged", () => {
+    const members = [member({ id: "m1", donorId: "d1", commitmentCents: 5_000_00 }), member({ id: "m2", donorId: "d2", commitmentCents: 5_000_00 })];
+    const gifts = [gift({ donorId: "d1", amountCents: 5_000_00 })];
+    const pledges = [pledge({ donorId: "d1", amountCents: 8_000_00 }), pledge({ donorId: "d2", amountCents: 2_000_00 })];
+    const progress = members.map((m) => giveGetProgress({ member: m, gifts, pledges, solicitedBy: {}, ...period }));
+    const s = summarizeBoard(board, members, progress, seatMoney(members, { gifts, pledges, solicitedBy: {}, ...period }));
     expect(s.committedCents).toBe(10_000_00);
     expect(s.raisedCents).toBe(5_000_00);
     expect(s.percent).toBe(50);
     expect(s.membersMeeting).toBe(1);
+  });
+
+  it("counts a resigned member's pledge, and no pledge from outside the seats or the year", () => {
+    const members = [member({ id: "m1", donorId: "d1" }), member({ id: "m2", donorId: "d2", status: "resigned" })];
+    const pledges = [
+      pledge({ donorId: "d1", amountCents: 1_500_00 }),
+      pledge({ donorId: "d2", amountCents: 10_000_00, status: "written_off" }),
+      pledge({ donorId: "d9", amountCents: 700_00 }),
+      pledge({ donorId: "d1", amountCents: 900_00, promisedOn: "2025-12-31" }),
+    ];
+    expect(seatMoney(members, { gifts: [], pledges, solicitedBy: {}, ...period }).committedCents).toBe(11_500_00);
+  });
+
+  it("counts a gift from one seat credited to another once, and a person on two boards once", () => {
+    const shared = gift({ id: "g1", donorId: "d1", amountCents: 5_000_00 });
+    const pair = [member({ id: "m1", donorId: "d1" }), member({ id: "m2", donorId: "d2" })];
+    expect(seatMoney(pair, { gifts: [shared], pledges: [], solicitedBy: { g1: "m2" }, ...period }).raisedCents).toBe(5_000_00);
+    const twoBoards = [member({ id: "m1", boardId: "b1", donorId: "d1" }), member({ id: "m9", boardId: "b2", donorId: "d1" })];
+    expect(seatMoney(twoBoards, { gifts: [shared], pledges: [], solicitedBy: {}, ...period }).raisedCents).toBe(5_000_00);
   });
 });
 

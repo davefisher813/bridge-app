@@ -5,6 +5,7 @@ import type { RowKind } from "@/components/RowGlyph";
 import type { Role } from "@/components/statusHue";
 import { Body, Card, Inline, Label, Row } from "@/components/kit";
 import { RowGlyph } from "@/components/RowGlyph";
+import { SOMEONE_WHO_LEFT } from "@/lib/copy/personName";
 
 // The activity log as a list (migration 0044). One entry per row: the
 // summary as the title, "who · when" under it, and a glyph for what
@@ -98,7 +99,7 @@ export function ActivityRows({
       {rows.map((r) => {
         const glyph = GLYPH[r.subjectType] ?? GLYPH.athlete;
         // What it touched and who did it, in plain words (B5).
-        const meta = [ACTIVITY_KIND_LABEL[r.subjectType] ?? "Record", r.actorName ? `by ${r.actorName}` : "by the system", whenLabel(r.createdAt, now)].filter(Boolean).join(" · ");
+        const meta = [ACTIVITY_KIND_LABEL[r.subjectType] ?? "Record", r.actorName ? `by ${r.actorName}` : r.actorId ? `by ${SOMEONE_WHO_LEFT}` : "by the system", whenLabel(r.createdAt, now)].filter(Boolean).join(" · ");
         const href = hrefFor(slug, r, liveAthletes, profileLinks);
         if (href) return <Row key={r.id} href={href} kind={glyph.kind} role={glyph.role} title={readableSummary(r.summary, r.action)} meta={meta} wrap />;
         return (

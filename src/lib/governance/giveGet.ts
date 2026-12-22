@@ -25,7 +25,7 @@
 //      in their third year has a commitment for this year, and last
 //      year's giving does not discharge it.
 
-import { outstandingOn, type Gift, type Pledge } from "@/lib/fundraising/rollup";
+import { committedFromPledges, outstandingOn, percentOf, type Gift, type Pledge } from "@/lib/fundraising/rollup";
 
 export type BoardKind = "executive" | "general" | "sport" | "development" | "junior";
 
@@ -50,6 +50,17 @@ export const BOARD_KIND_PURPOSE: Record<BoardKind, string> = {
 };
 
 export type SeatStatus = "prospect" | "active" | "emeritus" | "resigned";
+
+export const SEAT_STATUS_LABEL: Record<SeatStatus, string> = { prospect: "Prospect", active: "Active", emeritus: "Emeritus", resigned: "Resigned" };
+
+// What a seat that carries no commitment says instead of a number, to the
+// staff and to the person whose seat it is. Null for an active one.
+export function idleSeatLine(status: SeatStatus): string | null {
+  if (status === "active") return null;
+  return status === "prospect"
+    ? "A prospect has not taken the seat yet, so no commitment is running and nothing counts against this year."
+    : "This seat is no longer active, so it carries no commitment for this year.";
+}
 
 // Only an active seat carries a live commitment. A prospect has not
 // joined, and an emeritus or resigned member is not on the hook for this
@@ -168,7 +179,7 @@ export function giveGetProgress(input: GiveGetInput): GiveGetProgress {
     remainingCents: Math.max(0, commitmentCents - totalCents),
     // Null rather than a number when the seat carries no commitment, so
     // a Junior Board seat set to zero does not read as 0% of nothing.
-    percent: commitmentCents > 0 ? Math.round((totalCents / commitmentCents) * 100) : null,
+    percent: percentOf(totalCents, commitmentCents),
     met: commitmentCents > 0 && totalCents >= commitmentCents,
   };
 }
@@ -220,6 +231,48 @@ export function creditedGifts(input: GiveGetInput): CreditedGift[] {
   return out.sort((a, b) => b.gift.receivedOn.localeCompare(a.gift.receivedOn));
 }
 
+// What a set of seats has promised and brought in, for a board or for all
+// of them together.
+//
+// Committed is the pledges on file, never the seats' give/get added up
+// (Dave, 2026-11-28, B4). That ruling reached the Boards header and not
+// the board under it, so one screen said 42% delivered above a board at
+// 35% (2026-12-22). Every board total now comes from here. A pledge counts
+// when a seat made it or brought it in, whatever the seat's status since:
+// a pledge from somebody who has resigned was still promised.
+//
+// Delivered counts each gift once. Adding the seats up counted a gift from
+// one seat credited to another on both, and a person on two boards twice.
+export interface SeatMoneyInput {
+  gifts: Gift[];
+  pledges: Pledge[];
+  solicitedBy: Record<string, string | null>;
+  pledgeSolicitedBy?: Record<string, string | null>;
+  periodStart: string;
+  periodEnd: string;
+}
+
+export interface SeatMoney {
+  committedCents: number;
+  raisedCents: number;
+}
+
+export function seatMoney(members: BoardMember[], input: SeatMoneyInput): SeatMoney {
+  const { gifts, pledges, solicitedBy, periodStart, periodEnd } = input;
+  const pledgeSolicitedBy = input.pledgeSolicitedBy ?? {};
+  const ids = (ms: BoardMember[]) => ({ seats: new Set(ms.map((m) => m.id)), donors: new Set(ms.map((m) => m.donorId).filter((d): d is string => !!d)) });
+  const anyone = ids(members);
+  const active = ids(members.filter((m) => COMMITTED_STATUSES.includes(m.status)));
+  const from = (who: ReturnType<typeof ids>, donorId: string | null, seatId: string | null | undefined) => (donorId !== null && who.donors.has(donorId)) || (!!seatId && who.seats.has(seatId));
+
+  return {
+    committedCents: committedFromPledges(pledges.filter((p) => inPeriod(p.promisedOn, periodStart, periodEnd) && from(anyone, p.donorId, pledgeSolicitedBy[p.id]))),
+    raisedCents: gifts
+      .filter((g) => g.method !== "in_kind" && inPeriod(g.receivedOn, periodStart, periodEnd) && from(active, g.donorId, solicitedBy[g.id]))
+      .reduce((s, g) => s + g.amountCents, 0),
+  };
+}
+
 export interface BoardSummary {
   boardId: string;
   seatsFilled: number;
@@ -233,15 +286,14 @@ export interface BoardSummary {
   membersMeeting: number;
 }
 
-export function summarizeBoard(board: Board, members: BoardMember[], progress: GiveGetProgress[]): BoardSummary {
+export function summarizeBoard(board: Board, members: BoardMember[], progress: GiveGetProgress[], money: SeatMoney): BoardSummary {
   const byId = new Map(progress.map((p) => [p.memberId, p]));
   // Only active seats. A prospect has not joined and an emeritus member
   // is not on the hook, so counting either would misstate both the
   // seat count and the money.
   const active = members.filter((m) => COMMITTED_STATUSES.includes(m.status));
 
-  const committedCents = active.reduce((s, m) => s + m.commitmentCents, 0);
-  const raisedCents = active.reduce((s, m) => s + (byId.get(m.id)?.totalCents ?? 0), 0);
+  const { committedCents, raisedCents } = money;
   const pledgedCents = active.reduce((s, m) => s + (byId.get(m.id)?.pledgedCents ?? 0), 0);
 
   return {
@@ -256,7 +308,7 @@ export function summarizeBoard(board: Board, members: BoardMember[], progress: G
     committedCents,
     raisedCents,
     pledgedCents,
-    percent: committedCents > 0 ? Math.round((raisedCents / committedCents) * 100) : null,
+    percent: percentOf(raisedCents, committedCents),
     membersMeeting: active.filter((m) => byId.get(m.id)?.met).length,
   };
 }

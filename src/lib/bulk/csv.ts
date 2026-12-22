@@ -23,14 +23,14 @@ export function toCsv(header: readonly string[], rows: readonly (readonly unknow
 // The roster export. A deliberately short list: what the roster screen
 // already shows, plus the advisor's name and the graduation year when one
 // is stored. No contact details, no notes, no ids.
-export const ROSTER_CSV_HEADER = ["Name", "Sport", "Position", "Status", "Recruit Type", "Grad Year", "Advisor", "GPA"] as const;
+export const ROSTER_CSV_HEADER = ["Name", "Sport", "Position", "Status", "Level", "High School Grad Year", "Advisor", "GPA"] as const;
 
 export interface RosterCsvRow {
   name: string;
   sport: string;
   position: string | null;
   status: string;
-  recruitType: string;
+  level: string;
   gradYear: number | null;
   advisor: string | null;
   gpa: number | string | null;
@@ -39,12 +39,6 @@ export interface RosterCsvRow {
 export function rosterCsv(rows: readonly RosterCsvRow[]): string {
   return toCsv(
     ROSTER_CSV_HEADER,
-    rows.map((r) => [r.name, r.sport, r.position, r.status, r.recruitType, r.gradYear, r.advisor, r.gpa != null ? Number(r.gpa).toFixed(2) : null]),
+    rows.map((r) => [r.name, r.sport, r.position, r.status, r.level, r.gradYear, r.advisor, r.gpa != null ? Number(r.gpa).toFixed(2) : null]),
   );
-}
-
-// The stored graduation year, if the athlete's detail has one.
-export function gradYearOf(detail: unknown): number | null {
-  const v = (detail as { gradYear?: unknown } | null | undefined)?.gradYear;
-  return typeof v === "number" && Number.isInteger(v) ? v : null;
 }

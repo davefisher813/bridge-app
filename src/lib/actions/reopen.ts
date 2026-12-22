@@ -7,6 +7,7 @@ import { requireRole, STAFF_ROLES } from "@/lib/auth/guard";
 import { getOrgBySlug } from "@/lib/org/membership";
 import { applyReopen, reopenNotice, type ReopenInput, type TransferKind } from "@/lib/data/reopen";
 import { canReopen, currentSchoolOf } from "@/lib/placement";
+import { statusOf } from "@/lib/data/athleteStatus";
 import { resolveCollege } from "@/lib/data/lookups";
 import { addAthleteNote } from "@/lib/data/athleteNotes";
 import { activitySummary, logActivity } from "@/lib/data/activity";
@@ -38,16 +39,18 @@ export async function reopenRecruiting(slug: string, athleteId: string, prevOrFo
   const user = await requireRole(org.id, STAFF_ROLES);
 
   const supabase = await createClient();
-  const { data: athlete } = await supabase.from("athletes").select("id, name, status, detail").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
+  const { data: athlete } = await supabase.from("athletes").select("id, name, status, recruit_type, first_full_time_enrollment, detail").eq("id", athleteId).eq("org_id", org.id).is("deleted_at", null).maybeSingle();
   if (!athlete) redirect("/unauthorized");
   const profile = `/org/${slug}/roster/${athleteId}`;
-  if (!canReopen(athlete.status)) redirect(profile);
+  // Read before anything moves: withdrawing the commitment changes it.
+  const from = await statusOf(supabase, org.id, athlete);
+  if (!canReopen(from)) redirect(profile);
 
   let input: ReopenInput = {};
-  if (athlete.status !== "Committed") {
+  if (from !== "Committed") {
     const errors: Record<string, string> = {};
     const kindRaw = String(formData.get("transferKind") ?? "").trim();
-    const transferKind = (TRANSFER_KINDS as string[]).includes(kindRaw) ? (kindRaw as TransferKind) : athlete.status === "Graduated" ? "transfer_grad" : "transfer_4to4";
+    const transferKind = (TRANSFER_KINDS as string[]).includes(kindRaw) ? (kindRaw as TransferKind) : from === "Graduated" ? "transfer_grad" : "transfer_4to4";
 
     const { data: committedRow } = await supabase.from("recruiting_targets").select("id, schools(name)").eq("org_id", org.id).eq("athlete_id", athleteId).eq("status", "Committed").maybeSingle();
     const committedName = unwrap((committedRow as { schools: { name: string } | { name: string }[] | null } | null)?.schools)?.name ?? null;
@@ -100,7 +103,7 @@ export async function reopenRecruiting(slug: string, athleteId: string, prevOrFo
     subjectType: "athlete",
     subjectId: athleteId,
     athleteId,
-    summary: activitySummary("athlete_status_changed", { name: athlete.name, from: athlete.status, to: result.status }),
+    summary: activitySummary("athlete_status_changed", { name: athlete.name, from, to: result.status }),
   });
 
   revalidatePath(profile);

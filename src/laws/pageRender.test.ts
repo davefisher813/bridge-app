@@ -1106,11 +1106,14 @@ describe("LAW: an advisor and the family share one thread, the member never sees
     row.status = "Graduated";
     const mine = await render("@/app/org/[slug]/mine/page", { params: p({ slug: ORG_WITH_MODULES }) });
     expect(mine).toMatch(/2 athletes, 1 still being recruited · 0 due for a check-in/);
-    // Today's Follow-Up tile drops by exactly the one check-in that is no
-    // longer due; the planted bug (the status check dropped from the
-    // count) left it unchanged instead.
+    // Today's Follow-Up tile drops by the check-in that is no longer due
+    // and by the athlete's own open targets, which leave the board with
+    // them (2026-12-22); the planted bug (the status check dropped from
+    // the count) left it unchanged instead.
+    const theirOpen = data.recruiting_targets.filter((t) => t.athlete_id === IDS.athleteNoGpa && !["Committed", "Not Interested"].includes(String(t.status))).length;
+    expect(theirOpen).toBe(1);
     const todayAfter = await render("@/app/org/[slug]/page", { params: p({ slug: ORG_WITH_MODULES }) });
-    expect(statValue(todayAfter, "Follow-Up")).toBe(followUpBefore - 1);
+    expect(statValue(todayAfter, "Follow-Up")).toBe(followUpBefore - 1 - theirOpen);
   });
 
   it("Today's Follow-Up tile opens Targets, and My Athletes still reminds staff of the athlete never checked in with", async () => {
@@ -1261,7 +1264,7 @@ describe("LAW: every record can be corrected and removed by the people who may, 
       ["@/app/org/[slug]/fundraising/grants/[id]/edit/page", { id: "gr1" }, /value="Fixture Trust"[\s\S]*value="15000\.00"/],
       ["@/app/org/[slug]/targets/[id]/visits/[visitId]/page", { id: IDS.target, visitId: "tv1" }, /value="2026-07-04"/],
       ["@/app/org/[slug]/board-governance/[id]/edit/page", { id: IDS.board }, /value="Fixture Executive Board"/],
-      ["@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", { id: IDS.board, memberId: IDS.boardMember }, /value="Fixture Chair"/],
+      ["@/app/org/[slug]/board-governance/[id]/seats/[memberId]/edit/page", { id: IDS.board, memberId: IDS.boardMember }, /value="Example Member"/],
       ["@/app/org/[slug]/fundraising/campaigns/[id]/edit/page", { id: IDS.campaign }, /value="Fixture Campaign"[\s\S]*value="2026-12-31"/],
       ["@/app/org/[slug]/fundraising/pledges/[id]/edit/page", { id: "pl1" }, /value="10000\.00"[\s\S]*value="2026-06-30"/],
     ];
@@ -2042,13 +2045,13 @@ describe("LAW: assignments are the Admin's to give and review, the Athlete login
 
   // ── The org list, Today, My Athletes ──────────────────────────────
 
-  it("the org list opens with Submitted for Review, then Overdue, Due Soon and Open, each row naming its athlete", async () => {
+  it("the org list opens with Submitted for Review, then Overdue, Due Soon and the rest, each row naming its athlete", async () => {
     const html = await orgList();
-    expect(sectionLabels(html)).toEqual(["Submitted for Review", "Overdue", "Due Soon", "Open"]);
+    expect(sectionLabels(html)).toEqual(["Submitted for Review", "Overdue", "Due Soon", "Due Later or No Date"]);
     expect(sectionOf(html, "Submitted for Review")).toMatch(/Upload Test Scores[\s\S]*Fixture Athlete/);
     expect(sectionOf(html, "Overdue")).toMatch(/Send Fall Transcript[\s\S]*Fixture Athlete/);
     expect(sectionOf(html, "Due Soon")).toMatch(/Confirm Showcase Dates/);
-    expect(sectionOf(html, "Open")).toMatch(/Complete Family Budget Form/);
+    expect(sectionOf(html, "Due Later or No Date")).toMatch(/Complete Family Budget Form/);
     // Done, cancelled and another org's rows are not open work.
     expect(html).not.toMatch(/Confirm Graduation Year|Register For Fall Camp|Squad Only Task/);
     expect(hrefs(html)).toContain(`${staffBase}/${IDS.assignmentSubmitted}`);

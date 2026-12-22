@@ -2203,6 +2203,41 @@ begin
 end $$;
 reset role;
 
+-- ── A commitment whose enrollment day has come (migration 0084) ──────
+-- Same rule as currentStatus() in src/lib/placement.ts. A high school
+-- recruit only; a transfer's date is their first college's.
+reset role;
+update athletes set recruit_type = 'hs', detail = '{"kind":"hs","gradYear":2026}'::jsonb, first_full_time_enrollment = (now() at time zone 'America/New_York')::date
+  where id = '00000000-0000-0000-0000-000000000111';
+set role app_user;
+do $$
+declare st text;
+begin
+  select stage into st from member_program('00000000-0000-0000-0000-000000000010') where athlete_id = '00000000-0000-0000-0000-000000000111';
+  if st <> 'Enrolled' then raise exception 'FAIL: a high school recruit enrolled as of today reads as %', st; end if;
+end $$;
+reset role;
+update athletes set first_full_time_enrollment = (now() at time zone 'America/New_York')::date + 1 where id = '00000000-0000-0000-0000-000000000111';
+set role app_user;
+do $$
+declare st text;
+begin
+  select stage into st from member_program('00000000-0000-0000-0000-000000000010') where athlete_id = '00000000-0000-0000-0000-000000000111';
+  if st <> 'Committed' then raise exception 'FAIL: a recruit who enrolls tomorrow already reads as %', st; end if;
+end $$;
+reset role;
+update athletes set recruit_type = 'transfer_4to4', first_full_time_enrollment = '2024-08-20' where id = '00000000-0000-0000-0000-000000000111';
+set role app_user;
+do $$
+declare st text;
+begin
+  select stage into st from member_program('00000000-0000-0000-0000-000000000010') where athlete_id = '00000000-0000-0000-0000-000000000111';
+  if st <> 'Committed' then raise exception 'FAIL: a committed transfer reads as % from their first college''s date', st; end if;
+  raise notice 'PASS: member_program reads a high school recruit as Enrolled from their enrollment day, and never a transfer';
+end $$;
+reset role;
+update athletes set first_full_time_enrollment = null, detail = '{"kind":"transfer","currentSchool":" City College "}'::jsonb where id = '00000000-0000-0000-0000-000000000111';
+
 -- ── Graduated and Drafted (migration 0035) ───────────────────────────
 reset role;
 update athletes set status = 'Graduated', graduated_on = '2026-05-15' where id = '00000000-0000-0000-0000-000000000111';

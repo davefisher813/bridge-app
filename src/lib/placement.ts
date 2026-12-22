@@ -1,4 +1,5 @@
 import { longDate } from "@/lib/copy/dates";
+import { orgToday } from "@/lib/datetime/today";
 
 // Where an athlete is going, is, or ended up: the one fact that ends
 // recruiting, worked out the same way on every screen.
@@ -15,7 +16,7 @@ import { longDate } from "@/lib/copy/dates";
 // Drafted athlete is placed with a team, not a school.
 //
 // The member Program screen cannot call this (a member reads no athlete
-// rows); member_program() in migration 0035 is the same rule in SQL.
+// rows); member_program() in migration 0084 is the same rule in SQL.
 
 export type PlacementState = "Committed" | "Enrolled" | "Graduated" | "Drafted";
 
@@ -43,6 +44,29 @@ export const SCORED_STATUSES = ["Active", "Transferring"] as const;
 
 export function isScoredStatus(status: string): boolean {
   return (SCORED_STATUSES as readonly string[]).includes(status);
+}
+
+// The columns that say where an athlete is today. The stored status is
+// read with the one date that can outrun it.
+export interface StatusRow {
+  status: string;
+  recruit_type: string | null;
+  first_full_time_enrollment: string | null;
+}
+
+// The stored status, as of today. A high school recruit's enrollment date
+// is only ever written when they enroll (src/lib/data/enrollment.ts), so
+// once that day has come a row still saying Committed is out of date:
+// they are in college. A transfer's date is their first college's, from
+// before this recruitment, so it says nothing about a new commitment.
+//
+// Every screen and every write reads the status through here, never the
+// column on its own (Dave, 2026-12-22: "the app says some guys are in
+// high school who are in college"). member_program() in migration 0084
+// is the same rule in SQL. Held by src/laws/standingLaws.test.ts.
+export function currentStatus(row: StatusRow, today: string = orgToday()): string {
+  const enrolled = row.recruit_type === "hs" && !!row.first_full_time_enrollment && row.first_full_time_enrollment.slice(0, 10) <= today;
+  return row.status === "Committed" && enrolled ? "Enrolled" : row.status;
 }
 
 // Which placed athletes can reopen recruiting. Drafted is final.
@@ -150,9 +174,12 @@ export function closedSentence(status: string, name: string): string {
   return `Matches stopped scoring once ${name} ${verb}.`;
 }
 
-// The line under the name on the profile row: when, or which round.
-export function placementMeta(p: Placement, dates: { firstEnrollment?: string | null; graduatedOn?: string | null }): string | undefined {
-  if (p.state === "Enrolled" && dates.firstEnrollment) return `Since ${longDate(dates.firstEnrollment)}`;
+// The line under the name on the profile row: when, or which round. The
+// enrollment date on file is the athlete's first college anywhere (the
+// NCAA clock), so "Since" is only true of the school on the row for a
+// high school recruit. A transfer's first college was another school.
+export function placementMeta(p: Placement, dates: { recruitType: string | null; firstEnrollment?: string | null; graduatedOn?: string | null }): string | undefined {
+  if (p.state === "Enrolled" && dates.firstEnrollment && dates.recruitType === "hs") return `Since ${longDate(dates.firstEnrollment)}`;
   if (p.state === "Graduated" && dates.graduatedOn) return `Graduated ${longDate(dates.graduatedOn)}`;
   if (p.state === "Drafted") return draftDetail(p) ?? undefined;
   return undefined;
@@ -177,7 +204,30 @@ export function nextOutcomes(status: string): Outcome[] {
 
 // The athlete columns placementAthlete() reads. Select lists are written
 // out literally (src/laws/schemaLaws.test.ts), so each caller lists
-// status, detail, draft_team, draft_round and draft_year itself.
-export function placementAthlete(row: { status: string; detail?: unknown; draft_team?: string | null; draft_round?: number | null; draft_year?: number | null }): PlacementAthlete {
-  return { status: row.status, currentSchool: currentSchoolOf(row.detail), draftTeam: row.draft_team ?? null, draftRound: row.draft_round ?? null, draftYear: row.draft_year ?? null };
+// status, recruit_type, first_full_time_enrollment, detail, draft_team,
+// draft_round and draft_year itself.
+export function placementAthlete(
+  row: StatusRow & { detail?: unknown; draft_team?: string | null; draft_round?: number | null; draft_year?: number | null },
+  today?: string,
+): PlacementAthlete {
+  return { status: currentStatus(row, today), currentSchool: currentSchoolOf(row.detail), draftTeam: row.draft_team ?? null, draftRound: row.draft_round ?? null, draftYear: row.draft_year ?? null };
+}
+
+// Committed targets by athlete, the shape effectiveStatus() and
+// placementOf() take, for a screen that lists more than one athlete.
+export interface CommittedTargetRow {
+  id: string;
+  athlete_id: string;
+  status: string;
+  schools?: { name: string } | { name: string }[] | null;
+}
+
+export function committedByAthlete(rows: readonly CommittedTargetRow[]): Map<string, PlacementTarget[]> {
+  const out = new Map<string, PlacementTarget[]>();
+  for (const t of rows) {
+    if (t.status !== "Committed") continue;
+    const school = Array.isArray(t.schools) ? t.schools[0] : t.schools;
+    out.set(t.athlete_id, [...(out.get(t.athlete_id) ?? []), { id: t.id, status: t.status, schoolName: school?.name ?? null }]);
+  }
+  return out;
 }

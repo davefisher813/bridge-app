@@ -3,6 +3,7 @@
 // own coach relationship lives in org_school_notes, not here.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAll } from "@/lib/data/readAll";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -40,10 +41,10 @@ export async function loadCoachesForSchool(supabase: Client, schoolId: string): 
 
 // Every directory coach as a suggestion, grouped by school: what Coach
 // suggests on Add Target and Edit Target once a school is picked. One
-// read of the whole directory (a few hundred rows) rather than an .in()
+// read of the whole directory, every page of it, rather than an .in()
 // of every school id, which would put hundreds of ids in one URL.
 export async function loadCoachSuggestionsBySchool(supabase: Client): Promise<Record<string, { value: string; label?: string }[]>> {
-  const { data } = await supabase.from("college_coaches").select("school_id, name, title");
+  const { data } = await readAll((from, to) => supabase.from("college_coaches").select("id, school_id, name, title").order("id").range(from, to));
   const out: Record<string, { value: string; label?: string }[]> = {};
   for (const r of (data ?? []) as { school_id: string | null; name: string; title: string | null }[]) {
     if (!r.school_id || !r.name?.trim()) continue;

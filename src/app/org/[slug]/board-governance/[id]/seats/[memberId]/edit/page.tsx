@@ -10,6 +10,7 @@ import { toBoard, type BoardRow } from "@/lib/data/governanceAdapters";
 import { centsToDecimalString } from "@/lib/validation/gift";
 import { SEAT_ROLE_SUGGESTIONS } from "@/lib/governance/seatRoles";
 import { toCents } from "@/lib/fundraising/rollup";
+import { withSeatNames } from "@/lib/data/seatNames";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ interface SeatRow {
   id: string;
   name: string;
   donor_id: string | null;
+  user_id: string | null;
   role_title: string | null;
   status: string;
   term_start: string | null;
@@ -42,7 +44,7 @@ export default async function EditSeatPage({ params }: { params: Promise<{ slug:
     supabase.from("boards").select("id, name, kind, sport, give_get_amount, min_seats, max_seats").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("board_members")
-      .select("id, name, donor_id, role_title, status, term_start, term_end, commitment_amount, email, phone, notes")
+      .select("id, name, donor_id, user_id, role_title, status, term_start, term_end, commitment_amount, email, phone, notes")
       .eq("id", memberId)
       .eq("board_id", id)
       .eq("org_id", org.id)
@@ -55,7 +57,9 @@ export default async function EditSeatPage({ params }: { params: Promise<{ slug:
   ]);
   if (!boardRow || !seatRow) notFound();
   const board = toBoard(boardRow as BoardRow);
-  const seat = seatRow as SeatRow;
+  // Named the way every other screen names it. A linked seat takes its name
+  // from the person, so the form shows it and does not take a second one.
+  const seat = (await withSeatNames(supabase, org.id, [seatRow as SeatRow]))[0]!;
   const back = `/org/${slug}/board-governance/${board.id}/seats/${seat.id}`;
   const donors = ((donorRows ?? []) as (SeatDonor & { deleted_at: string | null })[])
     .filter((d) => !d.deleted_at || d.id === seat.donor_id)
@@ -72,6 +76,7 @@ export default async function EditSeatPage({ params }: { params: Promise<{ slug:
         submitLabel="Save Seat"
         initial={{
           name: seat.name,
+          nameSource: seat.nameSource,
           roleTitle: seat.role_title,
           status: seat.status,
           commitment: centsToDecimalString(toCents(seat.commitment_amount)),

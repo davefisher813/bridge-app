@@ -13,7 +13,8 @@ import { personLabel } from "@/lib/org/roleLabels";
 import { JourneyStepper } from "@/components/JourneyStepper";
 import { StatusPill } from "@/components/StatusPill";
 import { deriveJourneyStage } from "@/lib/journey";
-import { isScoredStatus, placementAthlete, placementMeta, placementOf } from "@/lib/placement";
+import { effectiveStatus, isScoredStatus, placementAthlete, placementMeta, placementOf } from "@/lib/placement";
+import { gradYearOf, levelOf } from "@/lib/standing";
 import { statusRole, stageKind } from "@/components/statusHue";
 import { Avatar, Card, Chevron, EmptyState, Label, LinkButton, Notice, Row, Score, Screen, Section, Stack, Stat, StatRow, TextLink } from "@/components/kit";
 import { metricRowsToEntries, type MetricRow } from "@/lib/data/fitAdapters";
@@ -21,6 +22,8 @@ import { loadFitsForAthlete } from "@/lib/data/fits";
 import { formatMetricValue, metricsFor, partialLabelFor, positionGroupOf, rankFits, selectScoringMetrics } from "@/lib/fit";
 import { GOAL_LABEL, type AthleteGoal } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
+import { readAll } from "@/lib/data/readAll";
+import { sponsorsSport } from "@/lib/fit/athletic";
 
 // One athlete, as their family sees them: the same record staff keep,
 // read only, with nothing from the rest of the org on it. Dave's picks
@@ -38,13 +41,6 @@ const TAG_TONE: Record<FitTag, "committed" | "ink" | "muted" | "danger"> = {
   Reach: "muted",
   Conflict: "danger",
   Unknown: "muted",
-};
-
-const RECRUIT_TYPE_LABEL: Record<string, string> = {
-  hs: "High School",
-  transfer_4to4: "Transfer (4-to-4)",
-  transfer_juco: "Transfer (JUCO)",
-  transfer_grad: "Transfer (Grad)",
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -128,7 +124,7 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
     threadSummaryByAthlete(supabase, org.id, user.id, [id]),
     // Which sports each school sponsors, so the count of schools
     // evaluated is the same one the Matches screen shows.
-    supabase.from("schools").select("id, sports_sponsored"),
+    readAll((from, to) => supabase.from("schools").select("id, sports_sponsored").order("id").range(from, to)),
     loadAthleteAssignments(supabase, org.id, id),
   ]);
   if (!athlete) notFound();
@@ -141,29 +137,30 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
 
   const targets = ((targetRows ?? []) as TargetRow[]).map((t) => ({ ...t, school: unwrap(t.schools) }));
   const openTargets = targets.filter((t) => t.status !== "Not Interested");
-  const journey = deriveJourneyStage(targets.map((t) => ({ status: t.status, schoolName: t.school?.name ?? "" })));
-  const placement = placementOf(
-    placementAthlete(athlete),
-    targets.map((t) => ({ id: t.id, status: t.status, schoolName: t.school?.name ?? null })),
-  );
-  const meta = placement ? placementMeta(placement, { firstEnrollment: athlete.first_full_time_enrollment, graduatedOn: athlete.graduated_on }) : undefined;
+  // The same status, level and stage as the staff profile.
+  const placementTargets = targets.map((t) => ({ id: t.id, status: t.status, schoolName: t.school?.name ?? null }));
+  const placement = placementOf(placementAthlete(athlete), placementTargets);
+  const status = effectiveStatus(placementAthlete(athlete), placementTargets);
+  const journey = deriveJourneyStage(targets.filter((t) => t.status !== "Committed").map((t) => ({ status: t.status, schoolName: t.school?.name ?? "" })));
+  const meta = placement ? placementMeta(placement, { recruitType: athlete.recruit_type, firstEnrollment: athlete.first_full_time_enrollment, graduatedOn: athlete.graduated_on }) : undefined;
   // The top ten stored matches through the one ranking rule (fully
   // scored first, then partial, each by score, src/lib/fit/rank.ts),
   // counted over the schools that sponsor the sport, the same as the
   // staff profile and the Matches screen. Amended 2026-09-27.
-  const sport = (athlete.sport ?? "").toLowerCase();
-  const sponsorsSport = new Map(((schoolRows ?? []) as { id: string; sports_sponsored: string[] | null }[]).map((s) => [s.id, (s.sports_sponsored ?? []).map((x) => x.toLowerCase())]));
-  const evaluated = fits.filter((f) => {
-    const list = sponsorsSport.get(f.school_id) ?? [];
-    return list.length === 0 || list.includes(sport);
-  });
-  // Matches only: Reach or better, no veto (B1 bands).
-  const topFits = rankFits(evaluated.filter((f) => isMatchTag(f.tag)), "best").slice(0, 10);
+  const sportsOf = new Map(((schoolRows ?? []) as { id: string; sports_sponsored: string[] | null }[]).map((s) => [s.id, s.sports_sponsored]));
+  // Scored means there was something to score on: a school with no overall
+  // is counted as not enough data on Matches, never as scored.
+  const evaluated = fits.filter((f) => f.tag !== "Unknown" && sponsorsSport(sportsOf.get(f.school_id), athlete.sport));
+  // Matches only: Reach or better, no veto (B1 bands). See All opens a
+  // list of these, so it is these it counts.
+  const matchFits = evaluated.filter((f) => isMatchTag(f.tag));
+  const topFits = rankFits(matchFits, "best").slice(0, 10);
   // Schools scored for this one athlete, not the school total (B2).
   const evaluatedLabel = `${evaluated.length} ${evaluated.length === 1 ? "School" : "Schools"} Scored for This Athlete`;
   const goal = GOAL_LABEL[(athlete.goal ?? "balanced") as AthleteGoal] ?? GOAL_LABEL.balanced;
   const budgetCents = athlete.family_budget_cents as number | null;
   const docs = (docRows ?? []) as DocRow[];
+  const collegeCount = placement ? targets.length : openTargets.length;
   // The advisor is looked up among the org's owners and staff, so one who
   // has since left the staff reads as nobody named rather than a stale name.
   const advisor = athlete.advisor_id ? staff.find((s) => s.id === athlete.advisor_id && s.email) : undefined;
@@ -183,7 +180,7 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
     <Screen
       title={athlete.name}
       back={all.length > 1 ? { href: base, label: "Your Athletes" } : undefined}
-      lede={`${athlete.sport}${athlete.position ? ` · ${athlete.position}` : ""} · ${RECRUIT_TYPE_LABEL[athlete.recruit_type] ?? athlete.recruit_type}${athlete.gpa != null ? ` · ${Number(athlete.gpa).toFixed(2)} school GPA` : ""}`}
+      lede={`${athlete.sport}${athlete.position ? ` · ${athlete.position}` : ""} · ${levelOf({ recruitType: athlete.recruit_type, gradYear: gradYearOf(athlete.detail) }, status)}${athlete.gpa != null ? ` · ${Number(athlete.gpa).toFixed(2)} school GPA` : ""}`}
     >
       {placement ? (
         <Row
@@ -285,7 +282,7 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
         <Label>To change the goal or the budget, ask {org.name}.</Label>
       </Stack>
 
-      {!placement && isScoredStatus(athlete.status) && (
+      {!placement && isScoredStatus(status) && (
         <Section label={evaluatedLabel} role="place" kind="target" action={evaluated.length > 10 ? <TextLink href={`${here}/matches`}>See All</TextLink> : undefined}>
           {evaluated.length === 0 ? (
             <EmptyState kind="target" title="No Matches Yet" />
@@ -312,7 +309,7 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
                   A dimension with nothing on file is left out and the rest are reweighted. The score fills in once the missing numbers are logged.
                 </Notice>
               )}
-              <TextLink href={`${here}/matches`}>{`See All ${evaluated.length} Matches`}</TextLink>
+              <TextLink href={`${here}/matches`}>{`See All ${matchFits.length} Matches`}</TextLink>
             </>
           )}
         </Section>
@@ -320,11 +317,11 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
 
       {/* The count matches the staff rule: what is live while they are
           recruiting, the whole record once they are placed. */}
-      <Section label="Colleges" count={placement ? targets.length : openTargets.length} role="place" kind="school">
-        {targets.length === 0 ? (
+      <Section label="Colleges" count={collegeCount} role="place" kind="school">
+        {collegeCount === 0 ? (
           <EmptyState kind="school" title="No Colleges Yet" />
         ) : (
-          <Row href={`${base}/colleges`} kind="school" role="place" title="Where Things Stand" meta={`${targets.length} ${targets.length === 1 ? "school" : "schools"} on the list, and every visit`} trailing={<Chevron />} />
+          <Row href={`${base}/colleges`} kind="school" role="place" title="Where Things Stand" meta={`${collegeCount} ${collegeCount === 1 ? "school" : "schools"} on the list, and every visit`} trailing={<Chevron />} />
         )}
         <Row href={`${base}/schools`} kind="school" role="place" title="Every School" trailing={<Chevron />} />
       </Section>

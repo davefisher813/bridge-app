@@ -255,6 +255,47 @@ export const STANDING_RULES: StandingRule[] = [
     checkerKind: "unit",
     proven: true,
   },
+  {
+    id: "sweep_one_status_one_level",
+    rule: "An athlete's status and level (High School, High School Graduate, College, College Graduate, Drafted, or a kind of transfer) come from src/lib/placement.ts and src/lib/standing.ts on every screen, export and action; the recruit type is never printed as where someone is now.",
+    source: "docs/DECISIONS.md, 2026-12-22",
+    enforcedBy: "src/laws/standingLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+    notes: "The same rule in SQL, for the member screens, is proven against a real Postgres in scripts/run_rls_test.sh (0084).",
+  },
+  {
+    id: "sweep_whole_reads",
+    rule: "A read that can pass 1,000 rows is paged through readAll(); a total is never the first page's.",
+    source: "docs/DECISIONS.md, 2026-12-22",
+    enforcedBy: "src/laws/readAllLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
+  {
+    id: "sweep_money_ties",
+    rule: "Board committed, given and percent come from one calculation on every screen, each gift counted once, and a percent never reads 100 with money still to come.",
+    source: "docs/DECISIONS.md, B4 and 2026-12-22",
+    enforcedBy: "src/laws/moneyTiesLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
+  {
+    id: "sweep_matching_reads_the_contract",
+    rule: "A junior college is never read as NCAA, a pair with nothing to score on is never counted as scored, a failed read never clears scores, and a change to a school or a profile rescores.",
+    source: "docs/MATCHING_CONTRACT.md; docs/DECISIONS.md, 2026-12-22",
+    enforcedBy: "src/laws/sweepMatchingLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
+  {
+    id: "sweep_one_person_one_name",
+    rule: "A board seat linked to a sign-in or a donor shows that record's name everywhere, and someone whose access was removed reads as Someone Who Left.",
+    source: "docs/DECISIONS.md, 2026-12-22",
+    enforcedBy: "src/laws/sweepRolesLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
 ];
 
 export interface LawFileEntry {
