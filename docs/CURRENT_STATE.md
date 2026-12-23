@@ -8,8 +8,11 @@ Replaced wholesale when this changes meaningfully, never appended to.
 status and level (`src/lib/placement.ts`, `src/lib/standing.ts`), board
 money (`src/lib/governance/giveGet.ts`), whole reads past 1,000 rows
 (`src/lib/data/readAll.ts`), a seat's name (`src/lib/data/seatNames.ts`).
-Matching reads its contract correctly (engine version 5). 995 schools, the
-whole NCAA baseball map. Five new law files; the account is in
+Matching reads its contract correctly (engine version 5); Bridge was
+rescored 2026-12-22, Elite Squad was not. The school list update (640 to
+995, the whole NCAA baseball map) is written and dry-run in
+scripts/data_imports/2026-12-22_school_list_update.sql and NOT YET
+APPLIED. Five new law files; the account is in
 docs/DECISIONS.md, 2026-12-22, with the questions left for Dave.
 
 **2026-12-05 to 08, the Dec 4 finish order.** 640 schools then (Tulane,
