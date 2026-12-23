@@ -1,8 +1,7 @@
 -- The school list, brought up to date 2026-12-22 (Dave's logic sweep
--- order, item 5). NOT YET APPLIED as of 2026-12-22: run clean against a
--- local copy of the 640 production rows (995 after), and waiting on
--- Supabase's own confirmation prompt. Mark it applied here when it runs,
--- then run Recalculate All Matches in every org.
+-- order, item 5). ALREADY APPLIED to production on 2026-12-22 (New York
+-- time); kept as the record of what changed and from what source. Do not
+-- run again. Production after it matched the local dry run row for row.
 --
 -- Where the facts came from: conference member tables and team pages
 -- (Wikipedia, one page per conference), D3baseball's region directories,
