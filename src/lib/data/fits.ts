@@ -33,6 +33,8 @@ import {
 } from "@/lib/data/fitAdapters";
 import { ID_CHUNK, chunks, readAll } from "@/lib/data/readAll";
 import { todayIso } from "@/lib/datetime/today";
+import { makeSchoolMatcher } from "@/lib/schools/names";
+import { leavingSchoolId } from "@/lib/schools/leaving";
 
 // Bumped when the engine's meaning changes so old rows recompute.
 // 3: net_cost stored on the row (migration 0042), 2026-09-27.
@@ -40,7 +42,9 @@ import { todayIso } from "@/lib/datetime/today";
 // state read from location (2026-11-28).
 // 5: the logic sweep (2026-12-22): junior colleges are not NCAA, the
 // scholarship flag and in-state cost are read, near is 8% for every number.
-export const FIT_ENGINE_VERSION = 5;
+// 6: a two-way player is scored on both sides, an outfielder is held to the
+// outfield arm, a transfer's own school is left out (2026-12-23).
+export const FIT_ENGINE_VERSION = 6;
 
 // Any client: the user's (RLS-scoped) for one org, the admin client for
 // a shared school across every org.
@@ -228,20 +232,36 @@ async function loadAthletes(client: Client, orgId: string, athleteId?: string): 
   return ((rows ?? []) as AthleteRow[]).map((r) => athleteRowToFitAthlete(r, byAthlete.get(r.id) ?? []));
 }
 
-async function loadSchools(client: Client, schoolId?: string): Promise<School[]> {
-  const { data: rows, error } = await readAll<SchoolRow>((from, to) => {
-    const q = client.from("schools").select(SCHOOL_FIT_COLUMNS).order("id").range(from, to);
-    return schoolId ? q.eq("id", schoolId) : q;
-  });
+async function loadSchools(client: Client): Promise<School[]> {
+  const { data: rows, error } = await readAll<SchoolRow>((from, to) => client.from("schools").select(SCHOOL_FIT_COLUMNS).order("id").range(from, to));
   if (error) throw new Error(error.message);
   return ((rows ?? []) as SchoolRow[]).map(schoolRowToFitSchool);
 }
 
-function computeRows(ctx: OrgContext, athletes: Athlete[], schools: School[], now: Date): FitRow[] {
+// The school each transfer is leaving, read against every school on file: a
+// name checked against a few could look settled when it is not.
+function leavingByAthlete(athletes: Athlete[], allSchools: School[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const byId = new Map(allSchools.map((s) => [s.id, s]));
+  const match = makeSchoolMatcher(allSchools);
+  for (const a of athletes) {
+    const id = leavingSchoolId(a, byId, match);
+    if (id) out.set(a.id, id);
+  }
+  return out;
+}
+
+// `only` scores some of the schools; the rest are still read, for the rule
+// above.
+function computeRows(ctx: OrgContext, athletes: Athlete[], allSchools: School[], now: Date, only?: ReadonlySet<string>): FitRow[] {
   const out: FitRow[] = [];
+  const leaving = leavingByAthlete(athletes, allSchools);
+  const schools = only ? allSchools.filter((s) => only.has(s.id)) : allSchools;
   for (const athlete of athletes) {
     const region = athlete.matchRegion ?? "national";
     for (const school of schools) {
+      // The school a transfer is leaving is not somewhere to recruit to.
+      if (leaving.get(athlete.id) === school.id) continue;
       // An athlete with a region set is scored only against schools in
       // it (B1, 2026-11-28). National scores every school.
       if (!inMatchRegion(region, school.state)) continue;
@@ -334,21 +354,23 @@ async function athleteFits(client: Client, orgId: string, athleteId: string, now
   }
   const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId, athleteId), loadSchools(client)]);
   const rows = computeRows(ctx, athletes, schools, now);
-  const cleared = await clearOutsideRegion(client, orgId, athletes, rows);
+  const cleared = await clearUnscored(client, orgId, athletes, rows);
   if (cleared.error) return { error: cleared.error, count: 0 };
   const { error } = await store(client, rows);
   return { error, count: rows.length };
 }
 
-// A region change leaves stored rows for schools now outside it; they
-// go, so no screen lists a school the athlete is no longer scored
-// against. Only athletes with a region other than National can have any.
+// A region change leaves stored rows for schools now outside it, and a
+// transfer's row for the school they are leaving can predate the transfer;
+// they go, so no screen lists a school the athlete is no longer scored
+// against. Only a transfer, or an athlete with a region other than
+// National, can have any.
 // `scope` narrows it to the schools just recomputed: a school edited into
 // another state leaves the region it was in the same way.
-async function clearOutsideRegion(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[], scope?: string[]): Promise<{ error: string | null }> {
+async function clearUnscored(client: Client, orgId: string, athletes: Athlete[], rows: FitRow[], scope?: string[]): Promise<{ error: string | null }> {
   const inScope = scope ? new Set(scope) : null;
   for (const a of athletes) {
-    if ((a.matchRegion ?? "national") === "national") continue;
+    if ((a.matchRegion ?? "national") === "national" && a.recruitType === "hs") continue;
     // Named by the rows to drop, a few at a time. Listing the ones to keep
     // put every school in the region into one URL, which production
     // refuses, and a refused delete stopped the rescore with it.
@@ -383,7 +405,7 @@ async function orgFits(client: Client, orgId: string, now: Date): Promise<Recomp
   }
   const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client)]);
   const rows = computeRows(ctx, athletes, schools, now);
-  const cleared = await clearOutsideRegion(client, orgId, athletes, rows);
+  const cleared = await clearUnscored(client, orgId, athletes, rows);
   if (cleared.error) return { error: cleared.error, count: 0 };
   const { error } = await store(client, rows);
   return { error, count: rows.length };
@@ -393,8 +415,10 @@ async function orgFits(client: Client, orgId: string, now: Date): Promise<Recomp
 // on that school changes (needs, notes).
 export async function recomputeFitsForOrgSchool(client: Client, orgId: string, schoolId: string, now = new Date()): Promise<Recomputed> {
   return recompute("org school", async () => {
-    const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client, schoolId)]);
-    const rows = computeRows(ctx, athletes, schools, now);
+    const [ctx, athletes, schools] = await Promise.all([loadOrgContext(client, orgId), loadAthletes(client, orgId), loadSchools(client)]);
+    const rows = computeRows(ctx, athletes, schools, now, new Set([schoolId]));
+    const cleared = await clearUnscored(client, orgId, athletes, rows, [schoolId]);
+    if (cleared.error) return { error: cleared.error, count: 0 };
     const { error } = await store(client, rows);
     return { error, count: rows.length };
   });
@@ -412,11 +436,9 @@ async function schoolFits(admin: Client, schoolIds: string[], now: Date): Promis
   const { data: orgRows } = await admin.from("orgs").select("id");
   let count = 0;
   for (const org of (orgRows ?? []) as { id: string }[]) {
-    const [ctx, athletes, schoolsAll] = await Promise.all([loadOrgContext(admin, org.id), loadAthletes(admin, org.id), loadSchools(admin)]);
-    const wanted = new Set(schoolIds);
-    const schools = schoolsAll.filter((s) => wanted.has(s.id));
-    const rows = computeRows(ctx, athletes, schools, now);
-    const cleared = await clearOutsideRegion(admin, org.id, athletes, rows, schoolIds);
+    const [ctx, athletes, schools] = await Promise.all([loadOrgContext(admin, org.id), loadAthletes(admin, org.id), loadSchools(admin)]);
+    const rows = computeRows(ctx, athletes, schools, now, new Set(schoolIds));
+    const cleared = await clearUnscored(admin, org.id, athletes, rows, schoolIds);
     if (cleared.error) return { error: cleared.error, count };
     const { error } = await store(admin, rows);
     if (error) return { error, count };

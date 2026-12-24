@@ -8,7 +8,7 @@
 // with one plain select (461 went missing); put `.limit(500)` back on the
 // activity log (the total read 500); read the board's fits by athlete in
 // one plain select (the second athlete's score went missing); went back to
-// naming the schools to keep in clearOutsideRegion (the rescore stopped
+// naming the schools to keep in clearUnscored (the rescore stopped
 // with the fake's 400).
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

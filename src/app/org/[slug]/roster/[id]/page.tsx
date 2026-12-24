@@ -26,7 +26,7 @@ import { relationshipLabel } from "@/lib/copy/relationships";
 import { statusRole, stageKind } from "@/components/statusHue";
 import { metricRowsToEntries, type MetricRow } from "@/lib/data/fitAdapters";
 import { loadFitsForAthlete } from "@/lib/data/fits";
-import { formatMetricValue, metricsFor, partialLabelFor, positionGroupOf, rankFits, selectScoringMetrics } from "@/lib/fit";
+import { formatMetricValue, metricsFor, partialLabelFor, positionGroupsOf, rankFits, selectScoringMetrics } from "@/lib/fit";
 import { loadAdvisorChoices } from "@/lib/org/advisors";
 import { setAdvisorFromAthleteForm } from "@/lib/actions/advisor";
 import { AdvisorSheet } from "@/components/AdvisorSheet";
@@ -189,8 +189,8 @@ export default async function AthletePage({ params, searchParams }: { params: Pr
   // entry says None rather than hiding, so the gap is visible.
   const metrics = (metricRows ?? []) as MetricRow[];
   const scoring = selectScoringMetrics(metricRowsToEntries(metrics));
-  const group = positionGroupOf(athlete.sport, athlete.position ?? undefined);
-  const tiles = metricsFor(athlete.sport, group).first.slice(0, 3);
+  const groups = positionGroupsOf(athlete.sport, athlete.position ?? undefined);
+  const tiles = metricsFor(athlete.sport, groups).first.slice(0, 3);
   const lastLogged = metrics[0]?.measured_on;
 
   // Stored matches. docs/MATCHING_CONTRACT.md section 2, amended

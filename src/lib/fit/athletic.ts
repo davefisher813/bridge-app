@@ -15,14 +15,48 @@ import { combinedConfidence } from "./metrics";
 
 // Abbreviations as whole words, and the words themselves: a bare P at the
 // end of a word made a "Shortstop" a pitcher (2026-12-22).
-export function baseballPositionGroup(position: string | undefined): string | null {
-  const pos = (position || "").toUpperCase();
+function pitcherGroup(pos: string): string | null {
   if (/\bLHP\b|\bLEFT[- ]?HANDED PITCHER/.test(pos)) return "lhp";
   if (/\b(RHP|SP|RP|P)\b|PITCHER/.test(pos)) return "rhp";
-  if (/\b(SS|2B|CF|MIF)\b|SHORT ?STOP|SECOND BASE|CENTER ?FIELD|MIDDLE INFIELD/.test(pos)) return "middle_inf";
-  if (/\b(1B|3B|LF|RF|DH|OF)\b|FIRST BASE|THIRD BASE|OUTFIELD|LEFT ?FIELD|RIGHT ?FIELD|DESIGNATED HITTER/.test(pos)) return "corner";
+  return null;
+}
+
+const INFIELD: Record<string, RegExp> = {
+  middle_inf: /\b(SS|2B|MIF)\b|SHORT ?STOP|SECOND BASE|MIDDLE INFIELD/,
+  corner: /\b(1B|3B|DH)\b|FIRST BASE|THIRD BASE|DESIGNATED HITTER/,
+};
+const OUTFIELD: Record<string, RegExp> = {
+  middle_inf: /\bCF\b|CENTER ?FIELD/,
+  corner: /\b(LF|RF|OF)\b|OUTFIELD|LEFT ?FIELD|RIGHT ?FIELD/,
+};
+
+function fieldGroup(pos: string): string | null {
+  for (const g of ["middle_inf", "corner"]) if (INFIELD[g]!.test(pos) || OUTFIELD[g]!.test(pos)) return g;
   if (/\bC\b|CATCH/.test(pos)) return "catcher";
   return null;
+}
+
+// Every group a position is scored on: one for most athletes, the pitcher's
+// and the field's for a two-way player ("OF/RHP"). Pitcher first.
+export function baseballPositionGroups(position: string | undefined): string[] {
+  const pos = (position || "").toUpperCase();
+  return [pitcherGroup(pos), fieldGroup(pos)].filter((g): g is string => g !== null);
+}
+
+export function baseballPositionGroup(position: string | undefined): string | null {
+  return baseballPositionGroups(position)[0] ?? null;
+}
+
+// Whether the arm is held to the outfield number. The benchmarks carry both
+// an infield and an outfield arm for each group; the first position listed
+// decides, so an "OF/1B" is an outfielder and a "1B/OF" is not.
+export function isOutfielder(position: string | undefined): boolean {
+  const pos = (position || "").toUpperCase();
+  const group = fieldGroup(pos);
+  if (!group || !OUTFIELD[group]) return false;
+  const outAt = pos.search(OUTFIELD[group]!);
+  const inAt = pos.search(INFIELD[group]!);
+  return outAt >= 0 && (inAt < 0 || outAt < inAt);
 }
 
 // Does a school play this sport. A school that lists none is unknown, not
@@ -150,11 +184,44 @@ function primaryFloor(posGroup: string, m: Record<string, number>, tierBm: { fbM
   return null;
 }
 
+// What a baseball or softball position group is scored on, as a screen says it.
+function scoredOnFor(group: string): string[] {
+  if (group === "rhp" || group === "lhp") return ["FB velo", "Strike %"];
+  return group === "catcher" ? ["60 time", "Exit velo", "Arm strength", "Pop time"] : ["60 time", "Exit velo", "Arm strength"];
+}
+
+// A two-way player is scored as a pitcher and in the field, and the better
+// one stands (docs/MATCHING_CONTRACT.md, amended 2026-12-23). A side with no
+// number of its own cannot be the better one: staff grades alone say nothing
+// about which side they are for. A tie stays with the pitcher.
+function scoreTwoWay(athlete: Athlete, school: School, groups: string[]): DimensionResult {
+  const sides = groups.map((group) => ({ group, ...scoreAs(athlete, school, group) }));
+  const measured = sides.filter((s) => s.measured);
+  if (measured.length === 0) return scoreAs(athlete, school, groups[0]!, groups.flatMap(scoredOnFor)).result;
+  const best = measured.reduce((a, b) => {
+    if (a.result.veto !== b.result.veto) return a.result.veto ? b : a;
+    return b.result.score > a.result.score ? b : a;
+  });
+  const as = best.group === "rhp" || best.group === "lhp" ? "a pitcher" : "a position player";
+  const why = measured.length > 1 ? "the better of the two" : "the side with numbers on file";
+  return { ...best.result, reasons: [...best.result.reasons, `Two-way player: scored as ${as}, ${why}`] };
+}
+
 export function scoreAthletic(athlete: Athlete, school: School): DimensionResult {
+  const sport = normalizeSport(athlete.sport);
+  const groups = sport === "baseball" || sport === "softball" ? baseballPositionGroups(athlete.position) : [];
+  if (groups.length > 1 && sponsorsSport(school.sportsSponsored, athlete.sport)) return scoreTwoWay(athlete, school, groups);
+  return scoreAs(athlete, school, groups[0] ?? null).result;
+}
+
+// One athlete at one school as one position group. `measured` is whether a
+// logged number was scored, or was under its floor.
+function scoreAs(athlete: Athlete, school: School, asGroup: string | null, namedAs?: string[]): { result: DimensionResult; measured: boolean } {
+  const none = (result: DimensionResult) => ({ result, measured: false });
   const sport = normalizeSport(athlete.sport);
 
   if (!sponsorsSport(school.sportsSponsored, athlete.sport)) {
-    return { score: 0, confidence: "high", veto: true, reasons: [], warnings: [`School does not sponsor ${athlete.sport || "this sport"}`] };
+    return none({ score: 0, confidence: "high", veto: true, reasons: [], warnings: [`School does not sponsor ${athlete.sport || "this sport"}`] });
   }
 
   const tier = tierFor(school);
@@ -185,20 +252,21 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
   };
 
   if (sport === "baseball" || sport === "softball") {
-    const posGroup = baseballPositionGroup(athlete.position);
+    const posGroup = asGroup;
     if (!posGroup) {
       const why = athlete.position?.trim() ? `Position "${athlete.position.trim()}" is not one athletic fit is scored on: use one like SS, OF, RHP or C` : "Position not set: enter position to calculate athletic fit";
-      return { score: 50, confidence: "unknown", veto: false, reasons, warnings: [why] };
+      return none({ score: 50, confidence: "unknown", veto: false, reasons, warnings: [why] });
     }
     const posData = BASEBALL_SOFTBALL_POSITIONS.find((p) => p.id === posGroup);
     const tierBm = posData?.metrics.find((bm) => bm.tier === tier);
     if (!tierBm) {
-      return { score: 50, confidence: "unknown", veto: false, reasons, warnings: ["No benchmarks for this position/division"] };
+      return none({ score: 50, confidence: "unknown", veto: false, reasons, warnings: ["No benchmarks for this position/division"] });
     }
-    scoredOn = posGroup === "rhp" || posGroup === "lhp" ? ["FB velo", "Strike %"] : posGroup === "catcher" ? ["60 time", "Exit velo", "Arm strength", "Pop time"] : ["60 time", "Exit velo", "Arm strength"];
+    scoredOn = namedAs ?? scoredOnFor(posGroup);
     const floor = primaryFloor(posGroup, m, tierBm);
     if (floor) {
-      return { score: 15, confidence: combinedConfidence(posGroup === "rhp" || posGroup === "lhp" ? ["fbVelo"] : posGroup === "catcher" ? ["popTime"] : ["sixty"], athlete.measurableConfidence ?? {}), veto: true, reasons, warnings: [floor] };
+      const primary = posGroup === "rhp" || posGroup === "lhp" ? "fbVelo" : posGroup === "catcher" ? "popTime" : "sixty";
+      return { result: { score: 15, confidence: combinedConfidence([primary], athlete.measurableConfidence ?? {}), veto: true, reasons, warnings: [floor] }, measured: true };
     }
     if (posGroup === "rhp" || posGroup === "lhp") {
       record(runCheck(m.fbVelo, tierBm.fbIdeal ?? 0, false, "FB velo", " mph", (tierBm.fbMin ?? 0) / (tierBm.fbIdeal || 1)), "fbVelo");
@@ -212,7 +280,8 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
       // missing (armV = m.infieldVelo||m.exitVelo) - that reused one
       // measurable as a stand-in for an unrelated one. armVelo is the
       // logged metric; infieldVelo is read for rows written before the log.
-      const armThresh = posGroup === "middle_inf" || posGroup === "corner" ? tierBm.armInf : tierBm.armOf ?? tierBm.armInf;
+      // An outfielder is held to the outfield arm number (2026-12-23).
+      const armThresh = isOutfielder(athlete.position) ? tierBm.armOf ?? tierBm.armInf : tierBm.armInf;
       if (armThresh) record(runCheck(m.armVelo ?? m.infieldVelo, armThresh, false, "Arm strength", " mph"), "armVelo");
       if (posGroup === "catcher" && tierBm.popTime) record(runCheck(m.popTime, tierBm.popTime, true, "Pop time", "s"), "popTime");
     }
@@ -221,7 +290,7 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
     const mult = TIER_MULTIPLIER[tier] ?? 1.0;
     const specs = nonBaseballSpecs(sport, posGroup, m);
     if (specs.length === 0) {
-      return { score: 50, confidence: "unknown", veto: false, reasons, warnings: [`Athletic benchmarks for ${sport || "this sport"} are not yet modeled: academic and financial fit still apply`] };
+      return none({ score: 50, confidence: "unknown", veto: false, reasons, warnings: [`Athletic benchmarks for ${sport || "this sport"} are not yet modeled: academic and financial fit still apply`] });
     }
     scoredOn = specs.map((spec) => spec.label);
     for (const spec of specs) {
@@ -230,7 +299,7 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
     }
   }
 
-  const posGroupForGrades = sport === "baseball" || sport === "softball" ? baseballPositionGroup(athlete.position) : positionGroupFor(sport, athlete.position);
+  const posGroupForGrades = sport === "baseball" || sport === "softball" ? asGroup : positionGroupFor(sport, athlete.position);
   const grades = gradeBlend(athlete, posGroupForGrades);
 
   if (checks === 0) {
@@ -243,9 +312,9 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
       : "No measurables on file";
     if (grades) {
       reasons.push(grades.note);
-      return { score: clampScore(grades.score), confidence: "low", veto: false, reasons, warnings: [`${why}: the athletic score is the staff grades alone`] };
+      return none({ score: clampScore(grades.score), confidence: "low", veto: false, reasons, warnings: [`${why}: the athletic score is the staff grades alone`] });
     }
-    return { score: 50, confidence: "unknown", veto: false, reasons, warnings: [why] };
+    return none({ score: 50, confidence: "unknown", veto: false, reasons, warnings: [why] });
   }
 
   const metricScore = (rawScore / (checks * 2)) * 100;
@@ -259,21 +328,27 @@ export function scoreAthletic(athlete: Athlete, school: School): DimensionResult
   void hasConflict;
   const sourceConfidence = combinedConfidence(used, athlete.measurableConfidence ?? {});
   return {
-    score: clampScore(score),
-    confidence: sourceConfidence === "unknown" ? (checks >= 2 ? "high" : "medium") : sourceConfidence,
-    veto: false,
-    reasons,
-    warnings,
+    result: {
+      score: clampScore(score),
+      confidence: sourceConfidence === "unknown" ? (checks >= 2 ? "high" : "medium") : sourceConfidence,
+      veto: false,
+      reasons,
+      warnings,
+    },
+    measured: true,
   };
 }
 
-// The position group a screen orders metrics by: the baseball groups for
-// baseball and softball, the sport's own groups otherwise. Null when
-// baseball has no readable position, so the log form falls back to
-// every metric under More.
-export function positionGroupOf(sport: string, position: string | undefined): string | null {
+// The position groups a screen orders metrics by: the baseball groups for
+// baseball and softball (both sides of a two-way player), the sport's own
+// group otherwise. Empty when baseball has no readable position, so the log
+// form falls back to every metric under More.
+export function positionGroupsOf(sport: string, position: string | undefined): string[] {
   const s = normalizeSport(sport);
-  if (s === "baseball" || s === "softball") return baseballPositionGroup(position);
-  if (!s) return null;
-  return positionGroupFor(s, position);
+  if (s === "baseball" || s === "softball") return baseballPositionGroups(position);
+  return s ? [positionGroupFor(s, position)] : [];
+}
+
+export function positionGroupOf(sport: string, position: string | undefined): string | null {
+  return positionGroupsOf(sport, position)[0] ?? null;
 }

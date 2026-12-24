@@ -15,7 +15,7 @@
 
 import type { Athlete, DimensionResult, FitResult, PositionalNeed, RecruitingSignals, School, TransferWindow, KnownAid } from "./types";
 import { scoreAcademic } from "./academic";
-import { scoreAthletic, baseballPositionGroup } from "./athletic";
+import { scoreAthletic, baseballPositionGroups } from "./athletic";
 import { estimateNetCost, scoreFinancial } from "./financial";
 import { scoreEligibility } from "./transfer";
 import { clampScore, scoreToTag } from "./bands";
@@ -53,12 +53,14 @@ function isVetoingDimension(d: DimensionResult): boolean {
 
 function needMatches(athlete: Athlete, need: PositionalNeed[] | undefined): PositionalNeed | null {
   if (!need || need.length === 0) return null;
-  const group = baseballPositionGroup(athlete.position);
+  // Both sides of a two-way player: a need for a pitcher or for an
+  // outfielder is one an "OF/RHP" fills.
+  const groups = baseballPositionGroups(athlete.position);
   const pos = (athlete.position || "").toUpperCase();
   const gradYear = athlete.detail?.kind === "hs" ? athlete.detail.gradYear : undefined;
   for (const n of need) {
     const np = (n.position || "").toUpperCase();
-    const sameGroup = np === pos || (group !== null && baseballPositionGroup(np) === group);
+    const sameGroup = np === pos || baseballPositionGroups(np).some((g) => groups.includes(g));
     if (!sameGroup) continue;
     // A need for a class is for that class: an athlete with no class year,
     // or a transfer, does not fill a dated one.

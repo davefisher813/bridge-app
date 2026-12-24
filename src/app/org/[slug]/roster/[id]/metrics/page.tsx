@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createMetric, deleteMetric } from "@/lib/actions/metrics";
 import { MetricForm } from "@/components/MetricForm";
 import { metricRowsToEntries, type MetricRow } from "@/lib/data/fitAdapters";
-import { formatMetricValue, metricsFor, positionGroupOf, selectScoringMetrics } from "@/lib/fit";
+import { formatMetricValue, metricsFor, positionGroupsOf, selectScoringMetrics } from "@/lib/fit";
 import { METRICS, metricSpec, sourceSpec } from "@/lib/fit/contract";
 import { loadPastSourceDetails } from "@/lib/data/lookups";
 import { Body, Card, ConfirmButton, EmptyState, Form, Label, Notice, Screen, Section, Sparkline, Stack, TextLink } from "@/components/kit";
@@ -45,8 +45,8 @@ export default async function MetricsPage({ params }: { params: Promise<{ slug: 
 
   const rows = (metricRows ?? []) as LogRow[];
   const scoring = selectScoringMetrics(metricRowsToEntries(rows));
-  const group = positionGroupOf(athlete.sport, athlete.position ?? undefined);
-  const { first, more } = metricsFor(athlete.sport, group);
+  const groups = positionGroupsOf(athlete.sport, athlete.position ?? undefined);
+  const { first, more } = metricsFor(athlete.sport, groups);
 
   // Current numbers in the contract's order: the position's metrics
   // first, then the rest, and only the ones with an entry.
@@ -81,7 +81,7 @@ export default async function MetricsPage({ params }: { params: Promise<{ slug: 
       back={{ href: athleteHome(slug, id, user.role), label: athlete.name }}
       lede={`${athlete.sport}${athlete.position ? ` · ${athlete.position}` : ""} · ${rows.length} ${rows.length === 1 ? "entry" : "entries"} logged`}
     >
-      {!group && (
+      {groups.length === 0 && (
         <Notice tone="info" title="Position Not Set">
           Set a position on the athlete and the metrics that score for it come first here.
         </Notice>

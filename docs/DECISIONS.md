@@ -4802,3 +4802,11 @@ Dave's order, relayed by Alfred: every kind of logic in the app, end to end, sta
 **Consequences.** No engine change and no rescore: the app already read it this way, and 5,301 of Bridge's stored matches were GPA-only that evening. What is new is the rule and a law that fails if any screen or the engine stops counting them.
 
 **Still unanswered, and not to be settled by a builder:** whether a two-way player is scored only as a pitcher, whether an outfielder is held to the infield arm number, and whether a transfer's current school is left out of their matches. The app keeps doing what it does today on all three.
+
+## 2026-12-23, later: two-way players, outfield arms, transfers
+
+**Decision.** The three contract questions left open above are settled: a two-way player is scored as a pitcher and in the field and keeps the better one; an outfielder is held to the outfield arm number; the school a transfer is leaving stays out of their matches. Decided for Dave by Alfred, after Dave closed his question queue that night and put calls like these on Alfred and the team. The rules are in docs/MATCHING_CONTRACT.md, amendment of this date.
+
+**Judgment calls inside them.** The first position listed says whether an arm is an outfielder's, so an "OF/1B" is one. A side with no measured number cannot win on staff grades alone. A transfer whose Current School name could be two schools keeps both.
+
+**Consequences.** Engine version 6, so every stored score is rewritten at the next recalculation. A two-way player with one good number now matches as widely as any other athlete with one good number: a 60 time alone can read Safety at every level, marked partial.

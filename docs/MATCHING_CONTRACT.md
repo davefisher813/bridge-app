@@ -69,6 +69,7 @@ most. 1B/3B: exit velo and size."
 | Catcher | pop time, arm, exit velo, 60 | height, weight |
 | MIF (SS, 2B, CF) | 60, arm, exit velo | height, weight |
 | Corner (1B, 3B, LF, RF) | exit velo, 60, arm | height, weight |
+| Two-way (a pitcher who also plays the field) | both sides' numbers | height, weight |
 
 Height and weight are measurables (inches, pounds) shown on the athlete.
 They have no benchmark; "size" reaches the score through the Frame grade
@@ -326,3 +327,25 @@ to score on, Dave: "YES." So:
   and an athlete with nothing to score on still has no score.
 - The app already worked this way, so no stored score changed. The ruling
   makes it the rule. Law: `src/laws/sweepMatchingLaws.test.ts`.
+
+## Amendment, 2026-12-23 (two-way players, outfield arms, transfers)
+
+Three questions the logic sweep named, settled the same night. Dave had
+closed his question queue and put calls like these on Alfred and the team.
+
+- **Two-way players.** A position with a pitching side and a field side
+  ("OF/RHP") is scored on both, and the better one is the athletic score.
+  A side with no number of its own cannot be the better one, so staff
+  grades alone never outrank a measured side. A conflict on one side does
+  not count when the other side is clear. The reasons say which side was
+  used. Both sides' numbers lead the log form, and either side fills a
+  position of need. Two field positions ("OF/3B") are not two-way.
+- **Outfield arms.** An outfielder (OF, LF, RF, CF) is held to the outfield
+  arm number, 2 to 3 mph over the infield one at the corners and 5 in
+  center. The first position listed decides: "OF/1B" is an outfielder,
+  "1B/OF" is not. Some outfielders score lower for it, which was accepted.
+- **Transfers.** The school a transfer is leaving is not scored for them
+  and is on none of their lists. It is known by the id kept on the athlete,
+  else by a Current School name that means exactly one school on file; a
+  name that could be two leaves both in.
+- `FIT_ENGINE_VERSION` 6. Law: `src/laws/threeRulingsLaws.test.ts`.

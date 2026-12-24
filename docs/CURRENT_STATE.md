@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-22. `main` is deployed to production on Vercel
+Last updated: 2026-12-23. `main` is deployed to production on Vercel
 (commit-app-nu.vercel.app). Migrations 0001 to 0084 are on disk and applied on production.
 Replaced wholesale when this changes meaningfully, never appended to.
 
@@ -8,7 +8,8 @@ Replaced wholesale when this changes meaningfully, never appended to.
 status and level (`src/lib/placement.ts`, `src/lib/standing.ts`), board
 money (`src/lib/governance/giveGet.ts`), whole reads past 1,000 rows
 (`src/lib/data/readAll.ts`), a seat's name (`src/lib/data/seatNames.ts`).
-Matching reads its contract correctly (engine version 5). 995 schools, the
+Matching reads its contract correctly (engine version 6: two-way players,
+outfield arms and transfers ruled on 2026-12-23). 995 schools, the
 whole NCAA baseball map; every one lists Baseball only, so an athlete in
 another sport has no matches. Bridge was rescored after both; Elite Squad
 has no stored scores until Recalculate All Matches is run there. Five new

@@ -19,7 +19,7 @@ export { scoreFit } from "./score";
 export type { ScoreFitOptions } from "./score";
 
 export { scoreAcademic } from "./academic";
-export { scoreAthletic, baseballPositionGroup, positionGroupFor, positionGroupOf } from "./athletic";
+export { scoreAthletic, baseballPositionGroup, baseballPositionGroups, isOutfielder, positionGroupFor, positionGroupOf, positionGroupsOf } from "./athletic";
 export { scoreFinancial, estimateNetCost } from "./financial";
 export { rankFits, partialLabel, partialLabelFor, parseFitSort, FIT_SORTS } from "./rank";
 export type { FitSort, RankableFit } from "./rank";

@@ -19,7 +19,7 @@ import { statusRole, stageKind } from "@/components/statusHue";
 import { Avatar, Card, Chevron, EmptyState, Label, LinkButton, Notice, Row, Score, Screen, Section, Stack, Stat, StatRow, TextLink } from "@/components/kit";
 import { metricRowsToEntries, type MetricRow } from "@/lib/data/fitAdapters";
 import { loadFitsForAthlete } from "@/lib/data/fits";
-import { formatMetricValue, metricsFor, partialLabelFor, positionGroupOf, rankFits, selectScoringMetrics } from "@/lib/fit";
+import { formatMetricValue, metricsFor, partialLabelFor, positionGroupsOf, rankFits, selectScoringMetrics } from "@/lib/fit";
 import { GOAL_LABEL, type AthleteGoal } from "@/lib/fit/contract";
 import type { FitTag } from "@/lib/fit/types";
 import { readAll } from "@/lib/data/readAll";
@@ -131,8 +131,8 @@ export default async function FamilyAthletePage({ params }: { params: Promise<{ 
 
   const metrics = (metricRows ?? []) as MetricRow[];
   const scoring = selectScoringMetrics(metricRowsToEntries(metrics));
-  const group = positionGroupOf(athlete.sport, athlete.position ?? undefined);
-  const tiles = metricsFor(athlete.sport, group).first.slice(0, 3);
+  const groups = positionGroupsOf(athlete.sport, athlete.position ?? undefined);
+  const tiles = metricsFor(athlete.sport, groups).first.slice(0, 3);
   const lastLogged = metrics[0]?.measured_on;
 
   const targets = ((targetRows ?? []) as TargetRow[]).map((t) => ({ ...t, school: unwrap(t.schools) }));

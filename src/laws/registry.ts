@@ -297,6 +297,14 @@ export const STANDING_RULES: StandingRule[] = [
     proven: true,
   },
   {
+    id: "two_way_outfield_transfer",
+    rule: "A two-way player is scored as a pitcher and in the field and keeps the better one; an outfielder is held to the outfield arm number; the school a transfer is leaving is never one of their matches.",
+    source: "docs/MATCHING_CONTRACT.md, amendment 2026-12-23",
+    enforcedBy: "src/laws/threeRulingsLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
+  {
     id: "sweep_one_person_one_name",
     rule: "A board seat linked to a sign-in or a donor shows that record's name everywhere, and someone whose access was removed reads as Someone Who Left.",
     source: "docs/DECISIONS.md, 2026-12-22",
