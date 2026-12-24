@@ -9,6 +9,9 @@
 // in the position test; let a dated need match a missing class year; wrote
 // every row back in store(); counted Unknown as scored on the profile;
 // dropped the region clear from a school edit; let a stored profile age through.
+// 2026-12-23, the GPA ruling: made scoreFit call a one-part score Unknown;
+// dropped partial rows from the Matches list, the family's Matches, the
+// profile and Today's Strong Matches in turn. Each failed, and was reverted.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildFixture, FAMILY_ID, IDS, ORG_WITH_MODULES, OWNER_ID } from "@/testing/fixture";
@@ -19,7 +22,8 @@ import { baseballPositionGroup, scoreAthletic, sponsorsSport } from "@/lib/fit/a
 import { scoreAcademic } from "@/lib/fit/academic";
 import { estimateNetCost, scoreFinancial } from "@/lib/fit/financial";
 import { scoreFit } from "@/lib/fit/score";
-import { STALE_PROFILE_DAYS, staleProfileWarning } from "@/lib/fit/contract";
+import { BANDS, STALE_PROFILE_DAYS, staleProfileWarning } from "@/lib/fit/contract";
+import { isMatchTag } from "@/lib/fit/bands";
 import { SCHOOL_DIVISIONS } from "@/lib/validation/school";
 import { loadFitsForAthlete, recomputeFitsForAthlete, recomputeFitsForOrg, recomputeFitsForSchools } from "@/lib/data/fits";
 import type { Athlete, School } from "@/lib/fit/types";
@@ -240,5 +244,51 @@ describe("LAW: schools scored are the ones with something to score on", () => {
     expect(data.athletes!.find((a) => a.id === t.athlete_id)!.status).toBe("Active");
     expect(await words("@/app/org/[slug]/targets/page", {})).toMatch(/Not Scored Yet/);
     expect(await words("@/app/org/[slug]/targets/[id]/page", { id: IDS.target })).toMatch(/Not Scored Yet/);
+  });
+});
+
+// Dave's ruling, 2026-12-23: "YES. A school counts as a match on GPA
+// alone." docs/MATCHING_CONTRACT.md, amendment of that date.
+describe("LAW: a school counts as a match on GPA alone (Dave, 2026-12-23)", () => {
+  const gpaOnly = (gpa: number) => athlete({ gpa, position: undefined });
+
+  it("the engine calls it a match, marks it partial, and names what is missing", () => {
+    for (const division of ["D1", "D2", "D3", "NAIA", "JUCO D1"]) {
+      const r = scoreFit(gpaOnly(3.4), school({ division }));
+      expect(r.counted, division).toEqual(["academic"]);
+      expect(r.partial, division).toBe(true);
+      expect(r.score, division).toBeGreaterThanOrEqual(BANDS.reach);
+      expect(isMatchTag(r.tag), division).toBe(true);
+      expect(r.warnings.join(" "), division).toMatch(/No athletic or financial data/);
+    }
+  });
+
+  it("the other rules still stand: under the NCAA floor is a conflict, and no GPA and nothing else is no score", () => {
+    expect(scoreFit(gpaOnly(1.9), school()).tag).toBe("Conflict");
+    expect(scoreFit(athlete({ gpa: undefined, position: undefined }), school()).tag).toBe("Unknown");
+  });
+
+  it("it is listed and counted on Matches, the profile, the family's screens and Today", async () => {
+    const base = data.athlete_school_fits![0]!;
+    const s = data.schools![0]!;
+    s.sports_sponsored = [];
+    const r = scoreFit(gpaOnly(3.4), school());
+    const row = { ...base, id: "g1", athlete_id: IDS.athlete, school_id: s.id, score: r.score, tag: r.tag, partial: true, computed_at: new Date().toISOString(), dimensions: { academic: r.academic, athletic: r.athletic, financial: r.financial, counted: r.counted } };
+    data.athlete_school_fits = [row];
+    data.recruiting_targets = data.recruiting_targets!.filter((t) => t.athlete_id !== IDS.athlete);
+    expect(r.score).toBeGreaterThanOrEqual(BANDS.target);
+
+    const matches = await words("@/app/org/[slug]/roster/[id]/matches/page", { id: IDS.athlete });
+    expect(matches).toMatch(/1 match for .*? of 1 school scored/);
+    expect(matches).toContain(s.name as string);
+    const profile = await words("@/app/org/[slug]/roster/[id]/page", { id: IDS.athlete });
+    expect(profile).toContain(s.name as string);
+    expect(profile).toMatch(/Partial · 1 of 3 scored/);
+    expect(await words("@/app/org/[slug]/page", {})).toMatch(/1 Strong Matches/);
+
+    currentUser = FAMILY_ID;
+    if (!data.athlete_guardians!.some((g) => g.user_id === FAMILY_ID && g.athlete_id === IDS.athlete)) data.athlete_guardians!.push({ org_id: org(), athlete_id: IDS.athlete, user_id: FAMILY_ID, relationship: "parent" });
+    expect(await words("@/app/org/[slug]/family/[id]/matches/page", { id: IDS.athlete })).toContain(s.name as string);
+    expect(await words("@/app/org/[slug]/family/[id]/page", { id: IDS.athlete })).toContain(s.name as string);
   });
 });

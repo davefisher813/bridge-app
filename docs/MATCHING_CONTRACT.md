@@ -308,3 +308,21 @@ together.
 - No part with data, no overall: the score is 0 and the tag Unknown (it was a flat 50), and the school is counted as "not enough data to score" instead of listed.
 - Matching is national. Each athlete has a Matching Region (National, Northeast, Mid-Atlantic, South, Midwest, West; `athletes.match_region`, migration 0079, null is National); a region other than National scores only schools in it and clears stored rows outside it. The regions group the one state table in `src/lib/fit/regions.ts`. A school's state is read from `location` when `state` is blank (516 of 638 rows on 2026-11-28), which is what made matching look Northeast-only.
 - One Standard 4.0 Scale (the ten-point table, A 4 to F 0) is on file for every school without its own table; Grading Scales lists it and Matches warns if it is ever unusable.
+
+## Amendment, 2026-12-23 (Dave's ruling on GPA alone)
+
+Asked whether a school should count as a match when a GPA is all there is
+to score on, Dave: "YES." So:
+
+- **A school counts as a match on GPA alone.** With no athletic numbers
+  and no cost or budget, the academic part is the whole score, and at
+  Reach (40) or better the school is a match: listed on Matches, the
+  athlete's page and the family's screens, and counted in Today's Strong
+  Matches at Target or better.
+- **It still says what it is.** The row stays "Partial · 1 of 3 scored"
+  (1 of 4 for a transfer) and ranks below every fully scored match.
+- **Nothing else moves.** The bands, the weights, the tie order and the
+  vetoes are as they were: a GPA under the NCAA floor is still a Conflict,
+  and an athlete with nothing to score on still has no score.
+- The app already worked this way, so no stored score changed. The ruling
+  makes it the rule. Law: `src/laws/sweepMatchingLaws.test.ts`.

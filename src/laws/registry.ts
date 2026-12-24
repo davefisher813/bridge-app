@@ -289,6 +289,14 @@ export const STANDING_RULES: StandingRule[] = [
     proven: true,
   },
   {
+    id: "gpa_alone_is_a_match",
+    rule: "A school counts as a match on GPA alone: academic as the only scored part, at Reach or better, is listed and counted everywhere, still marked partial.",
+    source: "docs/MATCHING_CONTRACT.md, amendment 2026-12-23 (Dave's ruling)",
+    enforcedBy: "src/laws/sweepMatchingLaws.test.ts",
+    checkerKind: "behavioral",
+    proven: true,
+  },
+  {
     id: "sweep_one_person_one_name",
     rule: "A board seat linked to a sign-in or a donor shows that record's name everywhere, and someone whose access was removed reads as Someone Who Left.",
     source: "docs/DECISIONS.md, 2026-12-22",
