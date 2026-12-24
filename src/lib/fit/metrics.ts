@@ -70,11 +70,12 @@ export function combinedConfidence(keys: string[], confidence: Record<string, Co
 // scores for the position first, everything else for the sport under
 // More (docs/MATCHING_CONTRACT.md section 1). An unknown sport shows
 // every metric under More rather than nothing.
-export function metricsFor(sport: string, positionGroup: string | null): { first: MetricSpec[]; more: MetricSpec[] } {
+export function metricsFor(sport: string, positionGroups: string | readonly string[] | null): { first: MetricSpec[]; more: MetricSpec[] } {
+  const groups = typeof positionGroups === "string" ? [positionGroups] : (positionGroups ?? []);
   const s = normalizeSport(sport);
   const forSport = METRICS.filter((m) => !s || m.sports.includes(s));
   const list = forSport.length > 0 ? forSport : METRICS;
-  const first = positionGroup ? list.filter((m) => m.first.includes(positionGroup)) : [];
+  const first = list.filter((m) => groups.some((g) => m.first.includes(g)));
   const more = list.filter((m) => !first.includes(m));
   return { first, more };
 }

@@ -167,7 +167,7 @@ describe("LAW: national matching with a per-athlete region (B1)", () => {
   it("the scorer skips schools outside the athlete's region and clears rows left outside it", () => {
     const fits = src("src/lib/data/fits.ts");
     expect(fits).toContain("if (!inMatchRegion(region, school.state)) continue;");
-    expect(fits).toContain("clearOutsideRegion(client, orgId, athletes, rows)");
+    expect(fits).toContain("clearUnscored(client, orgId, athletes, rows)");
   });
   it("the school adapter reads state from location, and Matches names the region in force", () => {
     expect(src("src/lib/data/fitAdapters.ts")).toContain("schoolState(row.state, row.location)");

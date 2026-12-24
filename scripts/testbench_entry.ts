@@ -16,6 +16,8 @@ import { scoreEligibility } from "../src/lib/fit/transfer";
 import { scoreAcademic } from "../src/lib/fit/academic";
 import { scoreAthletic } from "../src/lib/fit/athletic";
 import type { Athlete, School, TransferWindow } from "../src/lib/fit/types";
+import { leavingSchoolId } from "../src/lib/schools/leaving";
+import { makeSchoolMatcher } from "../src/lib/schools/names";
 import { detectCategory, runExtractionPipeline } from "../src/lib/docai/pipeline";
 import { createStubCaller } from "../src/lib/docai/stubCaller";
 import type { DocCategoryId, IngestedRecord, ResolverAthlete, SourceRole } from "../src/lib/docai/types";
@@ -328,6 +330,32 @@ function runSuite(): Check[] {
     const r = scoreFit(a, school({ division: "D1", programTier: "elite_d1" }));
     if (r.tag !== "Conflict") return `tagged ${r.tag} at 70 mph for elite D1`;
     return null;
+  });
+
+  check("Matching", "a two-way player is scored on both sides and the better one stands", () => {
+    const m = { fbVelo: 70, sixty: 6.8, exitVelo: 92, armVelo: 88 };
+    const s = school({ division: "D2", programTier: undefined });
+    const side = (position: string) => scoreAthletic(hsAthlete({ position, measurables: m }), s);
+    const both = side("OF/RHP");
+    if (!side("RHP").veto) return "the pitching side was meant to be under its floor";
+    if (both.veto || both.score !== side("OF").score) return `scored ${both.score}, the field side is ${side("OF").score}`;
+    const sixtyOnly = scoreAthletic(hsAthlete({ position: "OF/RHP", measurables: { sixty: 6.9 } }), s);
+    return sixtyOnly.confidence === "unknown" ? "a 60 time on its own did not count" : null;
+  });
+
+  check("Matching", "an outfielder is held to the outfield arm number", () => {
+    const s = school({ division: "D2", programTier: undefined });
+    const arm = (position: string) => scoreAthletic(hsAthlete({ position, measurables: { armVelo: 80 } }), s).score;
+    if (arm("3B") !== 100) return `80 mph scored ${arm("3B")} for a D2 third baseman`;
+    return arm("OF") === 50 ? null : `80 mph scored ${arm("OF")} for a D2 outfielder, near is 50`;
+  });
+
+  check("Matching", "the school a transfer is leaving is found, and never guessed", () => {
+    const on = ["Cornell College", "Cornell University"].map((name, i) => ({ id: `s${i}`, name, division: "D3" }));
+    const byId = new Map(on.map((s) => [s.id, s]));
+    const of = (currentSchool: string) => leavingSchoolId({ recruitType: "transfer_4to4", detail: { kind: "transfer", currentSchool, eligibilityYearsRemaining: 2, transferCount: 1 } }, byId, makeSchoolMatcher(on));
+    if (of("Cornell University") !== "s1") return "an exact name was not found";
+    return of("Cornell") === null ? null : "two schools share the name and one was picked";
   });
 
   check("Matching", "a position of need adds the boost and says so", () => {

@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { updateMetric } from "@/lib/actions/metrics";
 import { MetricForm } from "@/components/MetricForm";
 import { loadPastSourceDetails } from "@/lib/data/lookups";
-import { metricsFor, positionGroupOf } from "@/lib/fit";
+import { metricsFor, positionGroupsOf } from "@/lib/fit";
 import { metricSpec } from "@/lib/fit/contract";
 import { Screen } from "@/components/kit";
 
@@ -44,7 +44,7 @@ export default async function EditMetricPage({ params }: { params: Promise<{ slu
   // The sport's metrics as on the log screen. An entry for a metric the
   // sport no longer lists keeps its own option, so a save never changes
   // what it measured.
-  const { first, more } = metricsFor(athlete.sport, positionGroupOf(athlete.sport, athlete.position ?? undefined));
+  const { first, more } = metricsFor(athlete.sport, positionGroupsOf(athlete.sport, athlete.position ?? undefined));
   const known = [...first, ...more].some((m) => m.key === entry.metric);
   const spec = metricSpec(entry.metric);
   const moreWithOwn = known || !spec ? more : [...more, spec];
